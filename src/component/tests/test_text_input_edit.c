@@ -1,5 +1,6 @@
 /* The user types, selects, copies and pastes. The test reads the result with emp_text_input_text and the clipboard. */
 
+#include <emp_internal/input.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <stddef.h>
@@ -145,6 +146,26 @@ static void check_key_selection(void)
     lv_obj_delete(input);
 }
 
+/* The testkit has no function that holds Enter, thus the test sends the events of the window system. */
+static void check_held_enter(void)
+{
+    app_t app = {0};
+    emp_window_t *window = NULL;
+    emp_check(emp_window_open(&(emp_window_desc_t){.width = 200, .height = 100}, &window) == EMP_OK &&
+                  emp_test_select_window(window) == EMP_OK,
+              "a second window opens");
+    (void)open_input(&(emp_text_input_desc_t){.text = "ab"}, &app);
+    emp_input_t input = {.kind = EMP_INPUT_KEY, .key = LV_KEY_ENTER, .pressed = true};
+    emp_check(emp_window_input(window, &input) == EMP_OK, "the user presses Enter");
+    input.repeated = true;
+    for (int i = 0; i < 3; i++) {
+        emp_check(emp_window_input(window, &input) == EMP_OK, "the user holds Enter");
+    }
+    input = (emp_input_t){.kind = EMP_INPUT_KEY, .key = LV_KEY_ENTER};
+    emp_check(emp_window_input(window, &input) == EMP_OK && app.submits == 1U, "a held Enter key sends the text one time");
+    emp_check(emp_window_close(window) == EMP_OK && emp_test_select_window(NULL) == EMP_OK, "the second window closes");
+}
+
 /* --- Clipboard --- */
 
 static void check_clipboard(void)
@@ -284,6 +305,7 @@ int main(void)
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
     check_typing();
     check_key_selection();
+    check_held_enter();
     check_clipboard();
     check_max_length();
     check_read_only();

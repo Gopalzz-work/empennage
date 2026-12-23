@@ -142,7 +142,9 @@ static void check_stop(action_t action)
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
     (void)add_input(emp_test_screen(), stop_app, &app);
     (void)act(action); /* The release of the key comes after the end of the app, thus it is an error. */
-    emp_check(app.calls == 1U && emp_test_run(0) == EMP_ERROR_NOT_STARTED, "the callback can stop the app");
+    emp_check(app.calls == 1U && emp_test_run(0) == EMP_ERROR_NOT_STARTED &&
+                  emp_test_stop() == EMP_ERROR_NOT_STARTED,
+              "the callback can stop the app");
 }
 
 /* --- Change --- */
