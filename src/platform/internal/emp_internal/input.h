@@ -48,4 +48,9 @@ lv_group_t *emp_display_focus_group(const lv_display_t *display);
 /* Replaces the group, for example while a dialog is open. The caller keeps the old group and sets it again later. */
 emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *group);
 
+/* After each new press of Escape, this widget gets LV_EVENT_CANCEL, also if no widget has the focus. The widget with the
+ * focus gets the key first. If its callback calls this function, no widget gets the event for this press. A held key
+ * sends no event. NULL: none. If LVGL deletes the widget, the value is NULL again. */
+emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget);
+
 #endif
