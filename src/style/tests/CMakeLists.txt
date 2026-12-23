@@ -1,9 +1,9 @@
 emp_add_test(style_values MODULE style SOURCES test_style_values.c)
 emp_add_test(style_apply MODULE style SOURCES test_apply.c)
 emp_add_test(style_images MODULE style SOURCES test_images.c image_test.c VULKAN)
-# docs/modules.md names the tickets that add VULKAN to these two tests.
+# docs/modules.md names the ticket that adds VULKAN to this test.
 emp_add_test(style_layer_images MODULE style SOURCES test_layer_images.c image_test.c)
-emp_add_test(style_text_image MODULE style SOURCES test_text_image.c image_test.c)
+emp_add_test(style_text_image MODULE style SOURCES test_text_image.c image_test.c VULKAN)
 emp_add_test(style_grid_changes MODULE style SOURCES test_grid_changes.c layout_check.c)
 emp_add_test(style_layout_flex MODULE style SOURCES test_layout_flex.c layout_check.c)
 emp_add_test(style_layout_grid MODULE style SOURCES test_layout_grid.c layout_check.c)
