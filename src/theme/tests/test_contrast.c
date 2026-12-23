@@ -33,7 +33,8 @@ static const color_pair_t text_pairs[] = {
      {.color = EMP_COLOR_ID_SECONDARY, .mix = 10}},
     {"secondary_foreground on secondary, pressed", EMP_SECONDARY_FOREGROUND,
      {.color = EMP_COLOR_ID_SECONDARY, .mix = 20}},
-    {"accent_foreground on accent, pressed", EMP_ACCENT_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 10}},
+    {"accent_foreground on accent, hover", EMP_ACCENT_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"accent_foreground on accent, pressed", EMP_ACCENT_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
     /* Less important text is also on the window and its areas. */
     {"muted_foreground on background", EMP_MUTED_FOREGROUND, EMP_BACKGROUND},
     {"muted_foreground on card", EMP_MUTED_FOREGROUND, EMP_CARD},

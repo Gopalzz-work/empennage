@@ -1,0 +1,199 @@
+# Add a component
+
+`emp_button.c` is the pattern for all components. A new component copies its structure and calls the shared parts. Do not write the shared parts again.
+
+Read `empennage/component.h` first: it has the rules that each app sees. `src/component/component_private.h` has the shared parts, and its comments are the contract.
+
+| File | Task |
+| --- | --- |
+| `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data |
+| `emp_component_text.c` | Copies texts, and shows the visible text |
+| `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app |
+| `emp_component_focus.c` | Puts the widget into the focus group of its window |
+| `emp_component_click.c` | Mouse, touch, Enter and Space |
+| `emp_accessibility.c` | Role and name |
+| `component_private.h` | Also has the sizes: `EMP_CONTROL_SM`, `EMP_CONTROL_MD`, `EMP_CONTROL_LG`, `EMP_TARGET_MIN` |
+
+## 1. Describe the component
+
+```c
+typedef struct chip {
+    emp_component_t component; /* always the first member */
+    void (*on_click)(lv_obj_t *chip, void *user_data);
+} chip_t;
+
+static const emp_component_type_t chip_type = {
+    .name = "chip",             /* for log messages */
+    .role = EMP_ROLE_BUTTON,
+    .focusable = true,          /* Tab reaches it, and it shows the focus ring. */
+    .needs_name = true,         /* A chip without a text and without accessible_name is a warning in the log. */
+    .data_size = sizeof(chip_t),
+    .create = lv_obj_create,    /* or the LVGL widget with the behavior that you need, for example lv_slider_create */
+};
+```
+
+- The address of the type identifies the component. Thus a set function finds out if the app gives it a different widget.
+- If the data owns memory, for example copies of texts, add `.release`. It releases only this memory, not the data.
+- `emp_component_create` removes the styles of the LVGL theme and turns off scrolling. Turn it on again if the component scrolls.
+
+## 2. Write the styles
+
+Use three constant styles: one for the base, one table for the variants and one table for the sizes.
+
+```c
+static const emp_style_t base_style = {
+    .name = "chip",
+    .flow = EMP_ROW, .items = EMP_CENTER, .justify = EMP_CENTER, .w = EMP_FIT,
+    .min_w = EMP_TARGET_MIN, .min_h = EMP_TARGET_MIN,
+    .radius = EMP_RADIUS_FULL, .bg = EMP_SECONDARY, .text_color = EMP_SECONDARY_FOREGROUND,
+    .hover = {.bg = EMP_SECONDARY, .bg.mix = 10},
+    .pressed = {.bg = EMP_SECONDARY, .bg.mix = 20},
+    .disabled = {.bg = EMP_SECONDARY, .bg.opacity = 50,
+                 .text_color = EMP_SECONDARY_FOREGROUND, .text_color.opacity = 50},
+};
+```
+
+- **Colors:** use only design tokens. A palette color does not follow the theme.
+- **Hover and pressed:** use `mix`. All components use the same values, and `theme_contrast` checks them. Add a pair to that test for a new combination.
+
+  | Area | Hover | Pressed |
+  | --- | --- | --- |
+  | `EMP_PRIMARY`, `EMP_DANGER` | 15 | 30 |
+  | `EMP_SECONDARY` | 10 | 20 |
+  | `EMP_ACCENT`, for an area that has no color in its default state | 5 | 15 |
+
+- **Disabled:** set the opacity of each color to 50, but keep the text of a filled area. Set the background again, because a disabled widget can have the hover state. Do not use the field `opacity`: LVGL then draws the widget into a separate image first, in each frame that draws it.
+- **Size:** without `w` and `h`, a widget has the default size of its LVGL class. Use `EMP_FIT` for the size of the content. Each widget that reacts to a click has a minimum of 24 by 24 logical pixels in each size.
+- **Focus ring:** do not write it. `emp_component_set_styles` applies `emp_focus_ring` first.
+- **Places:** one part of a widget can have `EMP_STYLES_MAX` (16) styles. A component uses four: ring, base, variant and size.
+- **Parts of an LVGL widget:** for example, `emp_style_apply_part(slider, LV_PART_KNOB, &knob_style)`. The style of the app applies only to the main part.
+
+## 3. Write the create function
+
+```c
+static emp_result_t set_up(lv_obj_t *widget, const emp_chip_desc_t *desc)
+{
+    const emp_style_t *const styles[] = {&base_style, &size_styles[desc->size]};
+    chip_t *chip = emp_component_data(widget, &chip_type);
+    chip->on_click = desc->on_click;
+    emp_result_t result = emp_component_set_styles(widget, &chip_type, styles, 2, desc->style);
+    if (result == EMP_OK) {
+        result = emp_component_set_text(widget, &chip->component, desc->text);
+    }
+    return result == EMP_OK ? emp_component_on_click(widget, click, chip) : result;
+}
+
+lv_obj_t *emp_chip_create(lv_obj_t *parent, const emp_chip_desc_t *desc)
+{
+    const emp_chip_desc_t used = desc != NULL ? *desc : (emp_chip_desc_t){0};
+    const emp_result_t result = check(parent, &used); /* emp_component_check, then emp_component_check_enum */
+    if (result != EMP_OK) {
+        return emp_component_fail(result);
+    }
+    lv_obj_t *widget = emp_component_create(&chip_type, parent);
+    if (widget == NULL) {
+        return NULL;
+    }
+    const emp_component_desc_t common = {
+        .accessible_name = used.accessible_name,
+        .user_data = used.user_data,
+        .disabled = used.disabled,
+    };
+    return emp_component_finish(widget, &common, set_up(widget, &used));
+}
+```
+
+1. Check the full descriptor before you make a widget. An app sees no change after an error.
+2. `set_up` stops at the first error and returns it. `emp_component_finish` then deletes the widget and sets `emp_last_error`.
+3. `emp_component_finish` is always the last step, because the focus can go to the new widget there.
+
+If the component has more than one widget:
+
+- LVGL gives the hover state and the pressed state only to the top clickable widget at the mouse. Call `lv_obj_set_clickable(child, false)` for each child, if the component itself reacts. A label is not clickable already.
+- To show the states of the component also in its children, for example in the box of a checkbox, call `lv_obj_set_state_trickle(widget, true)`. The children then have the same states, and their own styles can use them.
+- Call `lv_obj_remove_style_all(child)` before you apply a style.
+- An app can delete children with `lv_obj_clean`. If the data keeps a pointer to a child, set it to NULL in an `LV_EVENT_DELETE` callback of the child. `emp_component_text.c` shows how.
+
+## 4. Call the app
+
+```c
+static void click(lv_event_t *event)
+{
+    const chip_t *chip = lv_event_get_user_data(event);
+    if (chip->on_click != NULL) {
+        /* The app can delete the chip here, thus this is the last step. */
+        chip->on_click(lv_event_get_current_target_obj(event), chip->component.user_data);
+    }
+}
+```
+
+- **The call of the app is the last step.** The callback can delete the widget, its parent or its window. After it, do not read the widget or the data. If you must call two callbacks, stop when `lv_obj_send_event` returns `LV_RESULT_INVALID`, or call them from two events.
+- A component with a value first changes the value and the appearance, then calls the app.
+- A set function changes the value and does not call the app.
+
+## 5. Handle the keys
+
+Space is a character without a release (`empennage/key.h`). SDL3 repeats a key while the user holds it, and `emp_key_is_repeated` tells you about it.
+
+| Key | A held key | Examples |
+| --- | --- | --- |
+| Space | Ignore the repeat. `emp_component_on_click` does this. | Button, checkbox, switch, tab, select |
+| Enter, where it is a click | The platform module sends one click at the release. If you handle `LV_EVENT_KEY` yourself, ignore the repeat. | Button, select, submit of a text input |
+| Space in a text input | Use each repeat, because it is text. | Text input |
+| Arrow keys, Page Up, Page Down, Home, End | Use each repeat. | Slider, list of a select, table |
+| Backspace, Delete, characters | Use each repeat. | Text input |
+
+`emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`.
+
+A component joins the focus group that its window has at the time of the create call. While a dialog is open, this is the group of the dialog.
+
+## 6. Write the set and get functions
+
+```c
+emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
+{
+    chip_t *data = emp_component_data(chip, &chip_type);
+    return data != NULL ? emp_component_set_text(chip, &data->component, text) : emp_component_data_error();
+}
+```
+
+A get function returns 0 if `emp_component_data` returns NULL.
+
+## 7. Write the tests
+
+| Test | Copy it from |
+| --- | --- |
+| Descriptor: defaults, copies, errors, names, style of the app, size | `test_button.c` |
+| Input, focus, and a callback that deletes the component, its parent or its window | `test_button_click.c` |
+| Golden images | `test_button_images.c` |
+
+- `check_state_table` in `src/component/tests/state_table.h` makes the golden images. Each row is a variant, and the columns are the states and the sizes. You write only the names of the rows and a function that makes one component.
+- Add `VULKAN` to the `emp_add_test` entry, so that the test also runs on the Vulkan renderer.
+- To hold a key, use `emp_test_hold_text(" ", 5)`.
+- Look at both images. The variants must look different. You must see hover and pressed, and a disabled component must be clearly disabled.
+- Run the tests with the address sanitizer: `linux-gcc-asan`. It finds a callback that is not the last step.
+
+## Change the color of a component in an app
+
+The order of the blocks comes before the order of the styles. The hover block of a component is thus stronger than the base block of your style. A style that sets only `.bg` changes the button only while the mouse is not above it:
+
+```c
+static const emp_style_t wrong = {.bg = EMP_GREEN_700}; /* The button is blue below the mouse. */
+```
+
+Set the color in each block that the component uses:
+
+```c
+static const emp_style_t go_button = {
+    .bg = EMP_GREEN_700, .text_color = EMP_WHITE,
+    .hover = {.bg = EMP_GREEN_700, .bg.mix = 15},
+    .pressed = {.bg = EMP_GREEN_700, .bg.mix = 30},
+    .disabled = {.bg = EMP_GREEN_700, .bg.opacity = 50},
+};
+
+lv_obj_t *button = emp_button_create(parent, &(emp_button_desc_t){.text = "Go", .style = &go_button});
+```
+
+- The variants `EMP_BUTTON_OUTLINE` and `EMP_BUTTON_GHOST` also set `text_color` in `hover`, `pressed` and `disabled`, and the variant `EMP_BUTTON_SECONDARY` in `disabled`.
+- To change the color of all buttons, change the token in the theme: `.tokens.color.primary = EMP_GREEN_700`. All states then follow, because they use `mix`.
+- To make a component smaller than 24 by 24 logical pixels, your style must also replace `min_w` and `min_h`.

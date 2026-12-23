@@ -189,6 +189,69 @@ static void check_text(void)
     lv_obj_delete(button);
 }
 
+/* --- Size --- */
+
+static bool has_size(lv_obj_t *button, int32_t width, int32_t height)
+{
+    lv_obj_update_layout(button);
+    return lv_obj_get_width(button) == width && lv_obj_get_height(button) == height;
+}
+
+/* WCAG 2.2, success criterion 2.5.8: a target has a minimum of 24 by 24 logical pixels. */
+static void check_sizes(void)
+{
+    static const emp_style_t tiny = {.w = 1, .h = 1, .pad = EMP_ZERO, .min_w = EMP_ZERO, .min_h = EMP_ZERO};
+    static const emp_style_t flat = {.h = 2, .pad = EMP_ZERO, .text_size = EMP_TEXT_XS};
+    static const struct {
+        emp_size_t size;
+        int32_t height;
+    } sizes[] = {{EMP_SIZE_SM, 32}, {EMP_SIZE_MD, 36}, {EMP_SIZE_LG, 44}};
+    int32_t old_width = 0;
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        lv_obj_t *empty = add_button(&(emp_button_desc_t){.accessible_name = "Empty", .size = sizes[i].size});
+        emp_check(has_size(empty, sizes[i].height, sizes[i].height), "a button without a text is a square");
+        lv_obj_t *button = add_button(&(emp_button_desc_t){.text = "Button", .size = sizes[i].size});
+        lv_obj_update_layout(button);
+        emp_check(lv_obj_get_height(button) == sizes[i].height && lv_obj_get_width(button) > old_width,
+                  "each size has its height, and a larger size is wider");
+        old_width = lv_obj_get_width(button);
+        lv_obj_t *low = add_button(&(emp_button_desc_t){.text = "i", .size = sizes[i].size, .style = &flat});
+        lv_obj_update_layout(low);
+        emp_check(lv_obj_get_height(low) == 24, "a height of the app cannot make the target too small by mistake");
+        lv_obj_t *forced = add_button(&(emp_button_desc_t){.text = "i", .size = sizes[i].size, .style = &tiny});
+        emp_check(has_size(forced, 4, 4), "an app that removes the minimum gets its own size");
+        lv_obj_clean(emp_test_screen());
+    }
+
+    lv_obj_t *button = add_button(&(emp_button_desc_t){.accessible_name = "Empty", .size = EMP_SIZE_SM});
+    emp_check(emp_test_set_scale(1.5f) == EMP_OK && has_size(button, 48, 48), "the size follows the display scale");
+    emp_check(emp_test_set_scale(1.0f) == EMP_OK, "the display scale is 1 again");
+    lv_obj_delete(button);
+}
+
+static void check_content(void)
+{
+    lv_obj_t *button = add_button(&(emp_button_desc_t){.text = "Save"});
+    lv_obj_update_layout(button);
+    const int32_t old_width = lv_obj_get_width(button);
+    lv_area_t outside;
+    lv_area_t text;
+    lv_obj_get_coords(button, &outside);
+    lv_obj_get_coords(lv_obj_get_child(button, 0), &text);
+    emp_check(text.x1 - outside.x1 == 16 && outside.x2 - text.x2 == 16, "the text has 16 pixels of space at each side");
+    emp_check(emp_button_set_text(button, "Save all") == EMP_OK, "the app changes the text");
+    lv_obj_update_layout(button);
+    emp_check(lv_obj_get_width(button) > old_width, "the button grows with its text");
+
+    const int32_t text_width = lv_obj_get_width(button);
+    lv_obj_t *icon = lv_obj_create(button);
+    lv_obj_remove_style_all(icon);
+    lv_obj_set_size(icon, 16, 16);
+    lv_obj_update_layout(button);
+    emp_check(lv_obj_get_width(button) == text_width + 16 + 8, "a child of the app is beside the text");
+    lv_obj_delete(button);
+}
+
 int main(void)
 {
     emp_check(emp_button_create(NULL, NULL) == NULL && emp_last_error() == EMP_ERROR_NOT_STARTED,
@@ -202,6 +265,8 @@ int main(void)
     check_style_order();
     check_disabled_hover();
     check_text();
+    check_sizes();
+    check_content();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     emp_check(emp_button_set_text(NULL, "x") == EMP_ERROR_NOT_STARTED, "a set function needs a running app");
     return emp_check_exit_code();

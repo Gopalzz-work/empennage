@@ -48,16 +48,16 @@ static const emp_style_t variant_styles[] = {
     [EMP_BUTTON_OUTLINE] = {
         .name = "button outline",
         .bg = EMP_TRANSPARENT, .text_color = EMP_FOREGROUND, .border = 1, .border_color = EMP_INPUT,
-        .hover = {.bg = EMP_ACCENT, .text_color = EMP_ACCENT_FOREGROUND},
-        .pressed = {.bg = EMP_ACCENT, .bg.mix = 10, .text_color = EMP_ACCENT_FOREGROUND},
+        .hover = {.bg = EMP_ACCENT, .bg.mix = 5, .text_color = EMP_ACCENT_FOREGROUND},
+        .pressed = {.bg = EMP_ACCENT, .bg.mix = 15, .text_color = EMP_ACCENT_FOREGROUND},
         .disabled = {.bg = EMP_TRANSPARENT, .text_color = EMP_FOREGROUND, .text_color.opacity = 50,
                      .border_color = EMP_INPUT, .border_color.opacity = 50},
     },
     [EMP_BUTTON_GHOST] = {
         .name = "button ghost",
         .bg = EMP_TRANSPARENT, .text_color = EMP_FOREGROUND,
-        .hover = {.bg = EMP_ACCENT, .text_color = EMP_ACCENT_FOREGROUND},
-        .pressed = {.bg = EMP_ACCENT, .bg.mix = 10, .text_color = EMP_ACCENT_FOREGROUND},
+        .hover = {.bg = EMP_ACCENT, .bg.mix = 5, .text_color = EMP_ACCENT_FOREGROUND},
+        .pressed = {.bg = EMP_ACCENT, .bg.mix = 15, .text_color = EMP_ACCENT_FOREGROUND},
         .disabled = {.bg = EMP_TRANSPARENT, .text_color = EMP_FOREGROUND, .text_color.opacity = 50},
     },
     [EMP_BUTTON_DANGER] = {
@@ -77,7 +77,7 @@ static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
                      .text_size = EMP_TEXT_SM},
     [EMP_SIZE_MD] = {.name = "button md", .h = EMP_CONTROL_MD, .min_w = EMP_CONTROL_MD, .pad_x = 4,
                      .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_LG] = {.name = "button lg", .h = EMP_CONTROL_LG, .min_w = EMP_CONTROL_LG, .pad_x = 6,
+    [EMP_SIZE_LG] = {.name = "button lg", .h = EMP_CONTROL_LG, .min_w = EMP_CONTROL_LG, .pad_x = 5,
                      .text_size = EMP_TEXT_BASE},
 };
 

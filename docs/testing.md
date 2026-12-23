@@ -22,7 +22,7 @@ return emp_check_exit_code();
 - **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
 - **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
-- **Keyboard:** a widget receives keys only if it is in the focus group of its window. A component adds itself. For a plain LVGL widget, use `lv_indev_get_group` of the keypad device, as in `src/platform/tests/test_keyboard.c`.
+- **Keyboard:** a widget receives keys only if it is in the focus group of its window. A component adds itself. For a plain LVGL widget, use `lv_indev_get_group` of the keypad device, as in `src/platform/tests/test_keyboard.c`. To hold a key, use `emp_test_hold_text`.
 
 `docs/build.md` describes the test list.
 
