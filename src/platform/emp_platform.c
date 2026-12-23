@@ -9,6 +9,7 @@
 
 static const emp_render_driver_t *render_driver;
 static const emp_window_system_t *window_system;
+static emp_subpixel_t subpixel_text; /* the value of emp_config_t */
 static bool windowless_requested;
 static bool runs;           /* emp_run runs now. */
 static bool quit_requested; /* The app called emp_quit. */
@@ -20,7 +21,7 @@ void emp_platform_set_windowless(bool windowless)
 
 emp_result_t emp_platform_start(const emp_config_t *config)
 {
-    (void)config;
+    subpixel_text = config->subpixel_text;
     const emp_window_system_t *system = windowless_requested ? &emp_windowless_system : &emp_sdl_window_system;
     windowless_requested = false;
     const emp_result_t result = system->start();
@@ -31,6 +32,11 @@ emp_result_t emp_platform_start(const emp_config_t *config)
 const emp_window_system_t *emp_platform_window_system(void)
 {
     return window_system;
+}
+
+emp_subpixel_t emp_platform_subpixel_text(void)
+{
+    return subpixel_text;
 }
 
 void emp_platform_set_renderer(const emp_render_driver_t *driver)

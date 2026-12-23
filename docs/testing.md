@@ -77,6 +77,7 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
 | `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
+| `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 
 What each system proves:
@@ -104,6 +105,8 @@ No test can change the monitor of a window. Do these steps on Windows with two m
 4. Put a window at the left edge with Win+Left, then use Win+Shift+Right. It fills one half of the other monitor.
 5. Change the scale of a monitor in the Windows settings while a window is open.
 6. If the monitors have different frequencies, move an animation to the faster monitor. It becomes smoother.
+7. Use the Vulkan renderer, and look at the text with the magnifier of Windows. Its edges have colors. Turn a monitor to portrait format in the Windows settings. The text in a window on this monitor becomes grayscale, and the text on the other monitor keeps its colors.
+8. Turn off ClearType in the Windows settings, then click the window. Its text becomes grayscale.
 
 ## Tests with more than one thread
 

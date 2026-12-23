@@ -56,6 +56,7 @@ struct emp_window {
     int32_t min_height; /* logical pixels. 0: no limit */
     emp_floating_size_t floating;
     uint32_t frame_period; /* milliseconds. 0: the period of LVGL */
+    emp_subpixel_t pixel_order; /* the order that the system reports. EMP_SUBPIXEL_OFF: grayscale text */
     bool (*on_close)(emp_window_t *window, void *user_data);
     void *user_data;
     emp_pointer_t pointer;
@@ -68,6 +69,7 @@ typedef struct emp_window_size {
     int32_t height;
     float scale;
     uint32_t frame_period; /* milliseconds between two frames. 0: the period of LVGL */
+    emp_subpixel_t pixel_order; /* EMP_SUBPIXEL_RGB, EMP_SUBPIXEL_BGR or EMP_SUBPIXEL_OFF */
 } emp_window_size_t;
 
 /* The part of the platform module that depends on the window system. Windowless mode is one of them. */
@@ -133,6 +135,10 @@ void emp_sdl_follow_scale(emp_window_t *window);
 /* Returns the time between two frames of the monitor in milliseconds. */
 uint32_t emp_sdl_frame_period(struct SDL_Window *system_window);
 
+/* Asks the system for the pixel order of the monitor, in emp_sdl_pixel_order.c. Returns EMP_SUBPIXEL_OFF if the order is not
+ * known, if the monitor is turned, or if the user turned off font smoothing or subpixel text. */
+emp_subpixel_t emp_sdl_pixel_order(struct SDL_Window *system_window);
+
 /* Ends the drag of a title bar or an edge, in emp_sdl_drag.c. The event functions of SDL3 then return. */
 void emp_sdl_end_drag(struct SDL_Window *system_window);
 
@@ -142,6 +148,9 @@ emp_result_t emp_sdl_read_clipboard(char *buffer, size_t size, size_t *length);
 
 /* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
 const emp_window_system_t *emp_platform_window_system(void);
+
+/* Returns subpixel_text of emp_config_t. */
+emp_subpixel_t emp_platform_subpixel_text(void);
 
 /* Returns true if the current step must end soon: the app called emp_quit in emp_run, emp_stop or emp_window_close. */
 bool emp_platform_step_must_end(void);
@@ -165,6 +174,10 @@ emp_result_t emp_window_resized(emp_window_t *window, int32_t width, int32_t hei
 /* Sets the time between two frames of a window. 0 has no effect. All animations of the app run with the shortest period of
  * the open windows, because LVGL has one timer for them. */
 void emp_window_set_frame_period(emp_window_t *window, uint32_t milliseconds);
+
+/* Sets the pixel order that the system reports. If this changes the text, the function marks the full display as changed.
+ * Returns EMP_ERROR_INVALID_ARGUMENT for EMP_SUBPIXEL_AUTO. */
+emp_result_t emp_window_set_pixel_order(emp_window_t *window, emp_subpixel_t order);
 
 /* Widgets run callbacks between these two calls. A window that the app closes in a callback stays until the last
  * emp_windows_end_callbacks. */

@@ -5,6 +5,7 @@
 
 #include <empennage/core.h>
 #include <empennage/window.h>
+#include <lvgl.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -35,8 +36,10 @@ void emp_window_pixel_size(const emp_window_t *window, uint32_t *width, uint32_t
 /* Returns the mode of the window description. */
 emp_present_mode_t emp_window_present_mode(const emp_window_t *window);
 
-/* Returns the pixel order of the monitor that shows the window: EMP_SUBPIXEL_RGB, EMP_SUBPIXEL_BGR, or EMP_SUBPIXEL_OFF
- * if it is not known. The value can change when LVGL sends LV_EVENT_RESOLUTION_CHANGED. */
-emp_subpixel_t emp_window_pixel_order(const emp_window_t *window);
+/* Returns the pixel order for the text of a display: EMP_SUBPIXEL_RGB, EMP_SUBPIXEL_BGR, or EMP_SUBPIXEL_OFF for grayscale
+ * text. The app can select it in emp_config_t. Otherwise it is the order of the monitor that shows the window.
+ * A renderer reads it at the start of each frame. If the value changes, the platform module marks the full display as
+ * changed. */
+emp_subpixel_t emp_display_pixel_order(const lv_display_t *display);
 
 #endif

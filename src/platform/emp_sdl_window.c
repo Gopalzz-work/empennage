@@ -71,6 +71,15 @@ static void update_position(emp_window_t *window)
     }
 }
 
+/* Follows the monitor of the window, and the font settings of the user. */
+static void update_pixel_order(emp_window_t *window)
+{
+    send_input(window, &(emp_input_t){
+                           .kind = EMP_INPUT_PIXEL_ORDER,
+                           .pixel_order = emp_sdl_pixel_order(window->system_window),
+                       });
+}
+
 /* Returns the key of a text command such as Ctrl+C, or 0. */
 static uint32_t to_command(SDL_Keycode key)
 {
@@ -244,10 +253,14 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
         break;
     case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
         emp_window_set_frame_period(window, emp_sdl_frame_period(window->system_window));
+        update_pixel_order(window);
         update_position(window);
         break;
     case SDL_EVENT_WINDOW_MOVED:
         update_position(window);
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        update_pixel_order(window); /* The user can return from the settings of the system. */
         break;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         send_input(window, &(emp_input_t){.kind = EMP_INPUT_CLOSE, .modifiers = to_modifiers(SDL_GetModState())});
@@ -274,21 +287,22 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
     }
 }
 
-/* The user changed the frequency of a monitor. */
-static void update_frame_periods(void)
+/* The user changed the frequency of a monitor, or turned it. */
+static void update_monitors(void)
 {
     for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
         emp_window_t *window = emp_window_of_display(display);
         if (window != NULL) {
             emp_window_set_frame_period(window, emp_sdl_frame_period(window->system_window));
+            update_pixel_order(window);
         }
     }
 }
 
 static void handle_event(const SDL_Event *event)
 {
-    if (event->type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) {
-        update_frame_periods();
+    if (event->type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED || event->type == SDL_EVENT_DISPLAY_ORIENTATION) {
+        update_monitors();
         return;
     }
     if (event->type == SDL_EVENT_QUIT) {
@@ -393,6 +407,7 @@ static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *d
         .height = height,
         .scale = emp_sdl_window_scale(window->system_window),
         .frame_period = emp_sdl_frame_period(window->system_window),
+        .pixel_order = emp_sdl_pixel_order(window->system_window),
     };
     return EMP_OK;
 }

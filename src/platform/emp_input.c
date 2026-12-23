@@ -345,6 +345,8 @@ static emp_result_t handle_input(emp_window_t *window, const emp_input_t *input)
         return emp_window_resized(window, to_coordinate(input->x), to_coordinate(input->y));
     case EMP_INPUT_SCALE:
         return emp_display_set_scale(window->display, input->x);
+    case EMP_INPUT_PIXEL_ORDER:
+        return emp_window_set_pixel_order(window, input->pixel_order);
     case EMP_INPUT_CLOSE:
         request_close(window);
         return EMP_OK;
