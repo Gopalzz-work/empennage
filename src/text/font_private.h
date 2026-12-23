@@ -137,7 +137,7 @@ struct glyph {
     int32_t top;
     uint32_t width;
     uint32_t height;
-    uint8_t pixels[]; /* width * height bytes: the coverage of each pixel */
+    uint8_t *pixels; /* width * height bytes: the coverage of each pixel. They are in the same memory block. */
 };
 
 /* Returns the glyph with its grayscale image, or NULL if there is no memory. The pointer is valid until the next

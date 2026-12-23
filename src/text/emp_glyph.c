@@ -131,6 +131,7 @@ static glyph_t *make_glyph(font_face_t *face, int32_t size, uint32_t index)
         .top = usable ? slot->bitmap_top : 0,
         .width = width,
         .height = height,
+        .pixels = (uint8_t *)(glyph + 1),
     };
     for (uint32_t row = 0; row < height; row++) {
         (void)memcpy(glyph->pixels + (size_t)row * width, slot->bitmap.buffer + (ptrdiff_t)row * slot->bitmap.pitch,
