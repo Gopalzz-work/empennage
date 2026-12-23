@@ -117,6 +117,9 @@ emp_result_t emp_window_resized(emp_window_t *window, int32_t width, int32_t hei
 void emp_windows_begin_callbacks(void);
 void emp_windows_end_callbacks(void);
 
+/* Asks the system if the user wants less motion. Returns false if the system has no such setting. SDL3 must run. */
+bool emp_read_reduced_motion(void);
+
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
 

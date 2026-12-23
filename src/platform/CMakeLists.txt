@@ -8,6 +8,7 @@ emp_add_module(platform
   SOURCES
     emp_clipboard.c
     emp_input.c
+    emp_motion_setting.c
     emp_platform.c
     emp_post.c
     emp_sdl_window.c
