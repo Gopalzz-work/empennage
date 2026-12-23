@@ -47,6 +47,49 @@ A child without `col_start` and `row_start` gets the next free cell, in the row 
 
 A cell of `lv_obj_set_grid_cell` is stronger than the style. The other children do not use this cell.
 
+## Transitions
+
+`transition`, `duration`, `delay` and `ease` describe how a widget changes to a block. As in CSS, the values of the block that becomes active apply: a `duration` in `hover` is for the change to hover, and the one in the base block is for the way back. The defaults are those of Tailwind: 150 ms and `EMP_EASE_IN_OUT`. The curves are also those of Tailwind.
+
+| Value | What changes smoothly |
+| --- | --- |
+| `EMP_TRANSITION_COLORS` | `bg`, `from`, `to`, `border_color`, `outline_color`, `text_color` |
+| `EMP_TRANSITION_OPACITY` | `opacity` |
+| `EMP_TRANSITION_ALL` | The colors, `opacity`, `shadow`, `radius`, `border`, `outline`, `outline_offset`, `w`, `h` and their limits, `left`, `top`, `translate_x`, `translate_y`, `gap`, padding and margin |
+| `EMP_TRANSITION_NONE` or not set | Nothing. A `duration` alone starts no transition. In CSS, it does. |
+
+All other fields change immediately, for example the font, `tracking`, `flow`, the tracks of a grid and `backdrop_blur`. If a widget has a `transition` in the base block only, it applies to all states.
+
+**A new direction.** If the state changes during a transition, the next transition starts with the value of that moment. A property whose target stays the same continues without a new start. CSS makes the way back shorter if the first change was not complete. Empennage uses the full duration.
+
+**Sizes.** `EMP_FRACTION` and `EMP_FULL` also change smoothly, and they mix with sizes in steps. Empennage calculates them in display pixels from the size of the parent at each moment, because LVGL has only whole percents. The change is immediate in these cases:
+
+- One of the two values is `EMP_FIT` or not set. CSS has the same rule for `fit-content`.
+- The value is a percentage, and the parent has the size `EMP_FIT` in that direction.
+
+**Colors.** A background that appears or disappears keeps its color and changes only its opacity. The same applies to a border, an outline and a shadow. Empennage mixes sRGB values, and Tailwind mixes in the OKLab color space. A gradient changes smoothly only into a gradient with the same direction.
+
+**Only a new state starts a transition.** These changes are immediate, and they also end a transition that runs:
+
+- A new theme. All widgets would otherwise change at the same time, and a large UI would calculate all its values again in each frame. Tailwind apps often stop the transitions for a new theme for the same reason.
+- `emp_style_apply`, `emp_style_remove`, a new display scale, and a window width that selects different blocks.
+- A change before the screen showed the widget with its style. Thus a new disabled button does not fade.
+
+**LVGL styles.** A transition can also start or end with a value from the LVGL theme. If the app sets the same property with a local LVGL style, such as `lv_obj_set_style_bg_color`, the change back to the state of the local style is immediate.
+
+### Reduced motion
+
+With reduced motion, each change is immediate. `emp_motion_set` selects it, or full motion, or the setting of the system, which is the default.
+
+| System | Setting |
+| --- | --- |
+| Windows | Settings, Accessibility, Visual effects, Animation effects (`SPI_GETCLIENTAREAANIMATION`) |
+| Linux | `reduced-motion` of the desktop portal (`org.freedesktop.appearance`). If the portal does not have it: `enable-animations` of GNOME, which the portal also supplies. |
+
+- Empennage reads the setting one time, in `emp_start`. A later change applies after a new start of the app.
+- On Linux, the setting needs `libdbus-1.so.3`, a session bus and a desktop portal. Without one of them, or if the desktop supplies neither value, the app has full motion. Empennage does not read the files of a desktop, such as those of KDE.
+- If the portal does not answer, `emp_start` waits 0.3 seconds for each of the two values.
+
 ## States
 
 - `focus` is `:focus-visible` of CSS. A mouse click on a button does not show it.
