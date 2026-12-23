@@ -140,6 +140,8 @@ emp_add_test(gpu_memory
   INTERNALS gpu)
 ```
 
+A test that opens a window of the system also has the word `WINDOW`. `docs/testing.md` describes these tests.
+
 `INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec, and for the core module.
 
 If a test calls `emp_check_skip`, its exit code is 77 and CTest shows it as skipped.

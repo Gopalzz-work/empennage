@@ -9,15 +9,18 @@ emp_add_test(platform_windows MODULE platform SOURCES test_windows.c INTERNALS p
 # These tests open a window on the monitor. They call SDL3 to act as the user. docs/testing.md describes them.
 set(window_tests platform_real_window platform_event_loop platform_real_input)
 emp_add_test(platform_real_window
+  WINDOW
   MODULE platform
   SOURCES test_real_window.c real_window.c
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_event_loop
+  WINDOW
   MODULE platform
   SOURCES test_event_loop.c real_window.c
   INTERNALS platform
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_real_input
+  WINDOW
   MODULE platform
   SOURCES test_real_input.c real_window.c
   LIBRARIES SDL3::SDL3)
@@ -27,6 +30,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(X11)
   if(X11_XTest_FOUND)
     emp_add_test(platform_x11_window
+      WINDOW
       MODULE platform
       SOURCES test_x11_window.c real_window.c
       LIBRARIES SDL3::SDL3 X11::X11 X11::Xtst)

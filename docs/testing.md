@@ -61,7 +61,7 @@ What each system proves:
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - To test Wayland, use `cmake -E env SDL_VIDEO_DRIVER=wayland ctest --preset <preset> -R platform_real` on a Wayland desktop. CI does not do this.
 - The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
-- Tests that start Empennage without a window use `SDL_VIDEO_DRIVER=dummy` in their test list. Do not use this driver for an idle test: SDL3 then looks for events each millisecond.
+- A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
 
 ## Golden images
 
