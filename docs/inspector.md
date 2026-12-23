@@ -43,6 +43,7 @@ The table has one line for each final value. All lengths are logical pixels.
 | `card, hover` | The block `hover` of the style `card` |
 | `local LVGL style` | A call such as `lv_obj_set_style_pad_top` or `lv_obj_set_size` |
 | `LVGL` | The LVGL theme, the default size of the widget type, or an LVGL style that the app added |
+| `changing` after one of these | A transition runs. The value is the one on the screen, and the source is that of the end value. |
 | `inherited` after one of these | The value comes from a parent. The style and the block are those of the parent. |
 
 `docs/styles.md` describes which source is the strongest one. If a widget has more than one part, for example the knob of a slider, each part has its own lines.
