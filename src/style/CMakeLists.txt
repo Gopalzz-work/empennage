@@ -15,5 +15,6 @@ emp_add_module(style
     emp_style_space.c
     emp_style_text.c
     emp_style_tokens.c
+    emp_transition.c
   DEPENDS core text
   LIBRARIES lvgl::lvgl)

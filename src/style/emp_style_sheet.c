@@ -51,6 +51,7 @@ void emp_sheet_fill(emp_sheet_t *sheet)
         emp_write_look(&sheet->key, &values, &block->style);
         emp_write_text(&sheet->key, &values, &block->style);
         emp_write_layout(&sheet->key, &values, block);
+        emp_write_motion(&values, block);
         if (block->states == LV_STATE_DEFAULT) {
             sheet->text = emp_text_join(sheet->key.inherited, &values);
         }
