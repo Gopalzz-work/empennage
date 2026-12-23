@@ -9,6 +9,7 @@ emp_add_module(style
     emp_style_fields.c
     emp_style_layout.c
     emp_style_look.c
+    emp_style_refresh.c
     emp_style_shared.c
     emp_style_sheet.c
     emp_style_space.c
