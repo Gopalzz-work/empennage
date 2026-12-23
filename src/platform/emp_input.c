@@ -490,7 +490,6 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
     if (input_filter == NULL || (!is_kept(window, input) && !window->closing)) {
         result = handle_input(window, input);
     }
-    emp_focus_end_callbacks(); /* One step of the event loop can handle many events. */
     lv_display_set_default(outer_display);
     emp_windows_end_callbacks();
     current_modifiers = outer_modifiers;

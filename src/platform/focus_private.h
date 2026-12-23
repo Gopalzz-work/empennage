@@ -25,7 +25,7 @@ void emp_focus_leave(lv_group_t *group);
 void emp_focus_enter(lv_group_t *group);
 
 /* Does the work that is not possible while a widget handles an event: it releases the deleted groups and follows the new
- * widgets with the focus. Call it after each event. */
+ * widgets with the focus. emp_window_input must not call it, because a callback of a widget can send input. */
 void emp_focus_end_callbacks(void);
 
 #endif

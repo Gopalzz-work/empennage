@@ -243,12 +243,20 @@ static void delete_group_in_callback(lv_event_t *event)
     emp_focus_group_delete(dialog->group);
 }
 
+/* The outer event of LVGL still reads the group. The input is the mouse wheel, because LVGL cannot read a mouse or a key
+ * while it handles a different one. */
+static void delete_group_and_send_input(lv_event_t *event)
+{
+    delete_group_in_callback(event);
+    emp_check(emp_test_mouse_wheel(1) == EMP_OK, "the callback sends input");
+}
+
 static void close_window_in_callback(lv_event_t *event)
 {
     emp_check(emp_window_close(lv_event_get_user_data(event)) == EMP_OK, "the callback closes the window");
 }
 
-static void check_close_in_callback(lv_event_code_t code, bool delete_widgets)
+static void check_close_in_callback(lv_event_code_t code, lv_event_cb_t callback)
 {
     emp_window_t *window = NULL;
     part_t ui;
@@ -259,10 +267,7 @@ static void check_close_in_callback(lv_event_code_t code, bool delete_widgets)
     if (code != LV_EVENT_FOCUSED) {
         press(LV_KEY_NEXT);
     }
-    emp_check(lv_obj_add_event_cb(dialog.buttons[0],
-                                  delete_widgets ? close_dialog_in_callback : delete_group_in_callback, code,
-                                  &dialog) != NULL,
-              "the button accepts a callback");
+    emp_check(lv_obj_add_event_cb(dialog.buttons[0], callback, code, &dialog) != NULL, "the button accepts a callback");
     ui.inputs = 0;
     press(code == LV_EVENT_KEY || code == LV_EVENT_PRESSED ? LV_KEY_ENTER : LV_KEY_NEXT);
     emp_check(emp_display_focus_group(ui.display) == ui.group && has_ring(ui.buttons[0]) && !has_focus(ui.buttons[1]),
@@ -330,14 +335,12 @@ int main(void)
     check_changed_behind();
     check_two_dialogs();
     check_errors();
-    check_close_in_callback(LV_EVENT_FOCUSED, true);
-    check_close_in_callback(LV_EVENT_FOCUSED, false);
-    check_close_in_callback(LV_EVENT_DEFOCUSED, true);
-    check_close_in_callback(LV_EVENT_DEFOCUSED, false);
-    check_close_in_callback(LV_EVENT_KEY, true);
-    check_close_in_callback(LV_EVENT_KEY, false);
-    check_close_in_callback(LV_EVENT_PRESSED, true);
-    check_close_in_callback(LV_EVENT_PRESSED, false);
+    static const lv_event_code_t codes[] = {LV_EVENT_FOCUSED, LV_EVENT_DEFOCUSED, LV_EVENT_KEY, LV_EVENT_PRESSED};
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+        check_close_in_callback(codes[i], close_dialog_in_callback);
+        check_close_in_callback(codes[i], delete_group_in_callback);
+        check_close_in_callback(codes[i], delete_group_and_send_input);
+    }
     check_close_window_in_callback();
     check_close_window_with_dialog();
     check_stop();

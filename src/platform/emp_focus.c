@@ -169,7 +169,6 @@ void emp_focus_before_key(lv_group_t *group)
     if (widget != NULL) {
         set_place(focus, widget);
     }
-    watch_place(focus);
     leave_unseen_widget(focus);
 }
 
