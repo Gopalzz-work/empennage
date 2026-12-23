@@ -10,39 +10,40 @@ enum {
     BLOCK_SIZE = 64 * 1024 * 1024 /* bytes. A larger object gets its own block. */
 };
 
-/* A block contains only images or only buffers, because Vulkan needs a distance between the two kinds. */
+/* Images and buffers share a block if they use the same memory type. The heap keeps the necessary distance. */
 typedef struct block {
     VkDeviceMemory memory; /* VK_NULL_HANDLE: this place is free. */
     emp_gpu_heap_t *heap;
     VkDeviceSize size;
     uint32_t type;
-    emp_gpu_memory_kind_t kind;
-    void *data;
+    void *data; /* the address for the CPU, or NULL if the CPU cannot see this type */
 } block_t;
 
 static block_t blocks[BLOCKS_MAX];
 static uint32_t allocation_count;
+
+/* The values of the device that this file needs. emp_gpu_memory_start reads them. */
+static VkPhysicalDeviceMemoryProperties properties;
+static VkDeviceSize granularity;
+static VkDeviceSize atom_size;
 
 uint32_t emp_gpu_allocation_count(void)
 {
     return allocation_count;
 }
 
-/* Finds the first memory type with the properties of this kind. Vulkan puts the faster types first. */
-static bool find_type(uint32_t permitted_types, emp_gpu_memory_kind_t kind, uint32_t *type)
+void emp_gpu_memory_start(void)
 {
-    const VkMemoryPropertyFlags needed =
-        kind == EMP_GPU_MEMORY_IMAGE ? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT
-                                     : VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-    VkPhysicalDeviceMemoryProperties properties;
+    VkPhysicalDeviceProperties device;
+    emp_vk.GetPhysicalDeviceProperties(emp_gpu_device()->physical_device, &device);
     emp_vk.GetPhysicalDeviceMemoryProperties(emp_gpu_device()->physical_device, &properties);
-    for (uint32_t i = 0; i < properties.memoryTypeCount; i++) {
-        if ((permitted_types & (1U << i)) != 0U && (properties.memoryTypes[i].propertyFlags & needed) == needed) {
-            *type = i;
-            return true;
-        }
-    }
-    return false;
+    granularity = device.limits.bufferImageGranularity;
+    atom_size = device.limits.nonCoherentAtomSize;
+}
+
+static VkMemoryPropertyFlags type_flags(uint32_t type)
+{
+    return properties.memoryTypes[type].propertyFlags;
 }
 
 static void destroy_block(block_t *block)
@@ -68,19 +69,19 @@ static emp_result_t fill_block(block_t *block)
         return result;
     }
     allocation_count++;
-    if (block->kind == EMP_GPU_MEMORY_BUFFER) {
+    if ((type_flags(block->type) & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0U) {
         result = emp_gpu_check(emp_vk.MapMemory(device, block->memory, 0, VK_WHOLE_SIZE, 0, &block->data),
                                "vkMapMemory");
     }
-    return result == EMP_OK ? emp_gpu_heap_create(block->size, &block->heap) : result;
+    return result == EMP_OK ? emp_gpu_heap_create(block->size, granularity, &block->heap) : result;
 }
 
 /* Makes a block for a minimum of size bytes and writes its index. */
-static emp_result_t make_block(uint32_t type, emp_gpu_memory_kind_t kind, VkDeviceSize size, size_t *index)
+static emp_result_t make_block(uint32_t type, VkDeviceSize size, size_t *index)
 {
     for (size_t i = 0; i < BLOCKS_MAX; i++) {
         if (blocks[i].memory == VK_NULL_HANDLE) {
-            blocks[i] = (block_t){.type = type, .kind = kind, .size = size > BLOCK_SIZE ? size : BLOCK_SIZE};
+            blocks[i] = (block_t){.type = type, .size = size > BLOCK_SIZE ? size : BLOCK_SIZE};
             const emp_result_t result = fill_block(&blocks[i]);
             if (result != EMP_OK) {
                 destroy_block(&blocks[i]);
@@ -94,11 +95,13 @@ static emp_result_t make_block(uint32_t type, emp_gpu_memory_kind_t kind, VkDevi
     return EMP_ERROR_LIMIT_REACHED;
 }
 
-static emp_result_t take_from(size_t index, const VkMemoryRequirements *requirements, emp_gpu_memory_t *memory)
+static emp_result_t take_from(size_t index, const VkMemoryRequirements *requirements, emp_gpu_range_kind_t kind,
+                              emp_gpu_memory_t *memory)
 {
     const block_t *block = &blocks[index];
     emp_gpu_range_t range;
-    const emp_result_t result = emp_gpu_heap_take(block->heap, requirements->size, requirements->alignment, &range);
+    const emp_result_t result =
+        emp_gpu_heap_take(block->heap, requirements->size, requirements->alignment, kind, &range);
     if (result == EMP_OK) {
         *memory = (emp_gpu_memory_t){
             .memory = block->memory,
@@ -111,24 +114,58 @@ static emp_result_t take_from(size_t index, const VkMemoryRequirements *requirem
     return result;
 }
 
-emp_result_t emp_gpu_memory_take(const VkMemoryRequirements *requirements, emp_gpu_memory_kind_t kind,
-                                 emp_gpu_memory_t *memory)
+/* Takes a range from a block of this type. Makes a new block if necessary. */
+static emp_result_t take_type(uint32_t type, VkMemoryRequirements requirements, emp_gpu_range_kind_t kind,
+                              emp_gpu_memory_t *memory)
 {
-    *memory = (emp_gpu_memory_t){0};
-    uint32_t type = 0;
-    if (!find_type(requirements->memoryTypeBits, kind, &type)) {
-        emp_log(EMP_LOG_ERROR, "The GPU has no memory of the necessary type.");
-        return EMP_ERROR_GPU;
-    }
+    emp_gpu_memory_fit_atoms(&requirements, type_flags(type), atom_size);
     for (size_t i = 0; i < BLOCKS_MAX; i++) {
-        if (blocks[i].memory != VK_NULL_HANDLE && blocks[i].type == type && blocks[i].kind == kind &&
-            take_from(i, requirements, memory) == EMP_OK) {
+        if (blocks[i].memory != VK_NULL_HANDLE && blocks[i].type == type &&
+            take_from(i, &requirements, kind, memory) == EMP_OK) {
             return EMP_OK;
         }
     }
     size_t new_block = 0;
-    const emp_result_t result = make_block(type, kind, requirements->size, &new_block);
-    return result == EMP_OK ? take_from(new_block, requirements, memory) : result;
+    const emp_result_t result = make_block(type, requirements.size, &new_block);
+    return result == EMP_OK ? take_from(new_block, &requirements, kind, memory) : result;
+}
+
+emp_result_t emp_gpu_memory_take(const VkMemoryRequirements *requirements, emp_gpu_memory_kind_t kind,
+                                 emp_gpu_memory_t *memory)
+{
+    *memory = (emp_gpu_memory_t){0};
+    const emp_gpu_range_kind_t range_kind =
+        kind == EMP_GPU_MEMORY_IMAGE ? EMP_GPU_RANGE_IMAGE : EMP_GPU_RANGE_BUFFER;
+    uint32_t types = requirements->memoryTypeBits;
+    uint32_t type = 0;
+    emp_result_t result = EMP_ERROR_GPU;
+    /* If the best type has no free memory, a different type is slower, but it works. */
+    for (uint32_t i = 0; i < VK_MAX_MEMORY_TYPES && emp_gpu_memory_find_type(&properties, types, kind, &type); i++) {
+        result = take_type(type, *requirements, range_kind, memory);
+        if (result != EMP_ERROR_OUT_OF_MEMORY) {
+            return result;
+        }
+        types &= ~(1U << type);
+    }
+    if (result == EMP_ERROR_GPU) {
+        emp_log(EMP_LOG_ERROR, "The GPU has no memory of the necessary type.");
+    }
+    return result;
+}
+
+emp_result_t emp_gpu_memory_invalidate(const emp_gpu_memory_t *memory)
+{
+    if ((type_flags(blocks[memory->block].type) & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0U) {
+        return EMP_OK;
+    }
+    const VkMappedMemoryRange range = {
+        .sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,
+        .memory = memory->memory,
+        .offset = memory->offset,
+        .size = memory->range.size, /* emp_gpu_memory_take made it a multiple of atom_size. */
+    };
+    return emp_gpu_check(emp_vk.InvalidateMappedMemoryRanges(emp_gpu_device()->device, 1, &range),
+                         "vkInvalidateMappedMemoryRanges");
 }
 
 void emp_gpu_memory_release(emp_gpu_memory_t *memory)
@@ -145,15 +182,32 @@ void emp_gpu_memory_release(emp_gpu_memory_t *memory)
     *memory = (emp_gpu_memory_t){0};
 }
 
+/* Only a debug build writes the ranges to the log. */
+static void log_ranges(size_t index)
+{
+#ifndef NDEBUG
+    emp_gpu_range_t range;
+    for (size_t i = 0; emp_gpu_heap_range_at(blocks[index].heap, i, &range); i++) {
+        emp_log(EMP_LOG_ERROR, "GPU memory was not released: %llu bytes at %llu in block %u.",
+                (unsigned long long)range.size, (unsigned long long)range.offset, (unsigned int)index);
+    }
+#else
+    (void)index;
+#endif
+}
+
 void emp_gpu_memory_stop(void)
 {
+    bool is_released = true;
     for (size_t i = 0; i < BLOCKS_MAX; i++) {
         if (blocks[i].memory != VK_NULL_HANDLE) {
-            emp_assert(emp_gpu_heap_used(blocks[i].heap) == 0U, "All GPU objects are destroyed before the stop.");
+            is_released = is_released && emp_gpu_heap_used(blocks[i].heap) == 0U;
+            log_ranges(i);
             destroy_block(&blocks[i]);
         }
     }
     allocation_count = 0;
+    emp_assert(is_released, "All GPU objects are destroyed before the stop.");
 }
 
 /* --- Buffers --- */
@@ -173,7 +227,9 @@ emp_result_t emp_gpu_buffer_create(VkDeviceSize size, VkBufferUsageFlags usage, 
     }
     VkMemoryRequirements requirements;
     emp_vk.GetBufferMemoryRequirements(device, buffer->buffer, &requirements);
-    result = emp_gpu_memory_take(&requirements, EMP_GPU_MEMORY_BUFFER, &buffer->memory);
+    const emp_gpu_memory_kind_t kind =
+        usage == VK_BUFFER_USAGE_TRANSFER_DST_BIT ? EMP_GPU_MEMORY_READ : EMP_GPU_MEMORY_WRITE;
+    result = emp_gpu_memory_take(&requirements, kind, &buffer->memory);
     if (result != EMP_OK) {
         return result;
     }
