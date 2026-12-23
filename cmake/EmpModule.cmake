@@ -63,7 +63,7 @@ endfunction()
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
 # )
-# The program test_<name> passes if it returns 0.
+# The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
 function(emp_add_test name)
   cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
   if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES)
@@ -76,5 +76,32 @@ function(emp_add_test name)
     target_link_libraries(test_${name} PRIVATE empennage::${module}_headers)
   endforeach()
   add_test(NAME ${name} COMMAND test_${name})
-  set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60)
+  set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60 SKIP_RETURN_CODE 77)
+endfunction()
+
+# emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)
+# The test passes if the compiler reports the line with the comment "expect an error". A warning is an error here.
+# The program must be correct in all other lines.
+function(emp_add_compile_error_test name)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE;SOURCE" "")
+  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCE)
+    message(FATAL_ERROR "emp_add_compile_error_test(${name}): use MODULE <module> SOURCE <file>")
+  endif()
+  add_library(compile_error_${name} OBJECT EXCLUDE_FROM_ALL ${arg_SOURCE})
+  emp_target_defaults(compile_error_${name})
+  # Editors and the code rule checks must not see the wrong code.
+  set_target_properties(compile_error_${name} PROPERTIES
+    COMPILE_WARNING_AS_ERROR ON
+    EXPORT_COMPILE_COMMANDS OFF)
+  target_link_libraries(compile_error_${name} PRIVATE empennage::empennage)
+  add_test(NAME compile_error_${name} COMMAND ${CMAKE_COMMAND}
+    -D "SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/${arg_SOURCE}"
+    -D "BUILD_DIR=${CMAKE_BINARY_DIR}"
+    -D "TARGET=compile_error_${name}"
+    -D "CONFIG=$<CONFIG>"
+    -D "GENERATOR=${CMAKE_GENERATOR}"
+    -P "${PROJECT_SOURCE_DIR}/cmake/EmpExpectCompileError.cmake")
+  # Two builds cannot use the same build folder at the same time.
+  set_tests_properties(compile_error_${name} PROPERTIES
+    LABELS ${arg_MODULE} TIMEOUT 120 RESOURCE_LOCK emp_build_folder)
 endfunction()
