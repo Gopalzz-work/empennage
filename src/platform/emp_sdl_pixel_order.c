@@ -76,15 +76,22 @@ static emp_subpixel_t system_order(SDL_Window *system_window, SDL_DisplayID moni
 /* XGetDefault of Xlib. The first argument is the Display. */
 typedef char *(*read_setting_fn_t)(void *connection, const char *program, const char *option);
 
-/* Xlib accepts the same words for a setting that is turned off. */
+/* Returns true for "0", "false", "no" and "off". The library Xft also looks only at the first letters. */
 static bool is_off(const char *value)
 {
-    static const char *const words[] = {"0", "false", "no", "off"};
-    bool found = false;
-    for (size_t i = 0; i < sizeof(words) / sizeof(words[0]); i++) {
-        found = found || SDL_strcasecmp(value, words[i]) == 0;
+    switch (value[0]) {
+    case '0':
+    case 'f':
+    case 'F':
+    case 'n':
+    case 'N':
+        return true;
+    case 'o':
+    case 'O':
+        return value[1] == 'f' || value[1] == 'F';
+    default:
+        return false;
     }
-    return found;
 }
 
 /* On X11, the settings of the user are X resources. The desktop writes them. Wayland reports the order of a monitor, but
@@ -107,8 +114,8 @@ static emp_subpixel_t system_order(SDL_Window *system_window, SDL_DisplayID moni
     const char *order = read_setting != NULL ? read_setting(connection, "Xft", "rgba") : NULL;
     emp_subpixel_t result = EMP_SUBPIXEL_OFF;
     if (order != NULL && (smoothing == NULL || !is_off(smoothing))) {
-        result = SDL_strcasecmp(order, "rgb") == 0 ? EMP_SUBPIXEL_RGB : result;
-        result = SDL_strcasecmp(order, "bgr") == 0 ? EMP_SUBPIXEL_BGR : result;
+        result = SDL_strcmp(order, "rgb") == 0 ? EMP_SUBPIXEL_RGB : result;
+        result = SDL_strcmp(order, "bgr") == 0 ? EMP_SUBPIXEL_BGR : result;
     }
     SDL_UnloadObject(library); /* SDL3 also uses the library, thus it stays in memory. */
     return result;
