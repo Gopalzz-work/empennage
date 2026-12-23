@@ -1,6 +1,6 @@
 /* Reads UTF-8 text from users, apps and other programs. Such text can be invalid. */
 
-#include "window_private.h"
+#include <emp_internal/utf8.h>
 
 enum { LAST_CHARACTER = 0x10FFFF };
 
