@@ -53,7 +53,9 @@ static bool is_property_equal(const lv_style_t *first, const lv_style_t *second,
 
 static bool has_equal_layout(const lv_style_t *first, const lv_style_t *second)
 {
-    for (uint32_t i = LV_STYLE_PROP_INV + 1U; i < LV_STYLE_NUM_BUILT_IN_PROPS; i++) {
+    /* The properties that emp_grid_place.c registers come after those of LVGL. */
+    const uint32_t end = LV_STYLE_NUM_BUILT_IN_PROPS + (uint32_t)lv_style_get_num_custom_props();
+    for (uint32_t i = LV_STYLE_PROP_INV + 1U; i < end; i++) {
         const lv_style_prop_t property = (lv_style_prop_t)i;
         if (lv_style_prop_has_flag(property, LV_STYLE_PROP_FLAG_LAYOUT_UPDATE) &&
             !is_property_equal(first, second, property)) {
