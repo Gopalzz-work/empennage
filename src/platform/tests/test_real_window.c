@@ -107,6 +107,21 @@ static void check_size(const app_t *app)
     emp_check(shows_color(width - 1, height - 1, 0x2040C0), "the UI fills the new size");
 }
 
+/* Waits for the system, but does not run the event loop of the app. On X11 and Wayland, the window gets its size later.
+ * SDL_SyncWindow waits only 100 ms on X11. This is too short if the desktop is busy. */
+static bool change_size(SDL_Window *window, int width, int height)
+{
+    int new_width = 0;
+    int new_height = 0;
+    bool changed = SDL_SetWindowSize(window, width, height);
+    for (int i = 0; i < 40 && changed && (new_width != width || new_height != height); i++) {
+        SDL_Delay(i == 0 ? 0 : 50);
+        SDL_PumpEvents();
+        changed = SDL_GetWindowSize(window, &new_width, &new_height);
+    }
+    return changed && new_width == width && new_height == height;
+}
+
 /* While the user moves the edge of a window, Windows does not return to the event loop of the app. */
 static void check_live_size(const app_t *app)
 {
@@ -115,7 +130,7 @@ static void check_live_size(const app_t *app)
     int width = 0;
     int height = 0;
     emp_check(SDL_GetWindowSize(system_window, &width, &height) &&
-                  SDL_SetWindowSize(system_window, width - 50, height - 50) && SDL_SyncWindow(system_window) &&
+                  change_size(system_window, width - 50, height - 50) &&
                   SDL_GetWindowSizeInPixels(system_window, &width, &height),
               "the user changes the size");
     push_window_event(SDL_EVENT_WINDOW_EXPOSED, 1);

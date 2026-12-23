@@ -82,7 +82,10 @@ function(emp_add_test name)
   # docs/testing.md describes the golden images. CI uploads the output folder after a failure.
   set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60 SKIP_RETURN_CODE 77
     ENVIRONMENT "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${arg_MODULE}")
-  if(NOT arg_WINDOW)
+  if(arg_WINDOW)
+    # Windows on one monitor cover each other, and only one of them has the keyboard focus and the mouse.
+    set_tests_properties(${name} PROPERTIES RESOURCE_LOCK emp_monitor)
+  else()
     set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
   endif()
 endfunction()
