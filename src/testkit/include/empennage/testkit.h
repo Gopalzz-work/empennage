@@ -60,7 +60,9 @@ emp_result_t emp_test_resize(int32_t width, int32_t height);
 emp_result_t emp_test_set_scale(float scale);
 
 /* Moves the fake clock by this time, in frames of 10 ms or less. Each frame handles the input, the timers and the
- * messages, and draws the changes. The time moves only here. 0 draws the changes without a time step. */
+ * messages, and draws the changes. The time moves only here. 0 draws the changes without a time step.
+ * If a callback calls emp_stop, the function ends after this frame and returns EMP_OK. The next call returns
+ * EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_test_run(uint32_t milliseconds);
 
 /* --- Input. Each function handles its event before it returns. Positions are logical pixels in the window. --- */
@@ -83,8 +85,12 @@ emp_result_t emp_test_touch(uint32_t finger, bool pressed, float x, float y);
 /* Presses and releases a key. key is a value of lv_key_t or emp_key_t, and modifiers are flags of emp_modifier_t. */
 emp_result_t emp_test_key(uint32_t key, uint32_t modifiers);
 
-/* Types UTF-8 text. */
+/* Types UTF-8 text. Space is a character: " ". */
 emp_result_t emp_test_text(const char *text);
+
+/* Holds the key of a character, for example " ". The widget gets the character one time from the press, and then
+ * repeats more times from the held key. emp_key_is_repeated is true for these. */
+emp_result_t emp_test_hold_text(const char *character, uint32_t repeats);
 
 /* --- Results. For the geometry of a widget, use the lv_obj_get functions. --- */
 

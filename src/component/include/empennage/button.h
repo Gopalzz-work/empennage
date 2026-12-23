@@ -19,12 +19,14 @@ typedef enum emp_button_variant {
 } emp_button_variant_t;
 
 typedef struct emp_button_desc {
-    const char *text; /* NULL: no text. The app can add children, for example an image. */
+    const char *text; /* NULL: no text. The app can add children, for example an image. They are in a row with the text.
+                       * Call lv_obj_set_clickable(child, false), or the child takes the clicks of the button. */
     emp_button_variant_t variant;
     emp_size_t size;
     bool disabled;
 
-    /* The user clicked, touched, or pressed Enter or Space. */
+    /* The user clicked, touched, or pressed Enter or Space. A held key is one click. A press that ends outside of the
+     * button is no click. The callback can delete the button, change it or close its window. NULL: no callback. */
     void (*on_click)(lv_obj_t *button, void *user_data);
 
     const emp_style_t *style;
@@ -35,7 +37,7 @@ typedef struct emp_button_desc {
 /* Makes a button. component.h has the rules for all create functions. */
 lv_obj_t *emp_button_create(lv_obj_t *parent, const emp_button_desc_t *desc);
 
-/* Replaces the text. */
+/* Replaces the text. NULL removes it. */
 emp_result_t emp_button_set_text(lv_obj_t *button, const char *text);
 
 #ifdef __cplusplus

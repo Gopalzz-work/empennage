@@ -23,8 +23,10 @@ typedef struct emp_theme_error {
  * - theme->tokens receives the values of the file. The other values become 0. name and base do not change, thus the
  *   caller can set base first.
  * - After an error, theme does not change, and error receives the place. error can be NULL.
- * Returns EMP_ERROR_BAD_FORMAT for damaged content or a circular reference, and EMP_ERROR_LIMIT_REACHED if length is
- * above EMP_THEME_FILE_MAX. */
+ * Each thread can call it, also before emp_start.
+ * Returns EMP_ERROR_BAD_FORMAT for damaged content, a wrong value or a circular reference, EMP_ERROR_LIMIT_REACHED if
+ * the file is above a limit of docs/theme-files.md, for example EMP_THEME_FILE_MAX, and EMP_ERROR_INVALID_ARGUMENT if
+ * text or theme is NULL. */
 emp_result_t emp_theme_parse(const char *text, size_t length, emp_theme_t *theme, emp_theme_error_t *error);
 
 #ifdef __cplusplus

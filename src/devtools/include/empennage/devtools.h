@@ -19,8 +19,9 @@ emp_result_t emp_inspector_stop(void);
 
 /* Reads a theme file and sets the theme. Then it reads the file again after each change, until emp_theme_unwatch or
  * emp_stop. A value that the file does not have comes from the theme that was active before.
- * Returns the error of the first read. After an error in a later version of the file, the old theme stays active and
- * the log contains the file, the line and the column. */
+ * Returns the error of the first read. After an error in a later version of the file, the old theme stays active. The
+ * log contains the file, the line and the column of each error.
+ * A second call replaces the first one. After an error, nothing changes: no new watch runs, and an old one continues. */
 emp_result_t emp_theme_watch(const char *path);
 
 /* Stops the watch. The theme stays active. */

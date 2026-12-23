@@ -52,6 +52,8 @@ static const wrong_case_t other_tokens[] = {
 static const wrong_case_t colors[] = {
     {"bg", {.bg.opacity = 50}},
     {"bg", {.bg = EMP_RED_500, .bg.opacity = 101}},
+    {"bg", {.bg.mix = 10}},
+    {"bg", {.bg = EMP_PRIMARY, .bg.mix = 101}},
     {"bg", {.bg = EMP_RED_500, .bg.rgb = 0x123456}},
     {"bg", {.bg = EMP_RGB(0x1000000)}},
     {"bg", {.bg = {.color = EMP_PALETTE_RED + 11}}},

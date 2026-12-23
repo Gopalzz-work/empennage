@@ -35,6 +35,7 @@ typedef struct emp_input {
     uint32_t key;       /* a value of lv_key_t or emp_key_t */
     uint32_t modifiers; /* flags of emp_modifier_t */
     const char *text;   /* UTF-8. Invalid bytes are skipped. */
+    bool repeated;      /* EMP_INPUT_KEY and EMP_INPUT_TEXT: the user holds the key. */
 } emp_input_t;
 
 /* Sends one input event to the widgets of the window. The callbacks of the widgets run before the function returns. */

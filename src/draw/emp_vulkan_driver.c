@@ -37,6 +37,7 @@ static void stop(void)
     emp_draw_texture_pool_stop();
     emp_draw_blur_stop();
     emp_draw_images_stop();
+    emp_draw_text_stop();
     emp_draw_lines_stop();
     emp_draw_boxes_stop();
     emp_gpu_stop();
@@ -60,6 +61,9 @@ static emp_result_t start(const emp_config_t *config)
     }
     if (result == EMP_OK) {
         result = emp_draw_blur_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_text_start();
     }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */
@@ -138,6 +142,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
     if (lv_display_flush_is_last(display)) {
         emp_draw_batch_end();
+        emp_draw_text_end();
         emp_draw_image_store_end();
         emp_draw_texture_pool_end();
         /* A frame that did not begin has no command buffer. */

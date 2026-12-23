@@ -2,6 +2,7 @@
  * an item in the wrong order or a missing item changes the image. */
 
 #include "draw_test.h"
+#include "image_data.h"
 
 #include <empennage/testkit.h>
 
@@ -106,10 +107,58 @@ static void draw_triangle(lv_layer_t *layer, const lv_area_t *area, int32_t inde
     lv_draw_triangle(layer, &triangle);
 }
 
+static void draw_text(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_label_dsc_t text;
+    lv_draw_label_dsc_init(&text);
+    text.text = "Text";
+    text.color = color_of(index);
+    lv_draw_label(layer, &text, area);
+}
+
+static void draw_image(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    static image_data_t data;
+    if (data.image.data == NULL) {
+        make_image(&data, LV_COLOR_FORMAT_ARGB8888);
+    }
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.src = &data.image;
+    image.recolor = color_of(index);
+    image.recolor_opa = LV_OPA_50;
+    lv_draw_image(layer, &image, &(lv_area_t){area->x1, area->y1, area->x1 + IMAGE_WIDTH - 1, area->y1 + IMAGE_HEIGHT - 1});
+}
+
+/* A box and a text in a layer. LVGL deletes the layer. */
+static void draw_layer(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_layer_t *child = lv_draw_layer_create(layer, LV_COLOR_FORMAT_ARGB8888, area);
+    emp_check(child != NULL, "LVGL makes a layer");
+    draw_rounded_box(child, area, index + 1);
+    draw_text(child, area, index);
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.src = child;
+    image.opa = LV_OPA_70;
+    lv_draw_layer(layer, &image, area);
+}
+
+static void draw_blur(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    (void)index;
+    lv_draw_blur_dsc_t blur;
+    lv_draw_blur_dsc_init(&blur);
+    blur.blur_radius = 2;
+    blur.corner_radius = 12;
+    lv_draw_blur(layer, &blur, area);
+}
+
 static void draw_items(lv_event_t *event)
 {
     static void (*const draw_functions[])(lv_layer_t *layer, const lv_area_t *area, int32_t index) = {
-        draw_rounded_box, draw_line, draw_border, draw_arc, draw_gradient, draw_triangle, draw_shadow};
+        draw_rounded_box, draw_line,     draw_text,   draw_border, draw_image, draw_arc,
+        draw_gradient,    draw_triangle, draw_shadow, draw_layer,  draw_blur};
     lv_layer_t *layer = lv_event_get_layer(event);
     for (int32_t i = 0; i < ITEM_COUNT; i++) {
         const int32_t x = i * 37 % (WIDTH - ITEM_WIDTH);

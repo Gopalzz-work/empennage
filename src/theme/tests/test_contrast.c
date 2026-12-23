@@ -24,6 +24,17 @@ static const color_pair_t text_pairs[] = {
     {"muted_foreground on muted", EMP_MUTED_FOREGROUND, EMP_MUTED},
     {"accent_foreground on accent", EMP_ACCENT_FOREGROUND, EMP_ACCENT},
     {"danger_foreground on danger", EMP_DANGER_FOREGROUND, EMP_DANGER},
+    /* The hover and pressed colors of the components. The foreground color changes the area, but not its text. */
+    {"primary_foreground on primary, hover", EMP_PRIMARY_FOREGROUND, {.color = EMP_COLOR_ID_PRIMARY, .mix = 15}},
+    {"primary_foreground on primary, pressed", EMP_PRIMARY_FOREGROUND, {.color = EMP_COLOR_ID_PRIMARY, .mix = 30}},
+    {"danger_foreground on danger, hover", EMP_DANGER_FOREGROUND, {.color = EMP_COLOR_ID_DANGER, .mix = 15}},
+    {"danger_foreground on danger, pressed", EMP_DANGER_FOREGROUND, {.color = EMP_COLOR_ID_DANGER, .mix = 30}},
+    {"secondary_foreground on secondary, hover", EMP_SECONDARY_FOREGROUND,
+     {.color = EMP_COLOR_ID_SECONDARY, .mix = 10}},
+    {"secondary_foreground on secondary, pressed", EMP_SECONDARY_FOREGROUND,
+     {.color = EMP_COLOR_ID_SECONDARY, .mix = 20}},
+    {"accent_foreground on accent, hover", EMP_ACCENT_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"accent_foreground on accent, pressed", EMP_ACCENT_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
     /* Less important text is also on the window and its areas. */
     {"muted_foreground on background", EMP_MUTED_FOREGROUND, EMP_BACKGROUND},
     {"muted_foreground on card", EMP_MUTED_FOREGROUND, EMP_CARD},
@@ -44,6 +55,13 @@ static const color_pair_t non_text_pairs[] = {
     {"input on background", EMP_INPUT, EMP_BACKGROUND},
     {"input on card", EMP_INPUT, EMP_CARD},
     {"input on popover", EMP_INPUT, EMP_POPOVER},
+    /* The area of a checkbox and a switch that are on */
+    {"primary on background", EMP_PRIMARY, EMP_BACKGROUND},
+    {"primary on card", EMP_PRIMARY, EMP_CARD},
+    {"primary on popover", EMP_PRIMARY, EMP_POPOVER},
+    /* The knob of a switch that is off */
+    {"muted_foreground on accent, hover", EMP_MUTED_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"muted_foreground on accent, pressed", EMP_MUTED_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
 };
 
 /* --- The formula of WCAG 2.2 --- */

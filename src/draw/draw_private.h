@@ -4,14 +4,17 @@
 #define EMP_DRAW_PRIVATE_H
 
 #include <emp_internal/gpu.h>
+#include <emp_internal/text.h>
 #include <lvgl.h>
 
 /* --- Frames, in emp_vulkan_driver.c --- */
 
 /* The image that a pass draws into */
 typedef struct emp_draw_surface {
-    emp_gpu_texture_t *texture; /* NULL: the image of the display */
-    uint32_t width;             /* the size of the image in pixels */
+    /* NULL only for the image of the display. Each layer has a texture, and its pixels can be transparent. Thus text with
+     * subpixels is possible only without a texture, and the text in a layer is grayscale. */
+    emp_gpu_texture_t *texture;
+    uint32_t width; /* the size of the image in pixels */
     uint32_t height;
     lv_point_t origin; /* the position of its top left corner on the display */
     VkRect2D area;     /* The pass changes only these pixels of the image. */
@@ -225,5 +228,36 @@ bool emp_draw_read_source(const void *source, emp_draw_source_pixels_t *pixels);
 
 /* Releases the memory for the bytes. */
 void emp_draw_release_source_pixels(void);
+
+/* --- Text, in emp_draw_text.c --- */
+
+emp_result_t emp_draw_text_start(void);
+void emp_draw_text_stop(void);
+
+/* A glyph with an image. Its positions are pixels of the image that the pass draws into. */
+typedef struct emp_draw_glyph {
+    lv_font_glyph_dsc_t *source; /* It has the font and the number of the glyph. */
+    lv_draw_buf_t *buffer;       /* memory for emp_draw_lvgl_glyph_image */
+    lv_point_t pen;              /* the start of the glyph on the baseline */
+    lv_point_t pivot;            /* the center of the rotation */
+    int32_t rotation;            /* 0.1 degrees, clockwise */
+    lv_color_t color;
+    lv_opa_t opa;
+} emp_draw_glyph_t;
+
+/* Returns false if the glyph texture does not have the image. The caller then calls emp_draw_make_glyph and tries it
+ * again. */
+bool emp_draw_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph, const lv_area_t *clip);
+
+/* Makes the image if it is missing. This can end the pass, and the caller must then resume it. Thus make all images of a
+ * text before you resume the pass. A full glyph texture can lose other images. */
+void emp_draw_make_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph);
+
+/* Call it at the end of each frame. If images of the frame are missing, it writes one error. */
+void emp_draw_text_end(void);
+
+/* In emp_draw_unit.c: gets the image of a glyph from a font that the text module did not make. The pixels are valid until
+ * the next call of a function of LVGL. Returns false if the font has no image. */
+bool emp_draw_lvgl_glyph_image(const emp_draw_glyph_t *glyph, emp_glyph_image_t *image);
 
 #endif

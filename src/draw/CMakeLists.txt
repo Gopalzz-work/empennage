@@ -9,8 +9,10 @@ emp_add_module(draw
     emp_draw_image_store.c
     emp_draw_layer.c
     emp_draw_line.c
+    emp_draw_text.c
     emp_draw_texture_pool.c
     emp_draw_unit.c
+    emp_glyph_texture.c
     emp_vulkan_driver.c
   DEPENDS core platform gpu text
   LIBRARIES lvgl::lvgl Vulkan::Headers)

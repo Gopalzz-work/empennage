@@ -57,6 +57,23 @@ A cell of `lv_obj_set_grid_cell` is stronger than the style. The other children 
 
 Tailwind defines its palette as OKLCH values. Empennage contains the nearest sRGB colors. Some palette colors are outside sRGB, and a monitor with more colors shows them stronger in a browser.
 
+### Hover and pressed colors
+
+`mix` makes a hover or pressed color from each other color. Thus a theme needs only one color for each area:
+
+```c
+static const emp_style_t save_button = {
+    .bg = EMP_PRIMARY, .text_color = EMP_PRIMARY_FOREGROUND,
+    .hover = {.bg = EMP_PRIMARY, .bg.mix = 15},
+    .pressed = {.bg = EMP_PRIMARY, .bg.mix = 30},
+};
+```
+
+- `mix` is the percentage of `EMP_FOREGROUND` in the color. It is `color-mix(in srgb, <color>, <foreground> 15%)` of CSS. The area becomes darker in a light theme and lighter in a dark theme.
+- `mix` changes the color first, then `opacity` applies. A transparent color stays transparent.
+- Do not use `opacity` for this. The window shows through, and the contrast of white text on `EMP_PRIMARY` then goes below the limit of WCAG AA.
+- **Contrast in your own theme:** `mix` moves the area nearer to `foreground`, and the text on the area does not change. The contrast increases only if the text is different from `foreground`: light text on a filled button in a light theme, or dark text in a dark theme. If your theme has a yellow `primary` with dark text in a light theme, each step of `mix` decreases the contrast. Then calculate the contrast for the mixed color, or select a lighter `primary`.
+
 ## Order
 
 - A field with the value 0 is not set. `EMP_ZERO` forces 0. For a token, use its value for "nothing", such as `EMP_RADIUS_NONE` or `EMP_TRANSPARENT`.
