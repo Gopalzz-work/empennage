@@ -36,7 +36,7 @@ static const char *text_of(const program_t *program)
 {
     static const char *const texts[] = {
         [OTHER_TEXT] = "Gr\xC3\xBC\xC3\x9F \xE2\x82\xAC\xF0\x9F\x98\x80\nb",
-        [OTHER_INVALID_TEXT] = "a\xFF\xE2\x82" "b\xF0\x9F",
+        [OTHER_INVALID_TEXT] = "a\377\342\202b\360\237",
         [OTHER_IMAGE] = "",
         [OTHER_NOTHING] = "",
     };
