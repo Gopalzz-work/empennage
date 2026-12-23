@@ -1,4 +1,8 @@
 emp_add_module(style
   SOURCES
-  DEPENDS core
+    emp_motion.c
+    emp_style.c
+    emp_style_describe.c
+    emp_style_tokens.c
+  DEPENDS core text
   LIBRARIES lvgl::lvgl)

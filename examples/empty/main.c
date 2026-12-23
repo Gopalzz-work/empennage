@@ -7,7 +7,7 @@
 
 int main(void)
 {
-    emp_result_t result = emp_start();
+    emp_result_t result = emp_start(NULL);
     if (result != EMP_OK) {
         (void)fprintf(stderr, "Empennage did not start: error %d\n", (int)result);
         return EXIT_FAILURE;

@@ -1,0 +1,35 @@
+/* Start, stop and one step of the platform module. */
+
+#ifndef EMP_INTERNAL_PLATFORM_H
+#define EMP_INTERNAL_PLATFORM_H
+
+#include <emp_internal/render_driver.h>
+#include <empennage/core.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/* Selects windowless mode for the next emp_start. Only the testkit calls it. In this mode:
+ * - the module does not start SDL video, and the clipboard is in memory
+ * - emp_window_open makes a display that has no window of the system
+ * - the caller supplies the time with lv_tick_set_cb and the input with emp_window_input. */
+void emp_platform_set_windowless(bool windowless);
+
+/* Starts SDL3, sets the clock of LVGL, and reads the reduced motion setting. Only emp_start calls it. */
+emp_result_t emp_platform_start(const emp_config_t *config);
+
+/* Sets the renderer of all windows. emp_start calls it one time, before the first window. */
+void emp_platform_set_renderer(const emp_render_driver_t *driver);
+
+/* Handles the waiting messages, then closes all windows. It also deletes the displays that the app made with LVGL.
+ * After this call no widget exists. emp_stop calls it before it stops the other modules. */
+void emp_platform_close_windows(void);
+
+/* Stops SDL3. */
+void emp_platform_stop(void);
+
+/* Does one step of the event loop: waits for an event, but not longer than max_wait_ms or until the next LVGL timer,
+ * then handles all events, messages and timers. emp_run calls it in a loop. The testkit calls it with 0 for each
+ * frame. */
+emp_result_t emp_platform_step(uint32_t max_wait_ms);
+
+#endif

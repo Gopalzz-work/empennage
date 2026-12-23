@@ -25,7 +25,7 @@ set_target_properties(empennage PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(empennage PUBLIC lvgl::lvgl)
 
 # A module comes after the modules that it depends on.
-set(emp_modules core platform gpu text draw style theme component)
+set(emp_modules core platform gpu text draw style theme component start)
 if(EMP_BUILD_DEVTOOLS)
   list(APPEND emp_modules devtools)
 endif()

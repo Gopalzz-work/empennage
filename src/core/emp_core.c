@@ -1,13 +1,19 @@
-#include <empennage/core.h>
+#include <emp_internal/assert.h>
+#include <emp_internal/core.h>
+#include <emp_internal/system.h>
 
 #include <lvgl.h>
-#include <stdbool.h>
 
 /* LVGL has one global state, thus Empennage has one also. */
 static bool started;
+static emp_result_t last_error;
 
-emp_result_t emp_start(void)
+/* Each thread has its own copy. Only the thread that started Empennage has the value true. */
+static _Thread_local bool is_ui_thread;
+
+emp_result_t emp_core_start(const emp_config_t *config)
 {
+    (void)config;
     if (lv_is_initialized()) {
         return EMP_ERROR_ALREADY_STARTED;
     }
@@ -17,15 +23,34 @@ emp_result_t emp_start(void)
     }
     lv_init();
     started = true;
+    is_ui_thread = true;
+    last_error = EMP_OK;
     return EMP_OK;
 }
 
-emp_result_t emp_stop(void)
+void emp_core_stop(void)
+{
+    lv_deinit();
+    emp_system_set_reduced_motion(false);
+    started = false;
+    is_ui_thread = false;
+}
+
+emp_result_t emp_check_ui_call(void)
 {
     if (!started) {
         return EMP_ERROR_NOT_STARTED;
     }
-    lv_deinit();
-    started = false;
-    return EMP_OK;
+    emp_assert(is_ui_thread, "Only the UI thread can call this function. Use emp_post on other threads.");
+    return is_ui_thread ? EMP_OK : EMP_ERROR_WRONG_THREAD;
+}
+
+void emp_error_set(emp_result_t error)
+{
+    last_error = error;
+}
+
+emp_result_t emp_last_error(void)
+{
+    return last_error;
 }

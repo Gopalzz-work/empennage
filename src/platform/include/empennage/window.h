@@ -1,0 +1,67 @@
+/* Windows and the event loop. */
+
+#ifndef EMPENNAGE_WINDOW_H
+#define EMPENNAGE_WINDOW_H
+
+#include <empennage/core.h>
+#include <lvgl.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* A window with its own LVGL display. The pointer is valid until the window closes. */
+typedef struct emp_window emp_window_t;
+
+typedef enum emp_present_mode {
+    EMP_PRESENT_VSYNC = 0, /* Shows each frame at the monitor frequency. */
+    EMP_PRESENT_LATEST,    /* Shows the newest frame at the monitor frequency, with less delay. */
+    EMP_PRESENT_IMMEDIATE  /* Shows a frame immediately. The image can tear. */
+} emp_present_mode_t;
+
+typedef struct emp_window_desc {
+    const char *title;       /* NULL: an empty title */
+    int32_t width;           /* logical pixels. 0: 800 */
+    int32_t height;          /* logical pixels. 0: 600 */
+    int32_t min_width;       /* logical pixels. 0: no limit */
+    int32_t min_height;      /* logical pixels. 0: no limit */
+    bool fixed_size;         /* The user cannot change the size. */
+    emp_present_mode_t present_mode; /* If the system does not have the mode, the window uses EMP_PRESENT_VSYNC. */
+
+    /* The user wants to close the window. Return false to keep it open. NULL: the window closes. */
+    bool (*on_close)(emp_window_t *window, void *user_data);
+    void *user_data;
+} emp_window_desc_t;
+
+/* Opens a window and writes its pointer to window. NULL is a description with all values 0. The function copies the
+ * description. Returns EMP_ERROR_LIMIT_REACHED if EMP_WINDOWS_MAX windows are open. */
+emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **window);
+
+/* Closes the window and deletes its widgets. It does not call on_close. An app can call it in a callback of a widget
+ * in the same window: the window then closes after the callback. */
+emp_result_t emp_window_close(emp_window_t *window);
+
+/* Returns the active screen, which is the parent of the first widgets. For the LVGL display, use lv_obj_get_display.
+ * Returns NULL if the window is not valid. */
+lv_obj_t *emp_window_screen(const emp_window_t *window);
+
+/* Changes the size in logical pixels. The display then gets LV_EVENT_RESOLUTION_CHANGED. */
+emp_result_t emp_window_set_size(emp_window_t *window, int32_t width, int32_t height);
+
+/* Changes the title. The function copies the text. */
+emp_result_t emp_window_set_title(emp_window_t *window, const char *title);
+
+/* Runs the event loop until all windows are closed or the app calls emp_quit. An idle app waits and uses almost no CPU
+ * time. Returns an error if the renderer or the system cannot continue. */
+emp_result_t emp_run(void);
+
+/* Ends emp_run after the current event. The windows stay open until emp_stop. */
+emp_result_t emp_quit(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

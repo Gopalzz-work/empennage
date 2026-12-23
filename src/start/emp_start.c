@@ -1,0 +1,95 @@
+/* emp_start and emp_stop. This is the only place that knows all modules and their order. */
+
+#include <emp_internal/core.h>
+#include <emp_internal/log.h>
+#include <emp_internal/platform.h>
+#include <emp_internal/render_driver.h>
+#include <emp_internal/style.h>
+#include <emp_internal/text.h>
+#include <emp_internal/theme.h>
+#include <emp_internal/vulkan_driver.h>
+
+#include <stddef.h>
+
+static const emp_render_driver_t *render_driver;
+
+static emp_result_t start_driver(const emp_render_driver_t *driver, const emp_config_t *config)
+{
+    const emp_result_t result = driver->start(config);
+    if (result == EMP_OK) {
+        render_driver = driver;
+        emp_platform_set_renderer(driver);
+    }
+    return result;
+}
+
+static emp_result_t start_renderer(const emp_config_t *config)
+{
+    if (config->renderer != EMP_RENDERER_SOFTWARE) {
+        const emp_result_t result = start_driver(&emp_vulkan_driver, config);
+        if (result == EMP_OK || config->renderer == EMP_RENDERER_VULKAN) {
+            return result;
+        }
+        emp_log(EMP_LOG_WARNING, "Vulkan did not start: %s. The slower software renderer draws the UI.",
+                emp_result_text(result));
+    }
+    return start_driver(&emp_software_driver, config);
+}
+
+static void stop_renderer(void)
+{
+    render_driver->stop();
+    render_driver = NULL;
+}
+
+typedef struct module {
+    const char *name;
+    emp_result_t (*start)(const emp_config_t *config);
+    void (*stop)(void);
+} module_t;
+
+/* A module comes after the modules that it uses. The stop order is the opposite. */
+static const module_t modules[] = {
+    {"core", emp_core_start, emp_core_stop},
+    {"platform", emp_platform_start, emp_platform_stop},
+    {"text", emp_text_start, emp_text_stop},
+    {"renderer", start_renderer, stop_renderer},
+    {"style", emp_style_start, emp_style_stop},
+    {"theme", emp_theme_start, emp_theme_stop},
+};
+
+enum { MODULE_COUNT = sizeof(modules) / sizeof(modules[0]) };
+
+/* Stops the first count modules. */
+static void stop_modules(size_t count)
+{
+    for (size_t i = count; i > 0U; i--) {
+        modules[i - 1U].stop();
+    }
+}
+
+emp_result_t emp_start(const emp_config_t *config)
+{
+    static const emp_config_t default_config = {0};
+    const emp_config_t *used_config = config != NULL ? config : &default_config;
+    for (size_t i = 0; i < MODULE_COUNT; i++) {
+        const emp_result_t result = modules[i].start(used_config);
+        if (result != EMP_OK) {
+            emp_log(EMP_LOG_ERROR, "The %s module did not start: %s.", modules[i].name, emp_result_text(result));
+            stop_modules(i);
+            return result;
+        }
+    }
+    return EMP_OK;
+}
+
+emp_result_t emp_stop(void)
+{
+    const emp_result_t result = emp_check_ui_call();
+    if (result != EMP_OK) {
+        return result;
+    }
+    emp_platform_close_windows();
+    stop_modules(MODULE_COUNT);
+    return EMP_OK;
+}

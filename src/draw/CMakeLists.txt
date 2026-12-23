@@ -1,4 +1,5 @@
 emp_add_module(draw
   SOURCES
-  DEPENDS core gpu text
+    emp_vulkan_driver.c
+  DEPENDS core platform gpu text
   LIBRARIES lvgl::lvgl Vulkan::Headers)

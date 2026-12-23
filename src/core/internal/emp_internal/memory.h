@@ -4,6 +4,7 @@
 #define EMP_INTERNAL_MEMORY_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 /* Returns NULL if there is no memory. The caller releases the block with emp_free. */
 void *emp_alloc(size_t size);
@@ -16,5 +17,9 @@ void *emp_realloc(void *block, size_t size);
 
 /* The block can be NULL. */
 void emp_free(void *block);
+
+/* Returns the number of allocations of the calling thread: new blocks and size changes. LVGL blocks are included.
+ * A test compares two values to find allocations in a steady frame. */
+uint64_t emp_allocation_count(void);
 
 #endif

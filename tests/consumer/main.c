@@ -11,7 +11,7 @@
 
 int main(void)
 {
-    if (SDL_GetVersion() != SDL_VERSION || emp_start() != EMP_OK) {
+    if (SDL_GetVersion() != SDL_VERSION || emp_start(NULL) != EMP_OK) {
         return EXIT_FAILURE;
     }
     return emp_stop() == EMP_OK ? EXIT_SUCCESS : EXIT_FAILURE;
