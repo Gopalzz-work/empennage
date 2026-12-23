@@ -7,3 +7,4 @@ emp_add_test(component_button_images MODULE component SOURCES test_button_images
 emp_add_test(component_text_input MODULE component SOURCES test_text_input.c)
 emp_add_test(component_text_input_edit MODULE component SOURCES test_text_input_edit.c)
 emp_add_test(component_text_input_callbacks MODULE component SOURCES test_text_input_callbacks.c)
+emp_add_test(component_text_input_images MODULE component SOURCES test_text_input_images.c state_table.c)
