@@ -252,6 +252,25 @@ static void check_idle(void)
     lv_obj_clean(emp_test_screen());
 }
 
+/* LVGL gives the focus of a hidden widget to the next one, and the platform module takes it away. */
+static void check_hidden(void)
+{
+    app_t app = {0};
+    lv_obj_t *next = emp_text_input_create(emp_test_screen(), &(emp_text_input_desc_t){.accessible_name = "Next"});
+    lv_obj_set_pos(next, 0, 100);
+    emp_check(emp_test_text("a") == EMP_OK && strcmp(emp_text_input_text(next), "") == 0 && !shows_ring(next),
+              "a new text input has no focus");
+    lv_obj_t *input = add_input(emp_test_screen(), NULL, &app);
+    lv_obj_set_hidden(input, true);
+    emp_check(emp_test_text("a") == EMP_OK && strcmp(emp_text_input_text(next), "") == 0 && !shows_ring(next) &&
+                  frames_in(10000) == 0U,
+              "after the text input is hidden, the next one has no focus and no cursor");
+    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && emp_test_text("a") == EMP_OK && shows_ring(next) &&
+                  strcmp(emp_text_input_text(next), "a") == 0 && strcmp(emp_text_input_text(input), "abc") == 0,
+              "Tab gives the focus to the next text input");
+    lv_obj_clean(emp_test_screen());
+}
+
 static void check_steady_typing(void)
 {
     app_t app = {0};
@@ -277,6 +296,7 @@ int main(void)
     check_filter();
     check_focus();
     check_idle();
+    check_hidden();
     check_steady_typing();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     for (int action = 0; action < ACTION_COUNT; action++) {

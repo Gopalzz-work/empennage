@@ -62,6 +62,7 @@ static void make_ui(ui_t *ui, lv_obj_t *screen)
         }
     }
     emp_check(lv_obj_add_event_cb(ui->button, count_click, LV_EVENT_CLICKED, ui) != NULL, "the button accepts a callback");
+    emp_test_run_window(EVENT_TIME); /* The first frame gives the widgets their sizes. The mouse needs them. */
 }
 
 /* --- The user --- */

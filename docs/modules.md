@@ -74,6 +74,24 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
 
+`emp_focus.c` makes the focus start and move as in a web browser. In LVGL 9.6.1 a group always gives the focus to one of its widgets, also if the user did not select it. Thus each focus group has one more object: a disabled screen that no display shows. It has the focus while no widget has it.
+
+| Case | Result |
+| --- | --- |
+| New window or new dialog | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
+| A click, or `lv_group_focus_obj` | The widget has the focus, and Tab continues from there. |
+| The widget with the focus is deleted or hidden, or a parent is hidden, or a different screen is active | No widget has the focus, and no widget gets a key. Tab continues from the old place. |
+| The widget with the focus is disabled | It keeps the focus and gets no key. Tab continues from there. |
+| A different group is active, for example the group of a dialog | The old widget shows no focus. It gets the focus and its ring back when the old group returns. |
+
+- An app gets the group with `emp_window_focus_group`. A dialog makes its own group with `emp_focus_group_create`, and `emp_display_set_focus_group` accepts only such a group.
+- `lv_group_get_focused` returns the extra object while no widget has the focus, and `lv_group_get_obj_count` counts it. Do not use the focus callback of the group.
+- When the app hides a widget, LVGL first gives the focus to the next widget, and `emp_focus.c` takes it away immediately. The next widget thus gets `LV_EVENT_FOCUSED` and then `LV_EVENT_DEFOCUSED`.
+- If the app removes the focused widget from its group with `lv_group_remove_obj`, LVGL gives the focus to the previous widget.
+- `emp_focus_group_delete` can run in a callback for the focus. LVGL still reads the group after such a callback, thus the platform module releases the group after the current event.
+
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
@@ -162,14 +180,16 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #15 also has `emp_overlay.c`. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
+| #43 Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
 | #44 Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
-| #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
+| #24 Boxes | `draw/emp_draw_unit.c`, `emp_draw_batch.c`, `emp_draw_box.c`, `draw/shaders` |
+| #25 Images, lines and layers | `draw/emp_draw_image*.c`, `emp_draw_line.c`, `emp_draw_layer.c`, `emp_draw_blur.c`, `emp_draw_texture_pool.c` |
 | #26 Fonts | `text` |
 | #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
 | #28 Subpixel text | The files of #27, a new fragment shader, and `text/emp_glyph.c` |
@@ -195,18 +215,12 @@ Notes for these tickets:
 - **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. The error `VK_ERROR_SURFACE_LOST_KHR` is `EMP_ERROR_GPU` in each frame, and nothing makes a new surface yet. After a failed submission, the areas of this frame stay old until LVGL draws them again.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
 - **GPU memory:** see "Inside the gpu module".
-- **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
-- **Order of the items (#25, #27, #28):** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.
-- **Instance memory (#25, #27, #28):** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, `emp_draw_batch.c` counts the missing items of all pipelines and writes one error at the end of the frame.
-- **Textures in a frame (#25, #27, #28):** the gpu functions for textures work only outside a pass. Call `emp_draw_pass_end` before them and `emp_draw_pass_resume` after them. The image of the pass keeps its content.
-- **Tests on Vulkan (#25):** some tests run only on the software renderer, because Vulkan cannot draw their widgets yet. The ticket in this table adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
-
-| Ticket | Tests |
-| --- | --- |
-| #25 Layers | `style_layer_images` |
-| The later one of #25 and #27 | `style_states` |
-| None, because the renderer does not support arcs and lines | `testkit_drawing` |
-| Possible now, but without golden images for Vulkan | `theme_images` |
+- **Draw unit:** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It must stay small, because it includes private headers of the LVGL draw units: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. `emp_draw_image_source.c` is the only other file with a private LVGL header: the header of the image decoders. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
+- **Layers:** `emp_draw_frame` starts the pass for the layer of a task. A child layer has a texture of `emp_draw_texture_pool.c`, and the image of the display is `texture == NULL` in `emp_draw_surface_t`. LVGL uses positions on the display in all layers. `emp_draw_unit.c` moves the area and the clip area of a task into the image of its layer. A drawing function must move all other positions of a descriptor itself, with `frame->surface.origin`: for example, the points of a line. Test each new draw type in a layer. The colors in a layer are multiplied by their alpha.
+- **Order of the items:** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.
+- **Instance memory:** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, `emp_draw_batch.c` counts the missing items of all pipelines and writes one error at the end of the frame.
+- **Textures in a frame:** the gpu functions for textures work only outside a pass. Call `emp_draw_pass_end` before them and `emp_draw_pass_resume` after them. The image of the pass keeps its content.
+- **Tests on Vulkan (#33):** Vulkan can draw all widgets of the tests now. `theme_images` and the image tests of the components still run only on the software renderer. Ticket #33 adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
 
 - **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. `theme_contrast` checks the colors with the formula of WCAG 2.2. A new color token needs a pair in that test. `emp_theme_light` must set each value, because it completes all other themes. It uses `EMP_ZERO` for 0, thus a reader of `emp_theme_tokens` must handle `EMP_ZERO`.
 - **Window background (#42):** `emp_theme_screen.c` has an LVGL theme that gives each screen the background and the text color of the active theme. `emp_start` connects it to the platform with `emp_platform_set_display_setup`. It uses a plain LVGL style, thus an app can replace it with a style, with `lv_obj_remove_style_all` or with its own LVGL theme.

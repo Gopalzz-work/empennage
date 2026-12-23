@@ -11,7 +11,7 @@ static void count_error(emp_log_level_t level, const char *message, void *user_d
     *count += level == EMP_LOG_ERROR ? 1U : 0U;
 }
 
-/* An arc between two boxes. The arc must be missing, and the second box must be there. */
+/* A box with a round gradient between two other boxes. This box must be missing, and the last box must be there. */
 static void draw_shapes(lv_event_t *event)
 {
     lv_layer_t *layer = lv_event_get_layer(event);
@@ -20,14 +20,9 @@ static void draw_shapes(lv_event_t *event)
     fill.color = lv_color_hex(0x3B82F6);
     lv_draw_fill(layer, &fill, &(lv_area_t){.x1 = 8, .y1 = 8, .x2 = 71, .y2 = 71});
 
-    lv_draw_arc_dsc_t arc;
-    lv_draw_arc_dsc_init(&arc);
-    arc.color = lv_color_hex(0xEF4444);
-    arc.center = (lv_point_t){80, 60};
-    arc.radius = 48;
-    arc.width = 12;
-    arc.end_angle = 270;
-    lv_draw_arc(layer, &arc);
+    lv_draw_fill_dsc_t round_gradient = fill;
+    round_gradient.grad.dir = LV_GRAD_DIR_RADIAL;
+    lv_draw_fill(layer, &round_gradient, &(lv_area_t){.x1 = 32, .y1 = 12, .x2 = 127, .y2 = 107});
 
     fill.color = lv_color_hex(0x22C55E);
     lv_draw_fill(layer, &fill, &(lv_area_t){.x1 = 56, .y1 = 40, .x2 = 151, .y2 = 111});
@@ -48,12 +43,12 @@ int main(void)
     lv_obj_set_size(canvas, 160, 120);
     lv_obj_set_style_bg_color(canvas, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(canvas, LV_OPA_COVER, 0);
-    emp_check(lv_obj_add_event_cb(canvas, draw_shapes, LV_EVENT_DRAW_MAIN_END, NULL) != NULL, "the test draws an arc");
+    emp_check(lv_obj_add_event_cb(canvas, draw_shapes, LV_EVENT_DRAW_MAIN_END, NULL) != NULL, "the test draws the boxes");
     emp_check_image("unsupported");
-    emp_check(error_count == expected_errors, "a debug build writes one error for the arc");
+    emp_check(error_count == expected_errors, "a debug build writes one error for the gradient");
 
     (void)lv_obj_invalidate(canvas);
-    emp_check(emp_test_run(0) == EMP_OK, "the app draws the arc again");
+    emp_check(emp_test_run(0) == EMP_OK, "the app draws the boxes again");
     emp_check(error_count == expected_errors, "the next frame does not repeat the error");
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     emp_log_set(NULL, NULL);

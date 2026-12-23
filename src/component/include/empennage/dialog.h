@@ -32,19 +32,26 @@ typedef struct emp_dialog_desc {
     bool dismissible; /* Escape and a click beside the dialog close it. */
 
     /* The user selected a button. index is EMP_NO_INDEX for Escape and for a click beside the dialog. Return false to
-     * keep the dialog open. NULL: each button closes the dialog. */
+     * keep the dialog open. NULL: each button closes the dialog. The callback can delete the dialog, open a different
+     * dialog or close the window. The result then has no effect. */
     bool (*on_select)(lv_obj_t *dialog, uint32_t index, void *user_data);
 
-    const emp_style_t *style;
+    const emp_style_t *style; /* for the panel in the center */
     const char *accessible_name;
     void *user_data;
 } emp_dialog_desc_t;
 
-/* Opens the dialog immediately. parent is any widget of the window: the dialog covers the full window. When the dialog
- * closes, LVGL deletes it, and the focus returns to the widget that had it before. */
+/* Opens the dialog immediately. parent is any widget of the window: the dialog covers the full window. The returned
+ * widget fills the window, and the visible panel is in its center. A panel that is higher than the window scrolls.
+ * - Until the dialog closes, the UI behind it gets no mouse, touch or keys, and Tab stays in the dialog.
+ * - When the dialog closes, LVGL deletes it, and the focus returns to the widget that had it before.
+ * - The dialog also closes when LVGL deletes parent. If a dialog opens a second dialog that must stay after it, use a
+ *   widget of the window as the parent of the second one.
+ * - The title is the name for a screen reader, if there is no accessible_name. */
 lv_obj_t *emp_dialog_create(lv_obj_t *parent, const emp_dialog_desc_t *desc);
 
-/* Returns the parent for other content, between the text and the buttons. */
+/* Returns the parent for other content, between the text and the buttons. It is a column, and it uses no space while it is
+ * empty. */
 lv_obj_t *emp_dialog_content(const lv_obj_t *dialog);
 
 /* Closes the dialog without a call of on_select. The app can call it in a callback of the dialog. */

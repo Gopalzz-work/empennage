@@ -517,7 +517,7 @@ static emp_result_t set_up(lv_obj_t *widget, const emp_tabs_desc_t *desc)
     if (result != EMP_OK) {
         return result;
     }
-    update_disabled(tabs); /* LVGL can give the focus to the list when it joins the group, but not if it is disabled. */
+    update_disabled(tabs); /* Tab skips a list in which all tabs are disabled. */
     return emp_component_join_focus(tabs->list);
 }
 

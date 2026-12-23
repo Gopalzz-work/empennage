@@ -7,7 +7,10 @@
 #include <src/draw/lv_draw_label_private.h>
 #include <src/draw/lv_draw_private.h>
 
-enum { UNIT_ID = 20 }; /* The software renderer has 1. The other units of LVGL have 2 to 10. */
+enum {
+    UNIT_ID = 20, /* The software renderer has 1. The other units of LVGL have 2 to 10. */
+    LAYER_DEPTH_MAX = 256
+};
 
 static uint32_t reported_types; /* One bit for each type of draw task that is in the log already */
 
@@ -16,12 +19,24 @@ static emp_draw_frame_t *text_frame;
 static bool text_supported;
 static bool text_has_images; /* The renderer made the missing images of the text already. */
 
-/* The unit takes each task. LVGL then does not give it to the software renderer, which has no image to draw into. */
+/* Returns false if the layer, or the layer that contains it, is an image in the memory of the app, for example a canvas. */
+static bool is_on_display(const lv_layer_t *layer)
+{
+    for (int i = 0; i < LAYER_DEPTH_MAX && layer->parent != NULL; i++) {
+        layer = layer->parent;
+    }
+    return layer->draw_buf == lv_display_get_buf_active(layer->display);
+}
+
+/* The unit takes each task for a display. LVGL then does not give it to the software renderer, which has no image to draw
+ * into. The software renderer draws into the memory of the app, because the app can read these pixels at any time. */
 static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
 {
     (void)unit;
-    task->preference_score = 0;
-    task->preferred_draw_unit_id = UNIT_ID;
+    if (is_on_display(task->target_layer)) {
+        task->preference_score = 0;
+        task->preferred_draw_unit_id = UNIT_ID;
+    }
     return 0;
 }
 
@@ -167,13 +182,29 @@ bool emp_draw_lvgl_glyph_image(const emp_draw_glyph_t *glyph, emp_glyph_image_t 
 /* Returns false if the renderer does not support the task. The type of the task gives the type of its descriptor. */
 static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
+    const lv_area_t *area = &task->area;
+    const lv_area_t *clip = &task->clip_area;
     switch (task->type) {
     case LV_DRAW_TASK_TYPE_FILL:
-        return emp_draw_fill(frame, task->draw_dsc, &task->area, &task->clip_area);
+        return emp_draw_fill(frame, task->draw_dsc, area, clip);
     case LV_DRAW_TASK_TYPE_BORDER:
-        return emp_draw_border(frame, task->draw_dsc, &task->area, &task->clip_area);
+        return emp_draw_border(frame, task->draw_dsc, area, clip);
     case LV_DRAW_TASK_TYPE_BOX_SHADOW:
-        return emp_draw_box_shadow(frame, task->draw_dsc, &task->area, &task->clip_area);
+        return emp_draw_box_shadow(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_IMAGE:
+        return emp_draw_image(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_LAYER:
+        return emp_draw_layer(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_MASK_RECTANGLE:
+        return emp_draw_mask(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_BLUR:
+        return emp_draw_blur(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_LINE:
+        return emp_draw_line(frame, task->draw_dsc, clip);
+    case LV_DRAW_TASK_TYPE_ARC:
+        return emp_draw_arc(frame, task->draw_dsc, area, clip);
+    case LV_DRAW_TASK_TYPE_TRIANGLE:
+        return emp_draw_triangle(frame, task->draw_dsc, clip);
     case LV_DRAW_TASK_TYPE_LABEL:
         return draw_label(frame, task);
     case LV_DRAW_TASK_TYPE_LETTER:
@@ -181,6 +212,18 @@ static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
     default:
         return false;
     }
+}
+
+/* The areas of a task are on the display, and the drawing functions need positions in the image of the layer. */
+static bool draw_in_layer(emp_draw_frame_t *frame, lv_draw_task_t *task)
+{
+    const lv_point_t origin = frame->surface.origin;
+    lv_area_move(&task->area, -origin.x, -origin.y);
+    lv_area_move(&task->clip_area, -origin.x, -origin.y);
+    const bool supported = draw(frame, task);
+    lv_area_move(&task->area, origin.x, origin.y);
+    lv_area_move(&task->clip_area, origin.x, origin.y);
+    return supported;
 }
 
 static void report_unsupported(const lv_draw_task_t *task)
@@ -202,6 +245,9 @@ static void report_unsupported(const lv_draw_task_t *task)
 static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
 {
     (void)unit;
+    if (!is_on_display(layer)) {
+        return LV_DRAW_UNIT_IDLE;
+    }
     int32_t count = 0;
     /* LVGL has one list of tasks for a layer, and nobody adds a task during this loop. */
     for (lv_draw_task_t *task = layer->draw_task_head; task != NULL; task = task->next) {
@@ -211,10 +257,8 @@ static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
         if (task->state != LV_DRAW_TASK_STATE_WAITING) {
             break;
         }
-        /* Only the layer of the display has an image. */
-        emp_draw_frame_t *frame =
-            layer->parent == NULL ? emp_draw_frame(layer->display, &layer->phy_clip_area) : NULL;
-        const bool supported = layer->parent == NULL && (frame == NULL || draw(frame, task));
+        emp_draw_frame_t *frame = emp_draw_frame(layer);
+        const bool supported = frame == NULL || draw_in_layer(frame, task);
         if (!supported) {
             report_unsupported(task);
         }
@@ -228,6 +272,18 @@ static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
     return count;
 }
 
+/* LVGL sends LV_EVENT_INVALIDATE_AREA with an image source when the app calls lv_image_cache_drop, and
+ * LV_EVENT_CHILD_DELETED with a layer that it deletes. */
+static void handle_event(lv_event_t *event)
+{
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_INVALIDATE_AREA) {
+        emp_draw_forget_image(lv_event_get_param(event));
+    } else if (code == LV_EVENT_CHILD_DELETED) {
+        emp_draw_return_texture(lv_event_get_param(event));
+    }
+}
+
 emp_result_t emp_draw_unit_start(void)
 {
     reported_types = 0;
@@ -238,5 +294,6 @@ emp_result_t emp_draw_unit_start(void)
     unit->name = "Empennage Vulkan";
     unit->evaluate_cb = evaluate;
     unit->dispatch_cb = dispatch;
+    unit->event_cb = handle_event;
     return EMP_OK;
 }

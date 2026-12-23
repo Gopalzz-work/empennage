@@ -49,6 +49,11 @@ static emp_result_t read_window_screen(void)
     return emp_window_screen(window) == NULL ? EMP_ERROR_WRONG_THREAD : EMP_OK; /* It has no other error value. */
 }
 
+static emp_result_t read_focus_group(void)
+{
+    return emp_window_focus_group(window) == NULL ? EMP_ERROR_WRONG_THREAD : EMP_OK; /* It has no other error value. */
+}
+
 static emp_result_t read_renderer_info(void)
 {
     emp_renderer_info_t info;
@@ -96,6 +101,11 @@ static emp_result_t set_theme(void)
     return emp_theme_set(&emp_theme_light);
 }
 
+static emp_result_t join_focus(void)
+{
+    return emp_focus_join(widget);
+}
+
 typedef struct call {
     const char *name;
     emp_result_t (*function)(void);
@@ -108,6 +118,7 @@ static const call_t calls[] = {
     {"emp_window_set_size", set_window_size},
     {"emp_window_set_title", set_window_title},
     {"emp_window_screen", read_window_screen},
+    {"emp_window_focus_group", read_focus_group},
     {"emp_renderer_info", read_renderer_info},
     {"emp_clipboard_set_text", write_clipboard},
     {"emp_clipboard_text", read_clipboard},
@@ -120,6 +131,7 @@ static const call_t calls[] = {
     {"emp_color_resolve", resolve_color},
     {"emp_font_add", add_font},
     {"emp_theme_set", set_theme},
+    {"emp_focus_join", join_focus},
 };
 
 enum { CALL_COUNT = sizeof(calls) / sizeof(calls[0]) };

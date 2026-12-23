@@ -52,6 +52,7 @@ static bool has_calls(const app_t *app, unsigned int changes, unsigned int commi
            (commits == 0U || is_equal(app->committed, value));
 }
 
+/* The slider gets the focus, and thus the keys. */
 static lv_obj_t *add_slider(lv_obj_t *parent, emp_slider_fn_t change, emp_slider_fn_t commit, app_t *app)
 {
     lv_obj_t *slider = emp_slider_create(parent, &(emp_slider_desc_t){
@@ -63,6 +64,7 @@ static lv_obj_t *add_slider(lv_obj_t *parent, emp_slider_fn_t change, emp_slider
                                                      .user_data = app,
                                                  });
     emp_check(slider != NULL && emp_test_run(20) == EMP_OK, "the app creates a slider");
+    lv_group_focus_obj(slider);
     return slider;
 }
 
@@ -184,6 +186,7 @@ static void check_keys(void)
                                                                                  .on_commit = on_commit,
                                                                                  .accessible_name = "Slider",
                                                                                  .user_data = &app});
+    lv_group_focus_obj(slider);
     for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
         app = (app_t){0};
         emp_check(emp_slider_set_value(slider, 50) == EMP_OK && emp_test_key(cases[i].key, 0) == EMP_OK &&

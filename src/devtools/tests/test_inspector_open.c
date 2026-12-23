@@ -153,6 +153,7 @@ static void check_stop_in_callback(void)
     for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
         lv_obj_t *button = add_box(emp_test_screen(), 20, 20, 200, 100);
         lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(button)), button);
+        lv_group_focus_obj(button);
         (void)lv_obj_add_event_cb(button, stop_app, codes[i], NULL);
         press_key(EMP_KEY_F12);
         click(100, 60);
