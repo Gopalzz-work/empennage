@@ -202,6 +202,18 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 - Look at both images. The variants must look different. You must see hover and pressed, and a disabled component must be clearly disabled.
 - Run the tests with the address sanitizer: `linux-gcc-asan`. It finds a callback that is not the last step.
 
+## 8. Add the component to the gallery
+
+The app in `examples/gallery` shows each component. A new page is one file and one line:
+
+1. `examples/gallery/pages/chip.c` has the constant `gallery_page_chip`: the name, the title, a short text, and the function that adds the content. `pages/button.c` is the pattern. `gallery_add_states` adds one variant with all states and sizes.
+2. `PAGE(chip)` in `gallery_pages.inc` adds the page to the navigation and to the tests.
+3. Make the golden images with `EMP_TEST_UPDATE_IMAGES=1` and `ctest -L gallery`, and look at them.
+
+- If Enter on the first component of the page opens something above the UI, set `.opens = true`. The tests then also check this image.
+- The gallery uses only public headers, because app developers copy its code.
+- The mouse and the keyboard focus can be at only one widget. For this reason, the gallery forces the states hover, focus and pressed with `lv_obj_add_state`. A page that cannot do this tells the user how to see the state, for example the page of the table.
+
 ## The table
 
 The table is different from the other components, because it must show many rows without new memory:
