@@ -1,5 +1,6 @@
 /* The windows and the events of the operating system, through SDL3. */
 
+#include "post_private.h"
 #include "window_private.h"
 
 #include <emp_internal/input.h>
@@ -303,16 +304,20 @@ static void handle_event(const SDL_Event *event)
 }
 
 /* While the user moves the edge of a window, Windows does not return to handle_events. SDL3 then calls this function on
- * the UI thread. For all other events, the thread can be a different one. */
+ * the UI thread each 10 ms or more. For all other events, the thread can be a different one. */
 static bool SDLCALL draw_live_size(void *user_data, SDL_Event *event)
 {
     (void)user_data;
     if (event->type == SDL_EVENT_WINDOW_EXPOSED && event->window.data1 == 1) {
         emp_windows_begin_callbacks();
         handle_event(event);
+        emp_messages_handle();
         (void)lv_timer_handler(); /* It returns the time until the next timer. */
         lv_refr_now(NULL);
-        emp_windows_end_callbacks();
+        emp_windows_leave_callbacks();
+        if (emp_platform_step_must_end()) {
+            emp_sdl_end_drag(SDL_GetWindowFromEvent(event));
+        }
     }
     return true; /* SDL3 ignores the value. */
 }
@@ -342,7 +347,10 @@ static emp_result_t handle_events(uint32_t max_wait_ms)
 static void wake(void)
 {
     SDL_Event event = {.type = wake_event};
-    (void)SDL_PushEvent(&event); /* If the event queue is full, the event loop does not wait. */
+    /* SDL_PushEvent also calls the event watches, and it first waits until draw_live_size ends. A message handler in
+     * draw_live_size that waits for this thread would then block the app. If the event queue is full, the event loop does
+     * not wait. */
+    (void)SDL_PeepEvents(&event, 1, SDL_ADDEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
 /* --- Windows --- */

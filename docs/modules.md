@@ -39,6 +39,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - After the last start function, `emp_start` opens the message queue with `emp_platform_accept_messages`. A failed start handles no messages, thus `emp_post` must not accept one before this point.
 - If a start function returns an error, `emp_start` stops the modules that run already and returns the error. A start function that fails releases its own objects.
 - `emp_stop` first closes the message queue, then handles the accepted messages, then closes all windows. No widget then exists, and the modules stop in the opposite order.
+- A callback runs inside LVGL, SDL3 or a window of the platform module, thus `emp_stop` cannot stop them there. `emp_platform_stop_later` keeps the stop function, and the last `emp_windows_end_callbacks` calls it. The step of the event loop and `emp_window_input` do not use LVGL or a window after this call. `emp_run` and `emp_test_run` then end.
 - A module changes only its own start and stop function. The table changes only for a new module.
 - The devtools and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
 
@@ -50,7 +51,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user. A typed character is a number with the UTF-8 bytes of the character, because `lv_textarea` of LVGL reads the key in that form.
 
-**Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. While the user moves the edge of a window on Windows, SDL3 does not return to `emp_platform_step`, thus the messages wait until the user releases the mouse button.
+**Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. `wake` uses `SDL_PeepEvents` and not `SDL_PushEvent`. `SDL_PushEvent` calls the event watches and holds a lock during these calls. A thread in `emp_post` would then wait for a message handler in `draw_live_size`, and a handler that waits for this thread would block the app.
+
+**Drag of a window.** While the user moves a window or its edge on Windows, Windows runs its own event loop, and SDL3 does not return to `emp_platform_step`. SDL3 then sends `SDL_EVENT_WINDOW_EXPOSED` with `data1 == 1` from a timer, each 10 ms or more. The event watch `draw_live_size` handles the messages and the timers and draws the windows. It runs inside the window function of SDL3, thus it must not close a window or stop SDL3. It calls `emp_windows_leave_callbacks`, which leaves this work for the end of the step. If a callback closes a window, stops the app or calls `emp_quit`, `emp_sdl_end_drag` sends `WM_CANCELMODE`. The loop of Windows then ends, and the step continues.
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
@@ -139,11 +142,13 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
+| #44 Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
 | #26 Fonts | `text` |
-| #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
+| #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
+| #28 Subpixel text | The files of #27, a new fragment shader, and `text/emp_glyph.c` |
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
@@ -151,7 +156,8 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 
 Notes for these tickets:
 
-- **Text on Vulkan (#27, #28):** the key of the glyph texture is font, glyph and format. A symbol of LVGL has a font that the text module did not make. Use `lv_font_get_glyph_bitmap` for it.
+- **Subpixel text (#28):** the key of the glyph texture is font, glyph and format, and each page has one format. `pixel_format` in `emp_glyph_texture.c` selects the Vulkan format of a page. `emp_text_glyph_image` gives 3 bytes for each subpixel, and the gpu module has no texture format with 3 bytes, thus the copy must add a fourth byte. The position of a glyph comes from `left` and `top` of its image, because a subpixel image is wider than a grayscale image. A font that the text module did not make has only grayscale images.
+- **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
@@ -162,15 +168,15 @@ Notes for these tickets:
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
 - **GPU memory:** see "Inside the gpu module".
-- **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
-- **Order of the items (#25, #27, #28):** `emp_draw_box.c` collects up to 256 shapes and draws them with one command. All shapes have one pipeline, thus their order stays correct. A second pipeline must call `emp_draw_boxes_flush` before it draws or collects an item, and the boxes must cause a flush of the second pipeline in the same way. Add the new draw types to `draw_order`, which finds a wrong order.
-- **Instance memory (#25, #27, #28):** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, count the missing items and write one error at the end of the frame, as `emp_draw_boxes_end` does.
-- **Tests on Vulkan (#25, #27):** some tests run only on the software renderer, because Vulkan cannot draw their widgets yet. The ticket in this table adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
+- **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
+- **Order of the items (#25, #27, #28):** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.
+- **Instance memory (#25, #27, #28):** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, `emp_draw_batch.c` counts the missing items of all pipelines and writes one error at the end of the frame.
+- **Textures in a frame (#25, #27, #28):** the gpu functions for textures work only outside a pass. Call `emp_draw_pass_end` before them and `emp_draw_pass_resume` after them. The image of the pass keeps its content.
+- **Tests on Vulkan (#25):** some tests run only on the software renderer, because Vulkan cannot draw their widgets yet. The ticket in this table adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
 
 | Ticket | Tests |
 | --- | --- |
 | #25 Layers | `style_layer_images` |
-| #27 Text | `style_text_image`, `text_added_later`, `text_fallback`, `text_kerning`, `text_many_fonts`, `text_own_font`, `text_sizes`, `text_weights`, `testkit_button_click` |
 | The later one of #25 and #27 | `style_states` |
 | None, because the renderer does not support arcs and lines | `testkit_drawing` |
 | Possible now, but without golden images for Vulkan | `theme_images` |

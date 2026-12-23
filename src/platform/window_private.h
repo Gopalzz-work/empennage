@@ -134,12 +134,18 @@ void emp_sdl_follow_scale(emp_window_t *window);
 /* Returns the time between two frames of the monitor in milliseconds. */
 uint32_t emp_sdl_frame_period(struct SDL_Window *system_window);
 
+/* Ends the drag of a title bar or an edge, in emp_sdl_drag.c. The event functions of SDL3 then return. */
+void emp_sdl_end_drag(struct SDL_Window *system_window);
+
 /* The clipboard of the operating system, in emp_sdl_clipboard.c. The comments are in emp_window_system_t. */
 emp_result_t emp_sdl_set_clipboard(const char *text);
 emp_result_t emp_sdl_read_clipboard(char *buffer, size_t size, size_t *length);
 
 /* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
 const emp_window_system_t *emp_platform_window_system(void);
+
+/* Returns true if the current step must end soon: the app called emp_quit in emp_run, emp_stop or emp_window_close. */
+bool emp_platform_step_must_end(void);
 
 /* Returns true for an open window, and also if it closes when the current event ends. */
 bool emp_window_is_open(const emp_window_t *window);
@@ -165,6 +171,16 @@ void emp_window_set_frame_period(emp_window_t *window, uint32_t milliseconds);
  * emp_windows_end_callbacks. */
 void emp_windows_begin_callbacks(void);
 void emp_windows_end_callbacks(void);
+
+/* Use it in place of emp_windows_end_callbacks in a function that SDL3 calls. SDL3 then still uses its window and its
+ * event queue, thus the closed windows and a stop wait for the next emp_windows_end_callbacks. */
+void emp_windows_leave_callbacks(void);
+
+/* If callbacks run now, the last emp_windows_end_callbacks calls stop, and the result is true. */
+bool emp_windows_stop_later(void (*stop)(void));
+
+/* Returns true if a closed window or a stop waits for emp_windows_end_callbacks. */
+bool emp_windows_end_waits(void);
 
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
