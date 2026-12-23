@@ -1,8 +1,8 @@
 emp_add_test(platform_clipboard MODULE platform SOURCES test_clipboard.c)
 emp_add_test(platform_keyboard MODULE platform SOURCES test_keyboard.c)
-emp_add_test(platform_motion_setting MODULE platform SOURCES test_motion_setting.c INTERNALS core)
 emp_add_test(platform_focus MODULE platform SOURCES test_focus.c)
 emp_add_test(platform_focus_group MODULE platform SOURCES test_focus_group.c INTERNALS platform)
+emp_add_test(platform_motion_setting MODULE platform SOURCES test_motion_setting.c INTERNALS core)
 emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 

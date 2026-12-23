@@ -22,10 +22,12 @@ static void record(emp_log_level_t level, const char *message, void *user_data)
     }
 }
 
+/* The slider gets the focus, and thus the keys. */
 static lv_obj_t *add_slider(const emp_slider_desc_t *desc)
 {
     lv_obj_t *slider = emp_slider_create(emp_test_screen(), desc);
     emp_check(slider != NULL, "the app creates a slider");
+    lv_group_focus_obj(slider);
     return slider;
 }
 
@@ -40,7 +42,6 @@ static bool has_value(const lv_obj_t *slider, double expected)
     return is_exact(emp_slider_value(slider), expected);
 }
 
-/* The first slider has the focus, thus it gets the keys. */
 static double value_after(const lv_obj_t *slider, uint32_t key)
 {
     emp_check(emp_test_key(key, 0) == EMP_OK, "the slider gets a key");

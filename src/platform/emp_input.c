@@ -409,6 +409,7 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
     lv_display_set_default(window->display);
     emp_windows_begin_callbacks();
     const emp_result_t result = handle_input(window, input);
+    emp_focus_end_callbacks(); /* One step of the event loop can handle many events. */
     lv_display_set_default(outer_display);
     emp_windows_end_callbacks();
     current_modifiers = outer_modifiers;
