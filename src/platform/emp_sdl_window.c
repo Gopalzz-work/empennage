@@ -395,6 +395,10 @@ static emp_result_t start(void)
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         return system_error("connect to the display of the system");
     }
+    if (SDL_strcmp(SDL_GetCurrentVideoDriver(), "x11") == 0) {
+        /* Without this hint, SDL3 shows the image with OpenGL. It then replaces the X11 window at the first frame. */
+        (void)SDL_SetHintWithPriority(SDL_HINT_FRAMEBUFFER_ACCELERATION, "0", SDL_HINT_DEFAULT);
+    }
     if (wake_event == 0U) {
         wake_event = SDL_RegisterEvents(1);
     }
