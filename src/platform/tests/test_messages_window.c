@@ -25,10 +25,11 @@ static void set_flag(void *data)
 static uint64_t wait_for_message(const bool *handled)
 {
     const uint64_t start_time = SDL_GetTicks();
-    while (!*handled && SDL_GetTicks() - start_time < STEP_TIME_MAX) {
-        emp_check(emp_platform_step(STEP_TIME_MAX) == EMP_OK, "the event loop does one step");
+    emp_result_t result = EMP_OK;
+    while (result == EMP_OK && !*handled && SDL_GetTicks() - start_time < STEP_TIME_MAX) {
+        result = emp_platform_step(STEP_TIME_MAX);
     }
-    emp_check(*handled, "the message is handled");
+    emp_check(result == EMP_OK && *handled, "the event loop handles the message");
     return SDL_GetTicks() - start_time;
 }
 
