@@ -25,6 +25,22 @@ One shader draws boxes, borders, outlines, gradients and shadows. `src/draw/shad
 - **Not complete yet:** text (#27, #28), images, layers and blur (#25). Layers are necessary for `opacity` and for `clip = EMP_CLIP_ROUNDED`.
 - **Not supported:** arcs, lines and triangles of LVGL, gradients that are not horizontal or vertical, and gradients with more than two colors. The styles and components of Empennage do not use them.
 
+## Windows
+
+The Vulkan renderer keeps one image for each window and draws only the changed areas into it. The window shows a copy of this image. `src/gpu/emp_gpu_window.c` describes the method.
+
+- **Colors:** the window gets a format with 8 bits for each color and without a conversion of the colors (`VK_FORMAT_B8G8R8A8_UNORM` or `VK_FORMAT_R8G8B8A8_UNORM` with `VK_COLOR_SPACE_SRGB_NONLINEAR_KHR`). Thus each pixel of the window is equal to the pixel in the golden image.
+- **Copy:** Vulkan does not guarantee that a program can copy to the images of a window. All known desktop drivers permit it. If the GPU does not permit it, or if the window has no such format, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`, and the log contains the reason. There is no second method that draws the copy with a shader.
+- **Present mode:** `present_mode` of `emp_window_desc_t` selects it. If the system does not have the mode, the window uses `EMP_PRESENT_VSYNC`, and the log contains one warning.
+
+| `emp_present_mode_t` | Vulkan |
+| --- | --- |
+| `EMP_PRESENT_VSYNC` | `VK_PRESENT_MODE_FIFO_KHR` |
+| `EMP_PRESENT_LATEST` | `VK_PRESENT_MODE_MAILBOX_KHR` |
+| `EMP_PRESENT_IMMEDIATE` | `VK_PRESENT_MODE_IMMEDIATE_KHR` |
+
+- **Minimized and hidden windows** show nothing. The app does not wait for them, and it submits a frame only if its UI changes. Some systems do not tell the app that a window is hidden, but only give no image to it. The app then waits 100 ms one time. After that, it tries again each 250 ms without a wait, until the window is visible.
+
 ## Limits of a frame
 
 A frame can draw 100,000 boxes, borders and shadows. A widget usually needs one to four of them. If a frame has more, the last ones are not visible, and each such frame writes one error to the log, also in a release build. The next frame works again.
