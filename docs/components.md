@@ -91,6 +91,7 @@ static const emp_style_t base_style = {
 - **Focus ring:** do not write it. `emp_component_set_styles` applies `emp_focus_ring` first.
 - **Places:** one part of a widget can have `EMP_STYLES_MAX` (16) styles. A component uses four: ring, base, variant and size.
 - **Parts of an LVGL widget:** for example, `emp_style_apply_part(slider, LV_PART_KNOB, &knob_style)`. The style of the app applies only to the main part.
+- **Other parts:** a part that is a child widget needs its own style field in the descriptor, for example `box_style` in `checkbox.h`. Apply it after all styles of the component. Then an app can change each part.
 
 ## 3. Write the create function
 

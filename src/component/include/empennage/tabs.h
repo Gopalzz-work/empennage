@@ -46,13 +46,16 @@ typedef struct emp_tabs_desc {
      * panel, or delete the component. */
     void (*on_change)(lv_obj_t *tabs, uint32_t index, void *user_data);
 
-    const emp_style_t *style;
+    const emp_style_t *style;              /* for the component, but not for the tabs */
+    const emp_style_t *tab_style;          /* for each tab in the tab list */
+    const emp_style_t *selected_tab_style; /* for the selected tab. It is stronger than tab_style. */
     const char *accessible_name;
     void *user_data;
 } emp_tabs_desc_t;
 
 /* Makes the tab list and one panel for each tab. component.h has the rules for all create functions. The component has
- * the width of its parent and the height of its content. style changes the component, but not the tabs. */
+ * the width of its parent and the height of its content. The style of the variant for the selected tab is stronger than
+ * tab_style. For example, a different text_color of the selected tab needs selected_tab_style. */
 lv_obj_t *emp_tabs_create(lv_obj_t *parent, const emp_tabs_desc_t *desc);
 
 /* Returns the parent for the content of one tab. The component shows only the panel of the selected tab.

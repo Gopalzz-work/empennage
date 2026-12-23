@@ -93,7 +93,22 @@ static void make_plain(lv_obj_t *part)
     lv_obj_set_scrollable(part, false);
 }
 
-static emp_result_t add_mark(lv_obj_t *box, const emp_indicator_t *look, const emp_style_t *size_style)
+/* A style that is NULL has no effect. count is at most 4. */
+static emp_result_t apply_styles(lv_obj_t *part, const emp_style_t *const *styles, size_t count)
+{
+    const emp_style_t *used[4];
+    size_t used_count = 0;
+    for (size_t i = 0; i < count && used_count < sizeof(used) / sizeof(used[0]); i++) {
+        if (styles[i] != NULL) {
+            used[used_count] = styles[i];
+            used_count++;
+        }
+    }
+    return emp_style_apply_list(part, used, used_count);
+}
+
+static emp_result_t add_mark(lv_obj_t *box, const emp_indicator_t *look, const emp_style_t *size_style,
+                             const emp_style_t *app_style)
 {
     lv_obj_t *mark = look->mark_text != NULL ? lv_label_create(box) : lv_obj_create(box);
     if (mark == NULL) {
@@ -103,14 +118,15 @@ static emp_result_t add_mark(lv_obj_t *box, const emp_indicator_t *look, const e
     if (look->mark_text != NULL) {
         lv_label_set_text_static(mark, look->mark_text);
     }
-    const emp_style_t *const styles[] = {look->mark, size_style};
-    return emp_style_apply_list(mark, styles, size_style != NULL ? 2 : 1);
+    const emp_style_t *const styles[] = {look->mark, size_style, app_style};
+    return apply_styles(mark, styles, 3);
 }
 
-/* indicator is the member of the data. */
-static emp_result_t add_indicator(lv_obj_t *widget, lv_obj_t **indicator, const emp_indicator_t *look,
-                                  const emp_toggle_look_t *sizes, emp_size_t size)
+static emp_result_t add_indicator(lv_obj_t *widget, emp_toggle_t *toggle, bool on, const emp_toggle_look_t *look,
+                                  const emp_toggle_desc_t *desc)
 {
+    lv_obj_t **indicator = on ? &toggle->on_indicator : &toggle->off_indicator;
+    const emp_indicator_t *parts = on ? &look->on : &look->off;
     lv_obj_t *box = lv_obj_create(widget);
     if (box == NULL || lv_obj_add_event_cb(box, forget_indicator, LV_EVENT_DELETE, indicator) == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY; /* The caller deletes the widget with its children. */
@@ -118,10 +134,12 @@ static emp_result_t add_indicator(lv_obj_t *widget, lv_obj_t **indicator, const 
     *indicator = box;
     make_plain(box);
     lv_obj_set_state_trickle(box, true); /* The mark also shows the states. */
-    const emp_style_t *const styles[] = {look->box, &sizes->box_sizes[size]};
-    emp_result_t result = emp_style_apply_list(box, styles, 2);
-    if (result == EMP_OK && look->mark != NULL) {
-        result = add_mark(box, look, sizes->mark_sizes != NULL ? &sizes->mark_sizes[size] : NULL);
+    const emp_style_t *const styles[] = {parts->box, &look->box_sizes[desc->size], desc->box_style,
+                                         on ? desc->on_box_style : NULL};
+    emp_result_t result = apply_styles(box, styles, 4);
+    if (result == EMP_OK && parts->mark != NULL) {
+        const emp_style_t *size_style = look->mark_sizes != NULL ? &look->mark_sizes[desc->size] : NULL;
+        result = add_mark(box, parts, size_style, desc->mark_style);
     }
     return result;
 }
@@ -132,9 +150,9 @@ static emp_result_t add_parts(lv_obj_t *widget, emp_toggle_t *toggle, const emp_
                               const emp_toggle_desc_t *desc)
 {
     lv_obj_set_state_trickle(widget, true); /* The indicators show the states of the component. */
-    emp_result_t result = add_indicator(widget, &toggle->off_indicator, &look->off, look, desc->size);
+    emp_result_t result = add_indicator(widget, toggle, false, look, desc);
     if (result == EMP_OK) {
-        result = add_indicator(widget, &toggle->on_indicator, &look->on, look, desc->size);
+        result = add_indicator(widget, toggle, true, look, desc);
     }
     if (result == EMP_OK) {
         result = emp_component_set_text(widget, &toggle->component, desc->text);

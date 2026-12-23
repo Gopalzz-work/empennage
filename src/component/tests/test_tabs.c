@@ -100,6 +100,32 @@ static void check_copies(void)
     lv_obj_delete(tabs);
 }
 
+static bool has_look(const lv_obj_t *tabs, uint32_t index, uint32_t color, int32_t radius)
+{
+    const lv_obj_t *tab = tab_at(tabs, index);
+    return (lv_color_to_u32(lv_obj_get_style_bg_color(tab, LV_PART_MAIN)) & 0xFFFFFFU) == color &&
+           lv_obj_get_style_radius(tab, LV_PART_MAIN) == radius;
+}
+
+static void check_tab_styles(void)
+{
+    static const emp_style_t tab = {.bg = EMP_RGB(0x000001), .radius = EMP_RADIUS_XS};
+    emp_style_t selected = {.bg = EMP_RGB(0x000002)};
+    for (int variant = 0; variant < 2; variant++) {
+        lv_obj_t *tabs = add_tabs(&(emp_tabs_desc_t){.tabs = three_tabs, .tab_count = 3, .tab_style = &tab,
+                                                     .variant = (emp_tabs_variant_t)variant,
+                                                     .selected_tab_style = &selected});
+        selected.bg = (emp_color_t)EMP_RGB(0x000009); /* The component keeps a copy. */
+        emp_check(emp_test_run(1000) == EMP_OK && has_look(tabs, 0, 2U, 2) && has_look(tabs, 1, 1U, 2),
+                  "the selected tab and the other tabs have their own styles");
+        emp_check(emp_tabs_set_selected(tabs, 2) == EMP_OK && emp_test_run(1000) == EMP_OK &&
+                      has_look(tabs, 0, 1U, 2) && has_look(tabs, 2, 2U, 2),
+                  "the style of the selected tab moves with the selection");
+        selected.bg = (emp_color_t)EMP_RGB(0x000002);
+        lv_obj_delete(tabs);
+    }
+}
+
 static void check_errors(void)
 {
     static const emp_style_t wrong = {.name = "wrong", .pad = -1};
@@ -113,6 +139,8 @@ static void check_errors(void)
         {{.tabs = three_tabs, .tab_count = 3, .selected = 3}, "selected"},
         {{.selected = 1}, "selected"},
         {{.tabs = three_tabs, .tab_count = 3, .style = &wrong}, "wrong"},
+        {{.tabs = three_tabs, .tab_count = 3, .tab_style = &wrong}, "wrong"},
+        {{.tabs = three_tabs, .tab_count = 3, .selected_tab_style = &wrong}, "wrong"},
     };
     lv_obj_t *screen = emp_test_screen();
     emp_check(emp_tabs_create(NULL, NULL) == NULL && emp_last_error() == EMP_ERROR_INVALID_ARGUMENT,
@@ -299,6 +327,7 @@ int main(void)
     check_panels();
     check_empty();
     check_copies();
+    check_tab_styles();
     check_errors();
     check_warnings();
     check_disabled();

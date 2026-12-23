@@ -93,3 +93,35 @@ if (emp_button_create(parent, &(emp_button_desc_t){.text = "Go", .style = &go_bu
 - The variants `EMP_BUTTON_OUTLINE` and `EMP_BUTTON_GHOST` also set `text_color` in `hover`, `pressed` and `disabled`, and the variant `EMP_BUTTON_SECONDARY` in `disabled`.
 - To change the color of all buttons, change the token in the theme: `.tokens.color.primary = EMP_GREEN_700`. All states then follow, because they use `mix`.
 - To make a component smaller than 24 by 24 logical pixels, your style must also replace `min_w` and `min_h`.
+
+### Parts of a component
+
+`style` changes the outer widget of a component. The parts inside have their own fields:
+
+| Component | Field | Part |
+| --- | --- | --- |
+| Checkbox | `box_style` | The box, checked or not |
+| Checkbox | `checked_box_style` | The box while it is checked. The check mark has the text color of the box. |
+| Switch | `track_style` | The track, on or off |
+| Switch | `on_track_style` | The track while the switch is on |
+| Switch | `knob_style` | The knob |
+| Tabs | `tab_style` | Each tab |
+| Tabs | `selected_tab_style` | The selected tab |
+
+This checkbox is green while it is checked:
+
+<!-- code: in a function -->
+```c
+static const emp_style_t green_box = {
+    .bg = EMP_GREEN_700, .text_color = EMP_WHITE,
+    .hover = {.bg = EMP_GREEN_700, .bg.mix = 15},
+    .pressed = {.bg = EMP_GREEN_700, .bg.mix = 30},
+    .disabled = {.bg = EMP_GREEN_700, .bg.opacity = 50},
+};
+
+if (emp_checkbox_create(parent, &(emp_checkbox_desc_t){.text = "Ready", .checked_box_style = &green_box}) == NULL) {
+    /* emp_last_error has the reason. */
+}
+```
+
+The rows and the header of a table use the text fields of its `style`. For a slider, use `emp_style_apply_part` as `slider.h` describes.

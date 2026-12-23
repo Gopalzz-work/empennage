@@ -25,6 +25,7 @@ typedef struct tabs {
     uint32_t count;
     uint32_t selected; /* EMP_NO_INDEX if count is 0 */
     emp_tabs_variant_t variant;
+    emp_style_t *selected_style; /* a copy of selected_tab_style. NULL: none */
     bool must_scroll; /* The list has a new size. After its layout, it must show the selected tab. */
     void (*on_change)(lv_obj_t *tabs, uint32_t index, void *user_data);
 } tabs_t;
@@ -206,15 +207,31 @@ static void set_panel_hidden(const tab_t *tab, bool hidden)
     }
 }
 
-/* The style must be the last one of the tab. After an error, the tabs do not change. */
+/* After an error, the tab has all styles. */
+static emp_result_t remove_styles(lv_obj_t *button, const emp_style_t *const *styles, size_t count)
+{
+    emp_result_t result = EMP_OK;
+    size_t rest = count;
+    while (rest > 0U && result == EMP_OK) {
+        result = emp_style_remove(button, styles[rest - 1U]);
+        rest -= result == EMP_OK ? 1U : 0U;
+    }
+    if (rest > 0U && rest < count) {
+        (void)emp_style_apply_list(button, &styles[rest], count - rest); /* The first error is the result. */
+    }
+    return result;
+}
+
+/* The styles of the selected tab must be its last ones. After an error, the tabs do not change. */
 static emp_result_t move_selected_style(const tabs_t *tabs, const tab_t *from, const tab_t *to)
 {
-    const emp_style_t *style = &looks[tabs->variant].selected;
-    emp_result_t result = to->button != NULL ? emp_style_apply(to->button, style) : EMP_OK;
+    const emp_style_t *const styles[] = {&looks[tabs->variant].selected, tabs->selected_style};
+    const size_t count = tabs->selected_style != NULL ? 2U : 1U;
+    emp_result_t result = to->button != NULL ? emp_style_apply_list(to->button, styles, count) : EMP_OK;
     if (result == EMP_OK && from->button != NULL) {
-        result = emp_style_remove(from->button, style);
+        result = remove_styles(from->button, styles, count);
         if (result != EMP_OK && to->button != NULL) {
-            (void)emp_style_remove(to->button, style); /* The first error is the result. */
+            (void)remove_styles(to->button, styles, count);
         }
     }
     return result;
@@ -353,6 +370,7 @@ static void release(void *data)
         detach(tabs->tabs[i].button, tabs);
         detach(tabs->tabs[i].panel, tabs);
     }
+    emp_free(tabs->selected_style);
     emp_free(tabs->tabs);
 }
 
@@ -403,10 +421,28 @@ static emp_result_t add_label(lv_obj_t *button, const char *text)
     return lv_label_get_text(label) != NULL ? EMP_OK : EMP_ERROR_OUT_OF_MEMORY;
 }
 
-static emp_result_t add_button(tabs_t *tabs, uint32_t index, const char *text, emp_size_t size)
+static emp_result_t apply_button_styles(const tabs_t *tabs, uint32_t index, const emp_tabs_desc_t *desc)
 {
     const look_t *look = &looks[tabs->variant];
-    const emp_style_t *const styles[] = {&button_style, &look->button, &size_styles[size], &look->selected};
+    const emp_style_t *styles[6] = {&button_style, &look->button, &size_styles[desc->size]};
+    size_t count = 3;
+    if (desc->tab_style != NULL) {
+        styles[count] = desc->tab_style;
+        count++;
+    }
+    if (index == tabs->selected) {
+        styles[count] = &look->selected;
+        count++;
+    }
+    if (index == tabs->selected && tabs->selected_style != NULL) {
+        styles[count] = tabs->selected_style;
+        count++;
+    }
+    return emp_style_apply_list(tabs->tabs[index].button, styles, count);
+}
+
+static emp_result_t add_button(tabs_t *tabs, uint32_t index, const char *text, const emp_tabs_desc_t *desc)
+{
     emp_result_t result = add_part(tabs->list, tabs, &tabs->tabs[index].button);
     if (result != EMP_OK) {
         return result;
@@ -414,7 +450,7 @@ static emp_result_t add_button(tabs_t *tabs, uint32_t index, const char *text, e
     lv_obj_t *button = tabs->tabs[index].button;
     lv_obj_set_clickable(button, true);
     lv_obj_set_click_focusable(button, false);
-    result = emp_style_apply_list(button, styles, index == tabs->selected ? 4 : 3);
+    result = apply_button_styles(tabs, index, desc);
     if (result == EMP_OK) {
         result = add_label(button, text);
     }
@@ -472,6 +508,13 @@ static emp_result_t add_tabs(tabs_t *tabs, const emp_tabs_desc_t *desc)
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     tabs->count = desc->tab_count;
+    if (desc->selected_tab_style != NULL) {
+        tabs->selected_style = emp_alloc(sizeof(*tabs->selected_style));
+        if (tabs->selected_style == NULL) {
+            return EMP_ERROR_OUT_OF_MEMORY;
+        }
+        *tabs->selected_style = *desc->selected_tab_style;
+    }
     emp_result_t result = EMP_OK;
     for (uint32_t i = 0; i < tabs->count && result == EMP_OK; i++) {
         const char *text = desc->tabs[i].text;
@@ -479,7 +522,7 @@ static emp_result_t add_tabs(tabs_t *tabs, const emp_tabs_desc_t *desc)
             emp_log(EMP_LOG_WARNING, "Tab %u of a tabs component has no text.", (unsigned int)i);
         }
         tabs->tabs[i].disabled = desc->tabs[i].disabled;
-        result = add_button(tabs, i, text, desc->size);
+        result = add_button(tabs, i, text, desc);
         if (result == EMP_OK) {
             result = add_panel(tabs, i);
         }

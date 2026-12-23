@@ -19,12 +19,16 @@ typedef struct emp_switch_desc {
     /* The user changed the value with the mouse, touch or Space. */
     void (*on_change)(lv_obj_t *switch_object, bool on, void *user_data);
 
-    const emp_style_t *style;
+    const emp_style_t *style;          /* for the row with the track and the text */
+    const emp_style_t *track_style;    /* for the track, on or off */
+    const emp_style_t *on_track_style; /* for the track while the switch is on. It is stronger than track_style. */
+    const emp_style_t *knob_style;
     const char *accessible_name;
     void *user_data;
 } emp_switch_desc_t;
 
-/* Makes a switch. component.h has the rules for all create functions. */
+/* Makes a switch. component.h has the rules for all create functions. The track and the knob show the hover, pressed and
+ * disabled states of the switch. */
 lv_obj_t *emp_switch_create(lv_obj_t *parent, const emp_switch_desc_t *desc);
 
 /* Changes the value. */

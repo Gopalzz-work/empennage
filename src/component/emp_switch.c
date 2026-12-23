@@ -80,6 +80,9 @@ lv_obj_t *emp_switch_create(lv_obj_t *parent, const emp_switch_desc_t *desc)
         .on = used.on,
         .on_change = used.on_change,
         .style = used.style,
+        .box_style = used.track_style,
+        .on_box_style = used.on_track_style,
+        .mark_style = used.knob_style,
         .common = {
             .accessible_name = used.accessible_name,
             .user_data = used.user_data,

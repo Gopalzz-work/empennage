@@ -63,6 +63,8 @@ lv_obj_t *emp_checkbox_create(lv_obj_t *parent, const emp_checkbox_desc_t *desc)
         .on = used.checked,
         .on_change = used.on_change,
         .style = used.style,
+        .box_style = used.box_style,
+        .on_box_style = used.checked_box_style,
         .common = {
             .accessible_name = used.accessible_name,
             .user_data = used.user_data,

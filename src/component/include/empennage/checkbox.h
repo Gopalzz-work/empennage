@@ -19,12 +19,15 @@ typedef struct emp_checkbox_desc {
     /* The user changed the value with the mouse, touch or Space. */
     void (*on_change)(lv_obj_t *checkbox, bool checked, void *user_data);
 
-    const emp_style_t *style;
+    const emp_style_t *style;             /* for the row with the box and the text */
+    const emp_style_t *box_style;         /* for the box, checked or not */
+    const emp_style_t *checked_box_style; /* for the box while it is checked. It is stronger than box_style. */
     const char *accessible_name;
     void *user_data;
 } emp_checkbox_desc_t;
 
-/* Makes a checkbox. component.h has the rules for all create functions. */
+/* Makes a checkbox. component.h has the rules for all create functions. The box shows the hover, pressed and disabled
+ * states of the checkbox. The check mark has the text fields of the box, for example text_color. */
 lv_obj_t *emp_checkbox_create(lv_obj_t *parent, const emp_checkbox_desc_t *desc);
 
 /* Changes the value. */

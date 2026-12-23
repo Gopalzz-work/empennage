@@ -39,6 +39,9 @@ typedef struct emp_toggle_desc {
     bool on;
     void (*on_change)(lv_obj_t *toggle, bool on, void *user_data);
     const emp_style_t *style;
+    const emp_style_t *box_style;    /* for both boxes. NULL: none */
+    const emp_style_t *on_box_style; /* for the box of the value on, after box_style. NULL: none */
+    const emp_style_t *mark_style;   /* for both marks. NULL: none */
     emp_component_desc_t common;
 } emp_toggle_desc_t;
 
