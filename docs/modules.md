@@ -23,7 +23,7 @@ Four points are different from the table in the spec:
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h` and `input.h`.
-- **devtools uses platform** for the key codes and the files.
+- **devtools uses platform** for the key codes, the files and the input.
 
 ## Start and stop
 
@@ -58,6 +58,13 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
 **Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
+
+**Inspector.** `docs/inspector.md` describes what a developer sees.
+
+- **Input:** the inspector sees each input event before LVGL with `emp_platform_set_input_filter`. A key reaches a widget only if the window has a focused widget, and a widget that catches the mouse ends the hover state of the widget below it. The filter receives only the start of a press. The app ignores the end of a press that it does not know, thus both have the same receiver.
+- **Overlay:** it is on the system layer of the display, above the dialogs. It is updated at `LV_EVENT_REFR_START`, before each frame. The selected widget has one more event callback, because the inspector must forget a deleted widget. The callback goes away with the selection.
+- **Source of a value:** `emp_style_describe` writes a mark into the LVGL style of a sheet, reads the widget and restores the value. LVGL sends no event for this. LVGL has no public function that lists the styles of a widget, and only the draw module can use private headers.
+- The code in the style module is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
@@ -116,7 +123,7 @@ Each of these tickets has its own file and one connection point:
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
-| #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
+| #35 Inspector | The table in `emp_style_describe.c` has a line for each final value. A new field needs a line there, and a new name needs one in `emp_style_value_text.c`. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
@@ -155,7 +162,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. `docs/components.md` shows how to add a component. |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
@@ -169,7 +176,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #29 Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
-| #35 Inspector | `devtools/emp_inspector.c`, `style/emp_style_describe.c` |
+| #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
 Notes for these tickets:
 
