@@ -39,6 +39,12 @@ static styled_part_t *find_part(lv_obj_t *widget, lv_part_t part)
     return NULL;
 }
 
+emp_sheet_t *emp_style_sheet_of(lv_obj_t *widget, lv_part_t part)
+{
+    const styled_part_t *styled = find_part(widget, part);
+    return styled != NULL ? styled->sheet : NULL;
+}
+
 /* Updates the styles of all widgets of a display after a change of its size or its scale. */
 static emp_result_t watch_display(lv_display_t *display)
 {

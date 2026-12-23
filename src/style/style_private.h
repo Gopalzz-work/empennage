@@ -52,6 +52,9 @@ const emp_style_values_t *emp_style_get_block(const emp_style_t *style, emp_styl
  * side. */
 void emp_style_replace(emp_style_values_t *values, const emp_style_values_t *later);
 
+/* Returns true if the field is set. offset is its place in emp_style_values_t. */
+bool emp_style_has_field(const emp_style_values_t *values, size_t offset);
+
 /* For debug builds: the table contains each field of emp_style_values_t. */
 void emp_style_check_table(void);
 
@@ -124,6 +127,11 @@ void emp_sheet_fill(emp_sheet_t *sheet);
 /* Returns the first sheet. The member next of each sheet gives the others. */
 emp_sheet_t *emp_sheet_first(void);
 
+/* --- emp_style.c --- */
+
+/* Returns the sheet of a part of a widget, or NULL if the part has no styles. */
+emp_sheet_t *emp_style_sheet_of(lv_obj_t *widget, lv_part_t part);
+
 /* --- emp_style_blocks.c: which blocks of the styles apply --- */
 
 /* Returns the number of width blocks that apply to the window of this display: 0, or 1 (sm) to 3 (sm, md and lg). */
@@ -133,6 +141,9 @@ uint32_t emp_style_width_blocks(const lv_display_t *display);
  * one. If a combination is not in the list, LVGL uses the combination in the list that has the highest number and
  * contains no other state. */
 size_t emp_style_state_list(const emp_sheet_key_t *key, lv_state_t states[EMP_SHEET_BLOCKS_MAX]);
+
+/* Returns true if the block of a style applies for this combination of states and for the window width of the key. */
+bool emp_style_block_applies(const emp_sheet_key_t *key, lv_state_t states, emp_style_block_t block);
 
 /* Joins the blocks of all styles in the key for one combination of states. */
 void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_values_t *values);
@@ -161,6 +172,56 @@ bool emp_text_equal(emp_text_values_t first, emp_text_values_t second);
 /* emp_style_layout.c: flex, grid, place and size. It receives the block, because LVGL does not copy the arrays of a
  * grid: they must be members of the block. */
 void emp_write_layout(const emp_sheet_key_t *key, const emp_style_values_t *values, emp_sheet_block_t *block);
+
+/* --- emp_style_value_text.c: values as text, for emp_style_describe.c --- */
+
+/* How a value becomes a text */
+typedef enum emp_value_kind {
+    /* Numbers. The field and the LVGL value have different texts. */
+    EMP_VALUE_STEPS,
+    EMP_VALUE_LENGTH, /* also a part of the parent or the size of the content */
+    EMP_VALUE_TRACKS,
+    /* Numbers. Only the LVGL value has a text. */
+    EMP_VALUE_PIXELS,
+    EMP_VALUE_COUNT,
+    EMP_VALUE_OPACITY,
+    EMP_VALUE_SIDES,
+    EMP_VALUE_BLUR_WIDTH, /* the width of a shadow in LVGL is two times its blur */
+    EMP_VALUE_FONT_HEIGHT,
+    /* Only the field has a text. */
+    EMP_VALUE_MILLISECONDS,
+    EMP_VALUE_TRANSITION,
+    EMP_VALUE_EASE,
+    EMP_VALUE_WEIGHT,
+    EMP_VALUE_LEADING,
+    EMP_VALUE_TRACKING,
+    EMP_VALUE_FONT,
+    EMP_VALUE_TEXT_SIZE,
+    EMP_VALUE_TEXT_SIZE_NAME,
+    EMP_VALUE_SHADOW,
+    EMP_VALUE_BLUR,
+    /* A color, and a length with a name */
+    EMP_VALUE_COLOR,
+    EMP_VALUE_RADIUS,
+    /* Keywords. If the field has a text, the LVGL value is not necessary. */
+    EMP_VALUE_FLOW,
+    EMP_VALUE_FLEX_ALIGN,
+    EMP_VALUE_GRID_ALIGN,
+    EMP_VALUE_GRADIENT,
+    EMP_VALUE_CLIP,
+    EMP_VALUE_TEXT_ALIGN,
+    EMP_VALUE_DECORATION
+} emp_value_kind_t;
+
+/* Writes the value of a field as the app wrote it, for example "4 steps". Writes an empty text if the kind has none.
+ * offset is the place of the field in emp_style_values_t. */
+void emp_write_field_text(emp_value_kind_t kind, const emp_style_values_t *values, size_t offset, char *text,
+                          size_t size);
+
+/* Writes a value of LVGL, for example "16 px". Writes an empty text if the kind has none. scale is the display scale,
+ * and opacity is only for a color. */
+void emp_write_lvgl_text(emp_value_kind_t kind, lv_style_value_t value, lv_opa_t opacity, float scale, char *text,
+                         size_t size);
 
 /* --- emp_grid_place.c: the cells for the children of a grid --- */
 
