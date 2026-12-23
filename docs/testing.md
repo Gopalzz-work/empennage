@@ -92,7 +92,7 @@ What each system proves:
 
 ### Test with two monitors
 
-No test can change the monitor of a window. Do these steps on Windows with two monitors that have different scales, for example 100 % and 150 %. The gallery app or each example with a window is sufficient.
+No test can change the monitor of a window. Do these steps on Windows with two monitors that have different scales, for example 100 % and 150 %. Each app with a window and some text is sufficient.
 
 1. Move a window slowly to the other monitor and back. The text has the same size as the text of other apps on each monitor, and the layout does not change. The window does not jump between the two sizes, also if you stop between the monitors.
 2. Do the same with a window that has a fixed size.

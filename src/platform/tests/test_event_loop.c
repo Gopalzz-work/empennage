@@ -95,7 +95,7 @@ static void check_idle(emp_window_t *window)
     lv_display_t *display = lv_obj_get_display(emp_window_screen(window));
     emp_check(lv_display_add_event_cb(display, count_frame, LV_EVENT_RENDER_READY, &frames) != NULL,
               "the display accepts a callback");
-    lv_obj_invalidate(emp_window_screen(window));
+    emp_check(lv_obj_invalidate(emp_window_screen(window)) == LV_RESULT_OK, "the window must draw again");
     emp_test_run_window(300);
     emp_check(frames > 0U, "the window draws a change");
 
