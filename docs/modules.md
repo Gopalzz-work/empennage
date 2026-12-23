@@ -32,7 +32,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
 3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, with one exception until ticket #31: `EMP_RENDERER_AUTO` selects the software renderer and writes a warning to the log, because Vulkan cannot draw a full UI yet. Only `EMP_RENDERER_VULKAN` selects Vulkan.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
@@ -63,7 +63,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 ## Who changes which file
 
-A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. Only the Vulkan driver returns the error, thus the software renderer is active. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
+A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
 
 | Ticket | Files |
 | --- | --- |
@@ -78,12 +78,12 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
-| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_texture.c` |
-| #24, #25 Drawing | `draw`: new files for the draw unit |
+| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_texture.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
+| #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
 | #26 Fonts | `text` |
 | #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
-| #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`. The fallback at the start is in `start/emp_start.c` already. |
+| #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file.c`, `devtools/emp_theme_watch.c` |
 | #35 Inspector | `devtools/emp_inspector.c`, `style/emp_style_describe.c` |
 
@@ -95,4 +95,7 @@ Notes for these tickets:
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. `emp_windowless.c` is one implementation. The SDL3 code is a second one in its own file, and `emp_platform_start` selects it. `emp_window.c` and `emp_input.c` work for both.
+- **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
+- **Draw unit (#24):** the unit takes each draw task, but it draws only a fill without a radius and without a gradient. `emp_draw_box.c` collects boxes and draws them with one command. A second pipeline must call `emp_draw_boxes_flush` first, so that the order of overlapping items does not change. `emp_draw_unit.c` is the only file that includes a private LVGL header.
+- **Vulkan window (#29):** `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.
