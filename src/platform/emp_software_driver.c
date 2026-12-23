@@ -148,6 +148,11 @@ static emp_result_t simulate_reset(void)
     return EMP_ERROR_NOT_SUPPORTED;
 }
 
+static emp_result_t check(void)
+{
+    return EMP_OK;
+}
+
 static void get_info(emp_renderer_info_t *info)
 {
     *info = (emp_renderer_info_t){.renderer = EMP_RENDERER_SOFTWARE};
@@ -160,5 +165,6 @@ const emp_render_driver_t emp_software_driver = {
     .remove_display = remove_display,
     .read_frame = read_frame,
     .simulate_reset = simulate_reset,
+    .check = check,
     .get_info = get_info,
 };

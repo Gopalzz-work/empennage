@@ -13,7 +13,8 @@ enum {
 
 typedef struct display {
     lv_display_t *display; /* NULL: this place is free. */
-    emp_gpu_target_t *target;
+    emp_window_t *window;  /* NULL in windowless mode */
+    emp_gpu_target_t *target; /* NULL: emp_draw_restart makes it. */
     emp_draw_frame_t frame;
     bool in_frame;
     emp_result_t result; /* the result of the last frame */
@@ -37,25 +38,20 @@ static display_t *find_display(const lv_display_t *display)
 
 /* --- Start and stop --- */
 
-static void stop(void)
+/* Destroys the objects that all displays share. An object can be missing after an error. */
+static void stop_objects(void)
 {
-    emp_draw_unit_stop();
     emp_draw_texture_pool_stop();
     emp_draw_blur_stop();
     emp_draw_images_stop();
     emp_draw_text_stop();
     emp_draw_lines_stop();
     emp_draw_boxes_stop();
-    emp_gpu_stop();
 }
 
-static emp_result_t start(const emp_config_t *config)
+static emp_result_t start_objects(void)
 {
-    emp_result_t result = emp_gpu_start(config);
-    if (result != EMP_OK) {
-        return result;
-    }
-    result = emp_draw_batch_start();
+    emp_result_t result = emp_draw_batch_start();
     if (result == EMP_OK) {
         result = emp_draw_boxes_start();
     }
@@ -71,6 +67,27 @@ static emp_result_t start(const emp_config_t *config)
     if (result == EMP_OK) {
         result = emp_draw_text_start();
     }
+    return result;
+}
+
+static void stop(void)
+{
+    emp_draw_unit_stop();
+    emp_draw_repair_stop();
+    stop_objects();
+    emp_gpu_stop();
+}
+
+static emp_result_t start(const emp_config_t *config)
+{
+    emp_result_t result = emp_gpu_start(config);
+    if (result != EMP_OK) {
+        return result;
+    }
+    result = start_objects();
+    if (result == EMP_OK) {
+        result = emp_draw_repair_start();
+    }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */
         result = emp_draw_unit_start();
@@ -79,6 +96,47 @@ static emp_result_t start(const emp_config_t *config)
         stop();
     }
     return result;
+}
+
+emp_result_t emp_draw_restart(void)
+{
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        emp_gpu_target_destroy(displays[i].target);
+        displays[i].target = NULL;
+    }
+    stop_objects();
+    emp_result_t result = emp_gpu_restart();
+    if (result == EMP_OK) {
+        result = start_objects();
+    }
+    for (size_t i = 0; i < EMP_WINDOWS_MAX && result == EMP_OK; i++) {
+        if (displays[i].display != NULL) {
+            result = emp_gpu_target_create(displays[i].window, &displays[i].target);
+        }
+    }
+    return result;
+}
+
+void emp_draw_all_displays(void)
+{
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        if (displays[i].display != NULL) {
+            /* The system layer always fills the display. The active screen can move or be hidden. */
+            (void)lv_obj_invalidate(lv_display_get_layer_sys(displays[i].display));
+        }
+    }
+}
+
+bool emp_draw_has_visible_window(void)
+{
+    uint32_t width = 0;
+    uint32_t height = 0;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX && width == 0U; i++) {
+        if (displays[i].window != NULL) {
+            emp_window_pixel_size(displays[i].window, &width, &height);
+        }
+    }
+    return width > 0U;
 }
 
 /* --- Frames --- */
@@ -115,6 +173,11 @@ static emp_result_t begin_frame(display_t *state)
     state->changed_count = 0;
     state->frame.in_pass = false;
     set_pixel_order(state, emp_display_pixel_order(state->display));
+    if (emp_draw_waits_for_restart()) {
+        state->frame.gpu = (emp_gpu_frame_t){0};
+        state->result = EMP_ERROR_GPU_LOST;
+        return state->result;
+    }
     const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
     const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(state->display);
     state->result = emp_gpu_frame_begin(state->target, width, height, &state->frame.gpu);
@@ -157,10 +220,22 @@ static void update_retry(const display_t *state)
     if (state->retry == NULL) {
         return;
     }
-    if (emp_gpu_target_is_behind(state->target)) {
+    if (state->target != NULL && !emp_draw_waits_for_restart() && emp_gpu_target_is_behind(state->target)) {
         lv_timer_resume(state->retry);
     } else {
         lv_timer_pause(state->retry);
+    }
+}
+
+/* Plans the repair if the frame is not complete. */
+static void end_frame(display_t *state, emp_result_t result)
+{
+    state->result = result;
+    if (result == EMP_ERROR_LIMIT_REACHED) {
+        return; /* The size of the display is above a limit of the GPU, and a repair does not change it. */
+    }
+    if (result != EMP_OK || state->frame.gpu.incomplete) {
+        emp_draw_repair_later(result);
     }
 }
 
@@ -169,7 +244,7 @@ static void show_again(lv_timer_t *timer)
     display_t *state = lv_timer_get_user_data(timer);
     const emp_result_t result = emp_gpu_target_show(state->target);
     if (result != EMP_OK) { /* A success does not correct an error of the frame before it. */
-        state->result = result;
+        end_frame(state, result);
     }
     update_retry(state);
 }
@@ -189,13 +264,15 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
         emp_draw_text_end();
         emp_draw_image_store_end();
         emp_draw_texture_pool_end();
-        /* A frame that did not begin has no command buffer. */
-        if (state->in_frame && state->frame.gpu.commands != NULL) {
-            const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);
-            state->result = state->result == EMP_OK ? result : state->result;
+        if (state->in_frame) {
+            /* A frame that did not begin has no command buffer. */
+            end_frame(state, state->frame.gpu.commands != NULL
+                                 ? emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count)
+                                 : state->result);
         }
         state->in_frame = false;
         update_retry(state);
+        emp_draw_check_later();
     }
     lv_display_flush_ready(display);
 }
@@ -224,8 +301,10 @@ static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
         return EMP_ERROR_LIMIT_REACHED;
     }
     emp_gpu_target_t *target = NULL;
-    const emp_result_t result = emp_gpu_target_create(window, &target);
-    if (result != EMP_OK) {
+    emp_result_t result = emp_draw_waits_for_restart() ? EMP_ERROR_GPU_LOST : emp_gpu_target_create(window, &target);
+    if (result == EMP_ERROR_GPU_LOST) {
+        emp_draw_repair_later(result); /* The repair also makes the target of this display. */
+    } else if (result != EMP_OK) {
         return result;
     }
     lv_timer_t *retry = window != NULL ? lv_timer_create(show_again, RETRY_TIME, state) : NULL;
@@ -235,7 +314,7 @@ static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
         emp_gpu_target_destroy(target);
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    *state = (display_t){.display = display, .target = target, .retry = retry};
+    *state = (display_t){.display = display, .window = window, .target = target, .result = result, .retry = retry};
     update_retry(state);
     lv_display_set_color_format(display, LV_COLOR_FORMAT_XRGB8888);
     lv_display_set_flush_cb(display, flush);
@@ -262,12 +341,15 @@ static emp_result_t read_frame(lv_display_t *display, uint8_t *pixels, size_t si
     if (state == NULL) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
+    /* After an error, the display has no valid image until its next frame. */
     return state->result == EMP_OK ? emp_gpu_target_read(state->target, pixels, size) : state->result;
 }
 
 static emp_result_t simulate_reset(void)
 {
-    return EMP_ERROR_NOT_SUPPORTED;
+    emp_gpu_simulate_reset();
+    emp_draw_all_displays();
+    return EMP_OK;
 }
 
 static void get_info(emp_renderer_info_t *info)
@@ -282,5 +364,6 @@ const emp_render_driver_t emp_vulkan_driver = {
     .remove_display = remove_display,
     .read_frame = read_frame,
     .simulate_reset = simulate_reset,
+    .check = emp_draw_take_final_error,
     .get_info = get_info,
 };

@@ -36,6 +36,35 @@ emp_draw_frame_t *emp_draw_frame(const lv_layer_t *layer);
 /* Changes an area of LVGL, which contains its last row and column, to an area of Vulkan. */
 VkRect2D emp_draw_area(const lv_area_t *area);
 
+/* Destroys all objects of the GPU, starts Vulkan again and makes the objects again. After an error, the caller can call the
+ * function again. Until it succeeds, the displays draw nothing. LVGL must not draw now. */
+emp_result_t emp_draw_restart(void);
+
+/* Marks all pixels of all displays as changed. LVGL must not draw now. */
+void emp_draw_all_displays(void);
+
+/* Returns true if the user can see a window. */
+bool emp_draw_has_visible_window(void);
+
+/* --- Repair after an error, in emp_draw_repair.c --- */
+
+emp_result_t emp_draw_repair_start(void);
+void emp_draw_repair_stop(void);
+
+/* Draws all displays again later. For an error, the renderer also makes all of its objects again. EMP_OK: a frame is
+ * incomplete. A call in a frame is permitted. */
+void emp_draw_repair_later(emp_result_t error);
+
+/* Returns true from an error until the renderer made all objects again. The GPU has no valid objects then. */
+bool emp_draw_waits_for_restart(void);
+
+/* Returns the error after too many failed tries, one time. */
+emp_result_t emp_draw_take_final_error(void);
+
+/* Call it at the end of each frame. While a window is visible, the renderer asks the GPU from time to time if it still
+ * works. */
+void emp_draw_check_later(void);
+
 /* --- The LVGL draw unit, in emp_draw_unit.c --- */
 
 /* Adds the draw unit to LVGL. LVGL deletes it at its stop. */

@@ -179,12 +179,36 @@ emp_result_t emp_gpu_load_device(VkDevice device, bool windows)
     return load(swapchain_functions, SWAPCHAIN_FUNCTION_COUNT, NULL, device);
 }
 
+/* --- Errors --- */
+
+static bool is_lost;
+static uint32_t error_count;
+
+bool emp_gpu_is_lost(void)
+{
+    return is_lost;
+}
+
+void emp_gpu_set_lost(bool lost)
+{
+    is_lost = lost;
+}
+
+uint32_t emp_gpu_error_count(void)
+{
+    return error_count;
+}
+
 emp_result_t emp_gpu_check(VkResult result, const char *function)
 {
     if (result >= VK_SUCCESS) { /* A positive value is not an error, for example VK_INCOMPLETE. */
         return EMP_OK;
     }
-    emp_log(EMP_LOG_ERROR, "The Vulkan function %s returned the error %d.", function, (int)result);
+    error_count++;
+    if (result != VK_ERROR_DEVICE_LOST || !is_lost) { /* The other functions of a lost device return the same error. */
+        emp_log(EMP_LOG_ERROR, "The Vulkan function %s returned the error %d.", function, (int)result);
+    }
+    is_lost = is_lost || result == VK_ERROR_DEVICE_LOST;
     switch (result) {
     case VK_ERROR_OUT_OF_HOST_MEMORY:
     case VK_ERROR_OUT_OF_DEVICE_MEMORY:

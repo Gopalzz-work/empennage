@@ -16,8 +16,9 @@
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
 
-/* Driver reset: if a function returns EMP_ERROR_GPU_LOST, all objects of this module are invalid. The caller destroys
- * its textures, pipelines and targets, calls emp_gpu_restart, and makes them again. */
+/* Driver reset: if a function returns EMP_ERROR_GPU_LOST, the content of all objects of this module is lost. The caller
+ * destroys its textures, pipelines and targets, calls emp_gpu_restart, and makes them again. The result of a failed
+ * submission is also EMP_ERROR_GPU_LOST, because the GPU did not get the new content of the textures. */
 
 /* --- Device --- */
 
@@ -30,8 +31,13 @@ emp_result_t emp_gpu_start(const emp_config_t *config);
 /* Destroys the device. The caller destroys its own objects first. */
 void emp_gpu_stop(void);
 
-/* Makes a new device after a driver reset, with the configuration of emp_gpu_start. */
+/* Makes a new device after a driver reset, with the configuration of emp_gpu_start. The GPU can be a different one. After an
+ * error, no device runs, and the caller can call the function again. */
 emp_result_t emp_gpu_restart(void);
+
+/* Asks the driver if the device still works, without a submission and without a wait. An idle app draws no frame, thus it does
+ * not see a driver reset. */
+emp_result_t emp_gpu_check_device(void);
 
 typedef struct emp_gpu_device {
     VkInstance instance;
@@ -153,6 +159,7 @@ typedef struct emp_gpu_frame {
     VkCommandBuffer commands; /* The caller records its draw commands here, inside a pass. */
     emp_gpu_target_t *target;
     bool content_lost; /* The size changed or the image is new. The caller must draw the full frame. */
+    bool incomplete;   /* emp_gpu_frame_end writes it. A Vulkan function failed in the frame, thus items can be missing. */
 } emp_gpu_frame_t;
 
 /* Starts a frame with this size in pixels. Only one frame is active at a time, also if there are more targets. This is a
@@ -189,7 +196,8 @@ emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *sourc
                           emp_gpu_texture_t *destination);
 
 /* Submits the frame. If the target has a window, it also shows the changed areas. A minimized or hidden window shows
- * nothing, does not wait, and returns EMP_OK. The first frame after the user makes it visible shows all changes. */
+ * nothing, does not wait, and returns EMP_OK. The first frame after the user makes it visible shows all changes. After an
+ * error, the frame is not visible. */
 emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count);
 
 /* Returns true if the window shows an older image after the last frame, because the system gave no image for it in time or
@@ -204,7 +212,7 @@ emp_result_t emp_gpu_target_show(emp_gpu_target_t *target);
  * during a frame. */
 emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size_t size);
 
-/* For tests: the next frame returns EMP_ERROR_GPU_LOST. */
+/* For tests: all next frames return EMP_ERROR_GPU_LOST until emp_gpu_restart. */
 void emp_gpu_simulate_reset(void);
 
 /* For tests: the next emp_gpu_start acts as if the GPU had no dual-source blending. The later ones are normal again. The

@@ -2,6 +2,9 @@ emp_add_test(draw_box MODULE draw SOURCES test_box.c VULKAN)
 emp_add_test(draw_frames MODULE draw SOURCES test_frames.c VULKAN)
 emp_add_test(draw_shapes MODULE draw SOURCES test_shapes.c VULKAN)
 emp_add_test(draw_scales MODULE draw SOURCES test_scales.c VULKAN)
+emp_add_test(draw_reset MODULE draw SOURCES test_reset.c image_data.c VULKAN_ONLY
+  INTERNALS platform gpu
+  LIBRARIES mimalloc-static Vulkan::Headers)
 emp_add_test(draw_unsupported MODULE draw SOURCES test_unsupported.c VULKAN_ONLY)
 emp_add_test(draw_images MODULE draw SOURCES test_images.c draw_test.c image_data.c VULKAN)
 emp_add_test(draw_image_changes MODULE draw SOURCES test_image_changes.c draw_test.c image_data.c VULKAN

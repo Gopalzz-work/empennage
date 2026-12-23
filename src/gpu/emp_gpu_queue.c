@@ -107,6 +107,9 @@ void emp_gpu_commands_destroy(emp_gpu_commands_t *commands)
 
 emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands)
 {
+    if (emp_gpu_is_lost()) {
+        return EMP_ERROR_GPU_LOST;
+    }
     emp_result_t result = emp_gpu_commands_wait(commands);
     if (result == EMP_OK) {
         result = emp_gpu_check(emp_vk.ResetCommandPool(emp_gpu_device()->device, commands->pool, 0),
@@ -124,9 +127,10 @@ emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands)
 
 emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores)
 {
-    const emp_result_t result = emp_gpu_check(emp_vk.EndCommandBuffer(commands->buffer), "vkEndCommandBuffer");
-    if (result != EMP_OK) {
-        return result;
+    if (emp_gpu_is_lost() ||
+        emp_gpu_check(emp_vk.EndCommandBuffer(commands->buffer), "vkEndCommandBuffer") != EMP_OK) {
+        emp_gpu_set_lost(true);
+        return EMP_ERROR_GPU_LOST;
     }
     const VkCommandBufferSubmitInfo buffer = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
@@ -164,9 +168,11 @@ emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semap
     if (submitted == EMP_OK) {
         last_submission++;
         commands->submission = last_submission;
+    } else {
+        emp_gpu_set_lost(true);
     }
     emp_gpu_messages_log();
-    return submitted;
+    return submitted == EMP_OK ? EMP_OK : EMP_ERROR_GPU_LOST;
 }
 
 emp_result_t emp_gpu_commands_wait(const emp_gpu_commands_t *commands)

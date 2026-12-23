@@ -99,11 +99,14 @@ emp_result_t emp_platform_step(uint32_t max_wait_ms)
         return EMP_ERROR_NOT_SUPPORTED;
     }
     emp_windows_begin_callbacks();
-    const emp_result_t result = window_system->handle_events(emp_messages_waiting() ? 0U : max_wait_ms);
+    emp_result_t result = window_system->handle_events(emp_messages_waiting() ? 0U : max_wait_ms);
     emp_messages_handle();
     (void)lv_timer_handler(); /* It returns the time until the next timer. */
     if (window_system->draw != NULL) {
         window_system->draw();
+    }
+    if (result == EMP_OK && render_driver != NULL) {
+        result = render_driver->check();
     }
     emp_windows_end_callbacks(); /* It can stop the app. */
     return result;

@@ -25,6 +25,7 @@ struct emp_gpu_target {
     emp_gpu_image_t image;
     frame_objects_t frames[EMP_GPU_FRAMES_IN_FLIGHT];
     size_t current; /* the index of the frame that the caller records */
+    uint32_t error_count; /* the number of errors at the start of the frame */
     bool in_frame;
     bool in_pass;
     emp_gpu_texture_t *pass_texture; /* the texture that the pass draws into, or NULL for the image */
@@ -41,6 +42,9 @@ static emp_result_t create_instances(emp_gpu_buffer_t *buffer)
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target)
 {
     *target = NULL;
+    if (emp_gpu_is_lost()) {
+        return EMP_ERROR_GPU_LOST;
+    }
     emp_gpu_target_t *made = emp_alloc_zeroed(1, sizeof(*made));
     if (made == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
@@ -110,6 +114,9 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
 {
     emp_assert(!target->in_frame, "The last frame ended.");
     *frame = (emp_gpu_frame_t){.target = target};
+    if (emp_gpu_is_lost()) {
+        return EMP_ERROR_GPU_LOST;
+    }
     if (width == 0U || height == 0U || width > emp_gpu_device()->texture_size_max ||
         height > emp_gpu_device()->texture_size_max) {
         emp_log(EMP_LOG_ERROR, "The GPU cannot draw an image of %u x %u pixels.", (unsigned int)width,
@@ -139,6 +146,7 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
         emp_gpu_image_clear(objects->commands.buffer, &target->image);
     }
     target->in_frame = true;
+    target->error_count = emp_gpu_error_count();
     frame->commands = objects->commands.buffer;
     frame->content_lost = new_image;
     return EMP_OK;
@@ -167,6 +175,10 @@ emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, 
     emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
     target->in_frame = false;
     emp_gpu_upload_set_frame(NULL);
+    frame->incomplete = emp_gpu_error_count() != target->error_count;
+    if (emp_gpu_is_lost()) {
+        return EMP_ERROR_GPU_LOST;
+    }
     bool has_window_image = false;
     emp_result_t window_result = EMP_OK;
     if (target->window != NULL) {
@@ -186,6 +198,9 @@ bool emp_gpu_target_is_behind(const emp_gpu_target_t *target)
 emp_result_t emp_gpu_target_show(emp_gpu_target_t *target)
 {
     emp_assert(!target->in_frame, "The frame ended.");
+    if (emp_gpu_is_lost()) {
+        return EMP_ERROR_GPU_LOST;
+    }
     if (target->window == NULL || target->image.image == VK_NULL_HANDLE) {
         return EMP_OK;
     }

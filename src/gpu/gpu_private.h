@@ -118,6 +118,15 @@ emp_result_t emp_gpu_load_device(VkDevice device, bool windows);
 /* Changes a Vulkan result to a result of Empennage. An error goes to the log with the name of the Vulkan function. */
 emp_result_t emp_gpu_check(VkResult result, const char *function);
 
+/* Returns true if the content of the objects is lost: Vulkan returned VK_ERROR_DEVICE_LOST, or the GPU did not get recorded
+ * commands. No submission is possible until emp_gpu_restart. The other functions of Vulkan still work, thus the caller can
+ * destroy its objects (Vulkan specification, "Lost Device"). */
+bool emp_gpu_is_lost(void);
+void emp_gpu_set_lost(bool lost);
+
+/* Returns the number of errors that emp_gpu_check received. */
+uint32_t emp_gpu_error_count(void);
+
 /* --- Messages of the validation layer, in emp_gpu_messages.c --- */
 
 /* The thread that calls it becomes the thread that writes to the log. */
@@ -164,7 +173,8 @@ typedef struct emp_gpu_semaphores {
     VkSemaphore signal; /* The window waits for it. */
 } emp_gpu_semaphores_t;
 
-/* Ends the recording and gives the commands to the GPU. */
+/* Ends the recording and gives the commands to the GPU. After each error, the result is EMP_ERROR_GPU_LOST: the commands
+ * contain new content and new layouts of images, and the next commands need them. */
 emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores);
 
 /* Waits until the GPU completed the last submission of these commands. */

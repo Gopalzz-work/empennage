@@ -33,8 +33,13 @@ typedef struct emp_render_driver {
      * padding, thus size must be width * height * 4. */
     emp_result_t (*read_frame)(lv_display_t *display, uint8_t *pixels, size_t size);
 
-    /* For tests: acts as if the GPU driver had reset. The software driver returns EMP_ERROR_NOT_SUPPORTED. */
+    /* For tests: acts as if the GPU driver had reset, and marks all displays as changed. The software driver returns
+     * EMP_ERROR_NOT_SUPPORTED. */
     emp_result_t (*simulate_reset)(void);
+
+    /* The platform calls it at the end of each step. Returns an error one time if the renderer failed too often, and EMP_OK
+     * otherwise. emp_run and emp_test_run return the error. */
+    emp_result_t (*check)(void);
 
     void (*get_info)(emp_renderer_info_t *info);
 } emp_render_driver_t;

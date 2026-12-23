@@ -9,6 +9,7 @@ emp_add_module(draw
     emp_draw_image_store.c
     emp_draw_layer.c
     emp_draw_line.c
+    emp_draw_repair.c
     emp_draw_text.c
     emp_draw_texture_pool.c
     emp_draw_unit.c

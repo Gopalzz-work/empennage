@@ -20,6 +20,7 @@ enum {
 static const char validation_layer[] = "VK_LAYER_KHRONOS_validation";
 
 static emp_gpu_device_t gpu;
+static emp_config_t start_config; /* for emp_gpu_restart */
 static emp_renderer_info_t gpu_info;
 static VkDebugUtilsMessengerEXT messenger;
 static bool hides_dual_source; /* A test called emp_gpu_simulate_no_dual_source. */
@@ -316,6 +317,8 @@ static void read_info(void)
 
 emp_result_t emp_gpu_start(const emp_config_t *config)
 {
+    start_config = *config;
+    emp_gpu_set_lost(false);
     emp_gpu_messages_start();
     emp_result_t result = emp_gpu_load_library();
     if (result == EMP_OK) {
@@ -369,9 +372,24 @@ void emp_gpu_stop(void)
     emp_gpu_messages_stop();
 }
 
+/* After a driver reset, the old instance can know a GPU that does not exist now (Vulkan specification, "Lost Device"). Thus
+ * the instance is also new. */
 emp_result_t emp_gpu_restart(void)
 {
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_renderer_info_t old_info = gpu_info;
+    emp_gpu_stop();
+    const emp_result_t result = emp_gpu_start(&start_config);
+    if (result != EMP_OK) {
+        gpu_info = old_info; /* The platform module reads it to open a window for Vulkan, also until the next try. */
+    }
+    return result;
+}
+
+emp_result_t emp_gpu_check_device(void)
+{
+    uint64_t submission = 0;
+    const emp_result_t result = emp_gpu_completed_submission(&submission);
+    return emp_gpu_is_lost() ? EMP_ERROR_GPU_LOST : result;
 }
 
 const emp_gpu_device_t *emp_gpu_device(void)
@@ -391,6 +409,7 @@ void emp_gpu_get_info(emp_renderer_info_t *info)
 
 void emp_gpu_simulate_reset(void)
 {
+    emp_gpu_set_lost(true);
 }
 
 void emp_gpu_simulate_no_dual_source(void)
