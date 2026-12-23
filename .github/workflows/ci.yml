@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [feat/empennage-1.0, "ticket/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # windows-2022 has Visual Studio 2022, the oldest version that Empennage supports.
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-debug }
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
+          - { os: ubuntu-24.04, configure: linux-clang-asan, preset: linux-clang-asan }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      - run: cmake --preset ${{ matrix.configure }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  own-dependencies:
+    name: App with its own LVGL and SDL3 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      - run: cmake -S tests/consumer -B build/consumer
+      - run: cmake --build build/consumer --config Debug --parallel 4
+      - run: ctest --test-dir build/consumer -C Debug --output-on-failure --no-tests=error
+
+  newest-lvgl:
+    name: Newest LVGL code (does not block a merge)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lvgl/lvgl
+          ref: master
+          path: build/newest-lvgl
+      - run: git -C build/newest-lvgl log -1 --format='LVGL %H %cs'
+      - run: bash .github/install-linux-packages.sh
+      - run: cmake --preset linux-gcc-debug -D FETCHCONTENT_SOURCE_DIR_LVGL=${{ github.workspace }}/build/newest-lvgl
+      - run: cmake --build --preset linux-gcc-debug
+      - run: ctest --preset linux-gcc-debug
