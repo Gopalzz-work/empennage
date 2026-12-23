@@ -3,6 +3,11 @@ emp_add_module(component
     emp_accessibility.c
     emp_button.c
     emp_checkbox.c
+    emp_component.c
+    emp_component_click.c
+    emp_component_focus.c
+    emp_component_style.c
+    emp_component_text.c
     emp_dialog.c
     emp_label.c
     emp_select.c

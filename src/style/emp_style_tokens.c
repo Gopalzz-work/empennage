@@ -159,6 +159,22 @@ static bool find_rgb(emp_color_t color, uint32_t *rgb)
     }
 }
 
+/* Mixes the foreground color of the theme into the color. */
+static uint32_t mix_rgb(uint32_t rgb, uint8_t percent)
+{
+    uint32_t foreground = 0;
+    if (percent == 0U || !find_rgb(tokens.color.foreground, &foreground)) {
+        return rgb;
+    }
+    const uint32_t part = LV_MIN(percent, 100U);
+    uint32_t result = 0;
+    for (uint32_t shift = 0; shift <= 16U; shift += 8U) {
+        const uint32_t channel = (rgb >> shift & 0xFFU) * (100U - part) + (foreground >> shift & 0xFFU) * part;
+        result |= (channel + 50U) / 100U << shift;
+    }
+    return result;
+}
+
 emp_result_t emp_color_resolve(emp_color_t color, lv_color32_t *value)
 {
     const emp_result_t result = emp_check_ui_call();
@@ -180,6 +196,9 @@ emp_result_t emp_color_resolve(emp_color_t color, lv_color32_t *value)
         return EMP_ERROR_INVALID_ARGUMENT;
     } else if (token != NULL) {
         opacity *= opacity_of(fixed);
+    }
+    if (opacity > 0.0f) {
+        rgb = mix_rgb(rgb, color.mix);
     }
     *value = lv_color32_make((uint8_t)(rgb >> 16U & 0xFFU), (uint8_t)(rgb >> 8U & 0xFFU), (uint8_t)(rgb & 0xFFU),
                              (uint8_t)(opacity * 255.0f + 0.5f));

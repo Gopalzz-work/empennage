@@ -147,10 +147,10 @@ static bool is_theme_color(emp_color_t color)
 static bool is_valid_color(emp_color_t color)
 {
     if (color.color == 0U) {
-        return color.opacity == 0U && color.rgb == 0U; /* not set */
+        return color.opacity == 0U && color.mix == 0U && color.rgb == 0U; /* not set */
     }
     lv_color32_t value;
-    return !is_theme_color(color) && color.opacity <= 100U &&
+    return !is_theme_color(color) && color.opacity <= 100U && color.mix == 0U &&
            color.rgb <= (color.color == EMP_COLOR_ID_RGB ? 0xFFFFFFU : 0U) &&
            emp_color_resolve(color, &value) == EMP_OK;
 }
@@ -161,7 +161,7 @@ static emp_result_t check_colors(const emp_theme_t *theme)
         if (!is_valid_color(read_color(&theme->tokens, i))) {
             emp_log(EMP_LOG_ERROR,
                     "The theme \"%s\" has a wrong value in color.%s. It must be a palette color or a fixed color, "
-                    "such as EMP_BLUE_500 or EMP_RGB(0x2B7FFF), with an opacity up to 100.",
+                    "such as EMP_BLUE_500 or EMP_RGB(0x2B7FFF), with an opacity up to 100 and without a mix.",
                     emp_theme_name(theme), color_names[i]);
             return EMP_ERROR_INVALID_ARGUMENT;
         }
