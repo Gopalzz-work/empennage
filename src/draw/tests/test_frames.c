@@ -15,8 +15,8 @@ static lv_obj_t *make_box(int32_t x, int32_t y, uint32_t color)
     return box;
 }
 
-/* LVGL draws only the two changed areas again. The other boxes come from the first frame. */
-static void check_changes(void)
+/* LVGL draws only the two changed areas again. The other boxes come from the first frame. Returns one of the boxes. */
+static lv_obj_t *check_changes(void)
 {
     (void)make_box(10, 10, 0xEF4444);
     lv_obj_t *middle = make_box(50, 40, 0x22C55E);
@@ -27,6 +27,22 @@ static void check_changes(void)
     lv_obj_set_style_bg_opa(middle, LV_OPA_50, 0);
     lv_obj_set_style_bg_color(corner, lv_color_hex(0xF59E0B), 0);
     emp_check_image("frames_changed");
+    return corner;
+}
+
+static void check_steady(lv_obj_t *box)
+{
+    const lv_color_t color = lv_obj_get_style_bg_color(box, 0);
+    const uint32_t frames = emp_test_frame_count();
+    const uint64_t allocations = emp_test_own_allocation_count();
+    for (uint8_t i = 1; i <= 10U; i++) {
+        lv_obj_set_style_bg_color(box, lv_color_make(i, i, i), 0);
+        emp_check(emp_test_run(10) == EMP_OK, "the app draws a changed color");
+    }
+    emp_check(emp_test_frame_count() == frames + 10U, "each change of a color draws a frame");
+    emp_check(emp_test_own_allocation_count() == allocations, "Empennage allocates no memory in a steady frame");
+    lv_obj_set_style_bg_color(box, color, 0);
+    emp_check(emp_test_run(0) == EMP_OK, "the app draws the first color again");
 }
 
 static void check_idle(void)
@@ -53,7 +69,7 @@ static void check_second_window(void)
 int main(void)
 {
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 240, .height = 160}) == EMP_OK, "the test app starts");
-    check_changes();
+    check_steady(check_changes());
     check_idle();
     check_second_window();
     emp_check(emp_test_resize(280, 180) == EMP_OK, "the window changes its size");
