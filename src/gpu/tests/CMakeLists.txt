@@ -1,8 +1,10 @@
 # A Vulkan library for test_old_device. The test loads it while it runs.
 add_library(old_vulkan MODULE old_vulkan.c)
 emp_target_defaults(old_vulkan)
-set_target_properties(old_vulkan PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 target_link_libraries(old_vulkan PRIVATE Vulkan::Headers)
+if(MSVC)
+  target_link_options(old_vulkan PRIVATE /EXPORT:vkGetInstanceProcAddr) # The other linkers export all functions.
+endif()
 
 emp_add_test(gpu_heap MODULE gpu SOURCES test_heap.c INTERNALS gpu LIBRARIES Vulkan::Headers)
 emp_add_test(gpu_device_report MODULE gpu SOURCES test_device_report.c VULKAN_ONLY)
