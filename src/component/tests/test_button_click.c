@@ -200,7 +200,7 @@ static void change_button(lv_obj_t *button, void *user_data)
 static void check_delete(input_t input)
 {
     app_t app = {0};
-    (void)add_button(emp_test_screen(), delete_button, &app);
+    lv_group_focus_obj(add_button(emp_test_screen(), delete_button, &app));
     click_with(input);
     emp_check(app.clicks == 1U && lv_obj_get_child_count(emp_test_screen()) == 0U, "the callback can delete the button");
 
@@ -209,7 +209,7 @@ static void check_delete(input_t input)
     lv_obj_t *box = lv_obj_create(emp_test_screen());
     lv_obj_remove_style_all(box);
     emp_check(emp_style_apply(box, &box_style) == EMP_OK, "the box accepts the style");
-    (void)add_button(box, delete_parent, &app);
+    lv_group_focus_obj(add_button(box, delete_parent, &app));
     click_with(input);
     emp_check(app.clicks == 1U && lv_obj_get_child_count(emp_test_screen()) == 0U,
               "the callback can delete the parent of the button");
@@ -221,7 +221,7 @@ static void check_close(input_t input)
     emp_check(emp_window_open(&(emp_window_desc_t){.width = 200, .height = 100}, &app.window) == EMP_OK &&
                   emp_test_select_window(app.window) == EMP_OK,
               "a second window opens");
-    (void)add_button(emp_test_screen(), close_window, &app);
+    lv_group_focus_obj(add_button(emp_test_screen(), close_window, &app));
     click_with(input);
     emp_check(app.clicks == 1U && emp_window_screen(app.window) == NULL, "the callback can close the window");
     emp_check(emp_test_select_window(NULL) == EMP_OK, "the test uses the first window again");
@@ -231,6 +231,7 @@ static void check_change(input_t input)
 {
     app_t app = {0};
     lv_obj_t *button = add_button(emp_test_screen(), change_button, &app);
+    lv_group_focus_obj(button);
     click_with(input);
     emp_check(app.clicks == 1U && strcmp(emp_accessibility_name(button), "Clicked") == 0 &&
                   lv_obj_has_state(button, LV_STATE_DISABLED),

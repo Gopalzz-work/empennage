@@ -1,5 +1,6 @@
 /* The rules for mouse, touch and keyboard input. The SDL3 code and the testkit send the same events. */
 
+#include "focus_private.h"
 #include "window_private.h"
 
 #include <emp_internal/core.h>
@@ -265,6 +266,7 @@ static void release_enter(emp_keyboard_t *keyboard, bool click)
         return;
     }
     keyboard->enter_pressed = false;
+    emp_focus_before_key(keyboard->focus_group);
     lv_obj_t *pressed_widget = keyboard->enter_widget;
     /* LVGL sends no release to a disabled widget, thus its pressed state must end with LV_EVENT_PRESS_LOST. */
     const bool accepted = click && focused_widget(keyboard) == pressed_widget &&
@@ -281,6 +283,7 @@ static void release_enter(emp_keyboard_t *keyboard, bool click)
 
 static void press_enter(emp_keyboard_t *keyboard)
 {
+    emp_focus_before_key(keyboard->focus_group);
     if (!keyboard->enter_pressed) {
         keyboard->enter_pressed = true;
         lv_obj_t *widget = focused_widget(keyboard);
@@ -294,10 +297,29 @@ static void press_enter(emp_keyboard_t *keyboard)
     }
 }
 
+/* key is LV_KEY_NEXT or LV_KEY_PREV. Each round goes to the next widget. */
+static void move_focus(emp_keyboard_t *keyboard, uint32_t key)
+{
+    lv_group_t *group = keyboard->focus_group;
+    emp_focus_begin_move(group);
+    const uint32_t count = lv_group_get_obj_count(group);
+    bool must_move = true;
+    for (uint32_t i = 0; i < count && must_move; i++) {
+        send_key(keyboard, key, true);
+        send_key(keyboard, key, false);
+        must_move = keyboard->focus_group == group && emp_focus_must_move_on(group);
+    }
+    emp_focus_end_move(group);
+}
+
 /* Only Enter has a pressed state. Each other key has its effect when the user presses it. */
 static void press_key(emp_keyboard_t *keyboard, uint32_t key)
 {
-    if (key == LV_KEY_NEXT || key == LV_KEY_PREV || key == LV_KEY_ESC) {
+    emp_focus_before_key(keyboard->focus_group);
+    if (key == LV_KEY_NEXT || key == LV_KEY_PREV) {
+        release_enter(keyboard, false);
+        move_focus(keyboard, key);
+    } else if (key == LV_KEY_ESC) {
         release_enter(keyboard, false);
         send_key(keyboard, key, true);
         send_key(keyboard, key, false);
@@ -330,6 +352,7 @@ static void type_text(emp_window_t *window, const char *text)
         /* A callback can change the focus group, thus the code reads it for each character. */
         lv_group_t *group = window->keyboard.focus_group;
         if (!emp_is_control_character(character) && group != NULL) {
+            emp_focus_before_key(group);
             (void)lv_group_send_data(group, key);
         }
     }
@@ -471,6 +494,30 @@ lv_group_t *emp_display_focus_group(const lv_display_t *display)
     return window != NULL ? window->keyboard.focus_group : NULL;
 }
 
+lv_group_t *emp_window_focus_group(const emp_window_t *window)
+{
+    if (emp_check_ui_call() != EMP_OK || !emp_window_is_open(window) || window->closing) {
+        return NULL;
+    }
+    return window->keyboard.focus_group;
+}
+
+void emp_window_use_focus_group(emp_window_t *window, lv_group_t *group)
+{
+    emp_keyboard_t *keyboard = &window->keyboard;
+    lv_group_t *old_group = keyboard->focus_group;
+    if (old_group == group) {
+        return;
+    }
+    keyboard->focus_group = group;
+    lv_indev_set_group(keyboard->device, group);
+    emp_focus_leave(old_group);
+    /* A callback for the focus can delete the group, select a different one or close the window. */
+    if (keyboard->focus_group == group) {
+        emp_focus_enter(group);
+    }
+}
+
 emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *group)
 {
     const emp_result_t check = emp_check_ui_call();
@@ -478,11 +525,10 @@ emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *grou
         return check;
     }
     emp_window_t *window = emp_window_of_display(display);
-    if (window == NULL || group == NULL) {
+    if (window == NULL || !emp_focus_group_is_valid(group)) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    window->keyboard.focus_group = group;
-    lv_indev_set_group(window->keyboard.device, group);
+    emp_window_use_focus_group(window, group);
     return EMP_OK;
 }
 
@@ -510,7 +556,7 @@ emp_result_t emp_window_input_start(emp_window_t *window)
     pointer->position = (lv_point_t){.x = OUTSIDE, .y = OUTSIDE};
     pointer->device = make_device(window->display, LV_INDEV_TYPE_POINTER, read_pointer, pointer);
     keyboard->device = make_device(window->display, LV_INDEV_TYPE_KEYPAD, read_keyboard, keyboard);
-    keyboard->own_group = lv_group_create();
+    keyboard->own_group = emp_focus_group_create(window->display);
     keyboard->focus_group = keyboard->own_group;
     if (pointer->device == NULL || keyboard->device == NULL || keyboard->own_group == NULL) {
         emp_window_input_stop(window);
@@ -524,8 +570,9 @@ void emp_window_input_stop(emp_window_t *window)
 {
     lv_indev_delete(window->pointer.device);
     lv_indev_delete(window->keyboard.device);
-    lv_group_delete(window->keyboard.own_group);
+    lv_group_t *group = window->keyboard.own_group;
     window->pointer.device = NULL;
     (void)take_enter_widget(&window->keyboard); /* The widgets still exist. */
     window->keyboard = (emp_keyboard_t){0};
+    emp_focus_group_delete(group);
 }

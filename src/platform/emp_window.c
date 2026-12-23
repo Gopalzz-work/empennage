@@ -1,3 +1,4 @@
+#include "focus_private.h"
 #include "window_private.h"
 
 #include <emp_internal/core.h>
@@ -264,10 +265,16 @@ void emp_windows_begin_callbacks(void)
     callback_depth++;
 }
 
+bool emp_windows_run_callbacks(void)
+{
+    return callback_depth > 0U;
+}
+
 void emp_windows_end_callbacks(void)
 {
     if (callback_depth == 1U) {
         delete_closing_windows(); /* The depth stays 1, thus a callback cannot delete a window inside of this call. */
+        emp_focus_end_callbacks();
     }
     callback_depth--;
     if (callback_depth == 0U && requested_stop != NULL) {
