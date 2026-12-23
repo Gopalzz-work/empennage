@@ -75,11 +75,21 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 The module joins the fields itself, because one LVGL property can need several fields. For example, `hover = {.weight = EMP_WEIGHT_BOLD}` needs the text size of the base block to find the font.
 
+**Cells of a grid.** LVGL reads the cell from the style of each child, and a sheet does not know the position of a child. Thus `emp_grid_place.c` finds the cells after each layout:
+
+1. `emp_layout_watch` adds one event and the list of rows to a widget that can be a grid. This is the only allocation.
+2. LVGL sends `LV_EVENT_LAYOUT_CHANGED` after it calculated a grid. The event finds a cell for each child with the rules of CSS, and it writes only the cells that are different, as local LVGL styles. LVGL then repeats the layout before it draws the frame.
+3. The second layout finds the same cells and writes nothing, thus it is the last one.
+
+LVGL 10 has no event after a layout. With this version, the placement runs at the start of each frame. If an app calls `lv_obj_update_layout` before the first frame, the children have no cells yet.
+
+A local LVGL style is stronger than a sheet. For this reason, the sheet writes `col_start` and `row_start` also into an LVGL property of Empennage, and the placement reads that one. A second property remembers the cell that the placement wrote. If the cell of a child is different, the app wrote it, and the placement does not change it. If the container is not a grid after a style change, the event removes the cells.
+
 Each of these tickets has its own file and one connection point:
 
 | Ticket | Connection point |
 | --- | --- |
-| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus add them as members to `emp_sheet_block_t`. The check of the values, the rule for `gap` and the rule for tracks are complete. |
+| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
@@ -114,7 +124,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | --- | --- |
 | #5 Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
 | #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
-| #7 Layout styles | `style/emp_style_layout.c` |
+| #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
@@ -135,8 +145,6 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 Notes for these tickets:
 
 - **Text on Vulkan (#27, #28):** the key of the glyph texture is font, glyph and format. A symbol of LVGL has a font that the text module did not make. Use `lv_font_get_glyph_bitmap` for it.
-- **Grid (#7):** LVGL puts a child without a position into the first cell. CSS uses the next free cell. The ticket must decide how a child without `col_start` gets its cell.
-- **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
