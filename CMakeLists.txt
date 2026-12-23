@@ -6,6 +6,7 @@ option(EMP_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_DEVTOOLS "Build the devtools module" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${PROJECT_IS_TOP_LEVEL})
+option(EMP_TEST_VULKAN "Also run the tests on the Vulkan renderer. It needs a Vulkan 1.3 driver and the validation layers" OFF)
 set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
 
 include(cmake/EmpCompiler.cmake)

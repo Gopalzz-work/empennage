@@ -1,52 +1,240 @@
-#include <emp_internal/gpu.h>
+/* The image of a display and the frames that draw into it. */
+
+#include "gpu_private.h"
+
+#include <emp_internal/assert.h>
+#include <emp_internal/log.h>
+#include <emp_internal/memory.h>
+
+enum {
+    FRAMES_IN_FLIGHT = 2,           /* The CPU records one frame while the GPU draws the other frame. */
+    INSTANCES_SIZE = 1024 * 1024,   /* bytes for the instances of one frame */
+    INSTANCE_ALIGNMENT = 16         /* bytes. No component of an attribute is larger. */
+};
+
+/* The objects that the GPU uses until it completed the frame */
+typedef struct frame_objects {
+    emp_gpu_commands_t commands;
+    emp_gpu_buffer_t instances;
+    size_t instances_used;
+} frame_objects_t;
+
+struct emp_gpu_target {
+    emp_gpu_image_t image;
+    frame_objects_t frames[FRAMES_IN_FLIGHT];
+    size_t current; /* the index of the frame that the caller records */
+    bool in_frame;
+    bool in_pass;
+    const emp_gpu_pipeline_t *pipeline; /* the selection of emp_gpu_bind */
+};
+
+/* --- Target --- */
 
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target)
 {
-    (void)window;
     *target = NULL;
-    return EMP_ERROR_NOT_SUPPORTED;
+    if (window != NULL) {
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    emp_gpu_target_t *made = emp_alloc_zeroed(1, sizeof(*made));
+    if (made == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    emp_result_t result = EMP_OK;
+    for (size_t i = 0; i < FRAMES_IN_FLIGHT && result == EMP_OK; i++) {
+        result = emp_gpu_commands_create(&made->frames[i].commands);
+        if (result == EMP_OK) {
+            result = emp_gpu_buffer_create(INSTANCES_SIZE, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                                           &made->frames[i].instances);
+        }
+    }
+    if (result != EMP_OK) {
+        emp_gpu_target_destroy(made);
+        return result;
+    }
+    *target = made;
+    return EMP_OK;
 }
 
 void emp_gpu_target_destroy(emp_gpu_target_t *target)
 {
-    (void)target;
+    if (target == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
+        emp_gpu_commands_destroy(&target->frames[i].commands); /* This waits for the frame. */
+        emp_gpu_buffer_destroy(&target->frames[i].instances);
+    }
+    emp_gpu_image_destroy(&target->image);
+    emp_free(target);
+}
+
+emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size_t size)
+{
+    emp_assert(!target->in_frame, "The frame ended before the program reads it.");
+    if (target->image.image == VK_NULL_HANDLE) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return emp_gpu_image_read(&target->image, pixels, size);
+}
+
+/* --- Frame --- */
+
+/* Makes the image again for a new size. */
+static emp_result_t replace_image(emp_gpu_target_t *target, uint32_t width, uint32_t height)
+{
+    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
+        const emp_result_t result = emp_gpu_commands_wait(&target->frames[i].commands);
+        if (result != EMP_OK) {
+            return result;
+        }
+    }
+    emp_gpu_image_destroy(&target->image);
+    const VkImageUsageFlags usage =
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    const emp_result_t result = emp_gpu_image_create(width, height, EMP_GPU_TARGET_FORMAT, usage, &target->image);
+    if (result != EMP_OK) {
+        emp_gpu_image_destroy(&target->image);
+    }
+    return result;
+}
+
+/* The memory of a new image contains old data. */
+static void clear_image(VkCommandBuffer commands, emp_gpu_image_t *image)
+{
+    static const VkClearColorValue transparent = {0};
+    static const VkImageSubresourceRange range = {
+        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+        .levelCount = 1,
+        .layerCount = 1,
+    };
+    emp_gpu_image_use(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
+                      VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    emp_vk.CmdClearColorImage(commands, image->image, image->layout, &transparent, 1, &range);
 }
 
 emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint32_t height, emp_gpu_frame_t *frame)
 {
-    (void)width;
-    (void)height;
+    emp_assert(!target->in_frame, "The last frame ended.");
     *frame = (emp_gpu_frame_t){.target = target};
-    return EMP_ERROR_NOT_SUPPORTED;
+    if (width == 0U || height == 0U || width > emp_gpu_device()->texture_size_max ||
+        height > emp_gpu_device()->texture_size_max) {
+        emp_log(EMP_LOG_ERROR, "The GPU cannot draw an image of %u x %u pixels.", (unsigned int)width,
+                (unsigned int)height);
+        return EMP_ERROR_LIMIT_REACHED;
+    }
+    const bool new_image = target->image.width != width || target->image.height != height;
+    emp_result_t result = new_image ? replace_image(target, width, height) : EMP_OK;
+    if (result != EMP_OK) {
+        return result;
+    }
+    frame_objects_t *objects = &target->frames[target->current];
+    result = emp_gpu_commands_begin(&objects->commands);
+    if (result != EMP_OK) {
+        return result;
+    }
+    objects->instances_used = 0;
+    if (new_image) {
+        clear_image(objects->commands.buffer, &target->image);
+    }
+    target->in_frame = true;
+    frame->commands = objects->commands.buffer;
+    frame->content_lost = new_image;
+    return EMP_OK;
 }
+
+emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count)
+{
+    /* Only a window needs the changed areas. */
+    (void)changed;
+    (void)changed_count;
+    emp_gpu_target_t *target = frame->target;
+    emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
+    target->in_frame = false;
+    const emp_result_t result = emp_gpu_commands_submit(&target->frames[target->current].commands);
+    target->current = (target->current + 1U) % FRAMES_IN_FLIGHT;
+    return result;
+}
+
+/* --- Pass --- */
 
 emp_result_t emp_gpu_pass_begin(emp_gpu_frame_t *frame, emp_gpu_texture_t *texture, VkRect2D area, bool clear)
 {
-    (void)frame;
-    (void)texture;
-    (void)area;
-    (void)clear;
-    return EMP_ERROR_NOT_SUPPORTED;
-}
-
-void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture)
-{
-    (void)frame;
-    (void)pipeline;
-    (void)texture;
-}
-
-emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
-{
-    (void)frame;
-    (void)size;
-    *data = NULL;
-    return EMP_ERROR_NOT_SUPPORTED;
+    if (texture != NULL) {
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    emp_gpu_target_t *target = frame->target;
+    emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
+    emp_gpu_image_t *image = &target->image;
+    emp_gpu_image_use(frame->commands, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                      VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                      VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    const VkRenderingAttachmentInfo attachment = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = image->view,
+        .imageLayout = image->layout,
+        .loadOp = clear ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+    };
+    const VkRenderingInfo info = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+        .renderArea = area,
+        .layerCount = 1,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &attachment,
+    };
+    const VkViewport viewport = {
+        .width = (float)image->width,
+        .height = (float)image->height,
+        .maxDepth = 1.0f,
+    };
+    emp_vk.CmdBeginRendering(frame->commands, &info);
+    emp_vk.CmdSetViewport(frame->commands, 0, 1, &viewport);
+    emp_vk.CmdSetScissor(frame->commands, 0, 1, &area);
+    target->in_pass = true;
+    target->pipeline = NULL;
+    return EMP_OK;
 }
 
 void emp_gpu_pass_end(emp_gpu_frame_t *frame)
 {
-    (void)frame;
+    emp_assert(frame->target->in_pass, "The pass started.");
+    emp_vk.CmdEndRendering(frame->commands);
+    frame->target->in_pass = false;
+}
+
+void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture)
+{
+    (void)texture;
+    emp_assert(frame->target->in_pass, "The pass started.");
+    emp_vk.CmdBindPipeline(frame->commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->pipeline);
+    frame->target->pipeline = pipeline;
+}
+
+void emp_gpu_push(emp_gpu_frame_t *frame, const void *data, size_t size)
+{
+    const emp_gpu_pipeline_t *pipeline = frame->target->pipeline;
+    const bool is_valid = pipeline != NULL && size == pipeline->push_constant_size;
+    emp_assert(is_valid, "The size is equal to push_constant_size of the pipeline.");
+    if (is_valid) {
+        emp_vk.CmdPushConstants(frame->commands, pipeline->layout,
+                                VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, (uint32_t)size, data);
+    }
+}
+
+emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
+{
+    frame_objects_t *objects = &frame->target->frames[frame->target->current];
+    *data = NULL;
+    if (size > INSTANCES_SIZE - objects->instances_used) {
+        return EMP_ERROR_LIMIT_REACHED;
+    }
+    const VkDeviceSize offset = objects->instances_used;
+    *data = (unsigned char *)objects->instances.memory.data + offset;
+    emp_vk.CmdBindVertexBuffers(frame->commands, 0, 1, &objects->instances.buffer, &offset);
+    const size_t end = objects->instances_used + size;
+    objects->instances_used = (end + INSTANCE_ALIGNMENT - 1U) / INSTANCE_ALIGNMENT * INSTANCE_ALIGNMENT;
+    return EMP_OK;
 }
 
 emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *source, VkRect2D area,
@@ -56,21 +244,5 @@ emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *sourc
     (void)source;
     (void)area;
     (void)destination;
-    return EMP_ERROR_NOT_SUPPORTED;
-}
-
-emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count)
-{
-    (void)frame;
-    (void)changed;
-    (void)changed_count;
-    return EMP_ERROR_NOT_SUPPORTED;
-}
-
-emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size_t size)
-{
-    (void)target;
-    (void)pixels;
-    (void)size;
     return EMP_ERROR_NOT_SUPPORTED;
 }

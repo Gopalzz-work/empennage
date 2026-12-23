@@ -55,6 +55,7 @@ void emp_sheet_fill(emp_sheet_t *sheet)
             sheet->text = emp_text_join(sheet->key.inherited, &values);
         }
     }
+    sheet->refresh_states = emp_sheet_refresh_states(sheet);
 }
 
 emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key)

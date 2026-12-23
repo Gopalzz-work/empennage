@@ -9,10 +9,13 @@
 
 static emp_tokens_t tokens;
 
-/* No style uses other tokens yet. Ticket #9 calculates the sheets again here. */
 emp_result_t emp_style_set_tokens(const emp_tokens_t *new_tokens)
 {
     tokens = *new_tokens;
+    for (emp_sheet_t *sheet = emp_sheet_first(); sheet != NULL; sheet = sheet->next) {
+        emp_sheet_fill(sheet);
+    }
+    lv_obj_report_style_change(NULL);
     return EMP_OK;
 }
 
