@@ -120,6 +120,13 @@ void emp_windows_end_callbacks(void);
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
 
+/* Reads one UTF-8 character and moves text behind it. Writes the key: the bytes of the character in one number, the first
+ * byte in the lowest 8 bits. Returns the Unicode number. Returns 0 and moves one byte if the bytes are invalid. */
+uint32_t emp_next_character(const uint8_t **text, uint32_t *key);
+
+/* Also returns true for 0, thus for invalid bytes. Some numbers of control characters are values of lv_key_t. */
+bool emp_is_control_character(uint32_t character);
+
 /* Makes and deletes the input devices and the focus group of a window. The display exists during both calls. */
 emp_result_t emp_window_input_start(emp_window_t *window);
 void emp_window_input_stop(emp_window_t *window);

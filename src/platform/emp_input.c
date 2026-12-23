@@ -13,10 +13,8 @@
 #include <string.h>
 
 enum {
-    OUTSIDE = -30000,            /* A position where no widget is. LVGL then removes the hover state. */
-    WHEEL_STEP = 100,            /* logical pixels, as in web browsers */
-    FIRST_CHARACTER = 0x20,      /* Characters below it are control characters, and some are values of lv_key_t. */
-    LAST_CHARACTER = 0x10FFFF
+    OUTSIDE = -30000, /* A position where no widget is. LVGL then removes the hover state. */
+    WHEEL_STEP = 100  /* logical pixels, as in web browsers */
 };
 
 /* The modifiers of the event that the app handles now */
@@ -270,67 +268,15 @@ static void handle_key(emp_keyboard_t *keyboard, const emp_input_t *input)
     }
 }
 
-/* Returns the number of bytes that follow the first byte of a UTF-8 character, and writes the bits of the first byte.
- * Returns -1 if the byte cannot be the first one. */
-static int start_character(uint8_t byte, uint32_t *bits)
-{
-    if (byte < 0x80U) {
-        *bits = byte;
-        return 0;
-    }
-    if (byte >= 0xC2U && byte < 0xE0U) {
-        *bits = byte & 0x1FU;
-        return 1;
-    }
-    if (byte >= 0xE0U && byte < 0xF0U) {
-        *bits = byte & 0x0FU;
-        return 2;
-    }
-    if (byte >= 0xF0U && byte < 0xF5U) {
-        *bits = byte & 0x07U;
-        return 3;
-    }
-    return -1;
-}
-
-/* Reads one UTF-8 character and moves text behind it. Writes the key: the bytes of the character in one number, the first
- * byte in the lowest 8 bits. Returns the Unicode number. Returns 0 and moves one byte if the bytes are invalid. */
-static uint32_t next_character(const uint8_t **text, uint32_t *key)
-{
-    static const uint32_t smallest[] = {0, 0x80, 0x800, 0x10000};
-    const uint8_t *bytes = *text;
-    *text = bytes + 1;
-    uint32_t character = 0;
-    *key = bytes[0];
-    const int count = start_character(bytes[0], &character);
-    if (count < 0) {
-        return 0;
-    }
-    for (int i = 1; i <= count; i++) {
-        if ((bytes[i] & 0xC0U) != 0x80U) { /* This is also true for the terminator. */
-            return 0;
-        }
-        character = (character << 6U) | (bytes[i] & 0x3FU);
-        *key |= (uint32_t)bytes[i] << (8U * (unsigned int)i);
-    }
-    const bool is_surrogate = character >= 0xD800U && character <= 0xDFFFU;
-    if (character < smallest[count] || character > LAST_CHARACTER || is_surrogate) {
-        return 0;
-    }
-    *text = bytes + count + 1;
-    return character;
-}
-
 static void type_text(emp_window_t *window, const char *text)
 {
     const uint8_t *position = (const uint8_t *)text;
     while (*position != 0U && !window->closing) {
         uint32_t key = 0;
-        const uint32_t character = next_character(&position, &key);
-        const bool is_control = character < FIRST_CHARACTER || (character >= 0x7FU && character < 0xA0U);
+        const uint32_t character = emp_next_character(&position, &key);
         /* A callback can change the focus group, thus the code reads it for each character. */
         lv_group_t *group = window->keyboard.focus_group;
-        if (!is_control && group != NULL) {
+        if (!emp_is_control_character(character) && group != NULL) {
             (void)lv_group_send_data(group, key);
         }
     }
