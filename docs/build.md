@@ -1,0 +1,132 @@
+# Build
+
+Empennage needs CMake 3.28 or later, a C11 compiler and a C++ compiler. The C++ compiler is necessary because the LVGL build files enable C++. Empennage has no C++ code, and an app can use C only.
+
+On Ubuntu, `.github/install-linux-packages.sh` installs the packages that SDL3 needs.
+
+## Build and test this repo
+
+```sh
+cmake --preset linux-gcc-debug
+cmake --build --preset linux-gcc-debug
+ctest --preset linux-gcc-debug
+```
+
+The result is in `build/<configure preset>`.
+
+| Configure preset | Use |
+| --- | --- |
+| `windows-msvc` | Visual Studio 2022 or later. Its build and test presets are `windows-msvc-debug` and `windows-msvc-release`. A developer command prompt is not necessary. |
+| `windows-gcc-debug`, `windows-clang-debug` | MinGW-w64 compilers and Ninja in `PATH` |
+| `linux-gcc-debug`, `linux-clang-debug`, `linux-gcc-release` | Ninja |
+| `linux-gcc-asan`, `linux-clang-asan` | Address and undefined behavior sanitizers |
+| `linux-clang-tsan` | Thread sanitizer |
+
+- To run the tests of one module, use `ctest --preset <preset> -L <module>`.
+- To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
+- The first configure step examines the system for SDL3. With MinGW it can take some minutes. Keep the build folder.
+
+| Option | Meaning |
+| --- | --- |
+| `EMP_BUILD_TESTS` | Build the testkit and the tests |
+| `EMP_BUILD_EXAMPLES` | Build the examples |
+| `EMP_BUILD_DEVTOOLS` | Build the devtools module |
+| `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
+| `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
+| `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
+
+The first four options are on in this repo and off when an app adds Empennage.
+
+The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
+
+## Dependencies
+
+`cmake/EmpPins.cmake` names the commit of each dependency. CMake downloads that commit from GitHub.
+
+### Local copies
+
+To build without a download, make a folder with these subfolders: `lvgl`, `sdl3`, `freetype`, `mimalloc` and `vulkan_headers`. Then set the environment variable `EMP_DEPS_DIR` or the CMake option with the same name:
+
+```sh
+cmake --preset linux-gcc-debug -D EMP_DEPS_DIR=/path/to/deps
+```
+
+- CMake keeps the value in the build folder. A later change of the environment variable has no effect there.
+- Many build folders can use the same copies, because a build does not write to them.
+- CMake shows a warning if a copy is a git checkout of a different commit.
+
+To replace one dependency only, use `FETCHCONTENT_SOURCE_DIR_<NAME>`. The names are `LVGL`, `SDL3`, `FREETYPE`, `MIMALLOC` and `VULKAN_HEADERS`. This value has priority over `EMP_DEPS_DIR`. The CI job for the newest LVGL code uses it.
+
+## Use Empennage in an app
+
+```cmake
+add_subdirectory(empennage)
+target_link_libraries(my_app PRIVATE empennage::empennage)
+```
+
+The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
+
+### Supply your own LVGL or SDL3
+
+Empennage does not add a dependency if its target exists. Make the target before you add Empennage:
+
+| Dependency | Target |
+| --- | --- |
+| LVGL | `lvgl::lvgl` or `lvgl` |
+| SDL3 | `SDL3::SDL3` |
+| FreeType | `Freetype::Freetype` or `freetype` |
+| mimalloc | `mimalloc-static` |
+| Vulkan headers | `Vulkan::Headers` |
+
+Your LVGL must obey these rules:
+
+- It is version 9.6.1 or a later 9.x version.
+- It is a static library.
+- Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
+
+`tests/consumer` is a full example, and CI builds it.
+
+## Memory
+
+LVGL and Empennage allocate through mimalloc. The `malloc` of the app does not change. Code in a module uses `emp_internal/memory.h` of the core module, not `malloc`.
+
+## Modules
+
+Each module in the spec has one folder in `src/`. A ticket changes only the folder of its module.
+
+| Path in `src/<module>/` | Content |
+| --- | --- |
+| `CMakeLists.txt` | The build list |
+| `include/empennage/` | Public headers. An app includes them as `<empennage/<module>.h>`. |
+| `internal/emp_internal/` | Headers for other modules. A module includes them as `<emp_internal/<name>.h>`. |
+| Other files | Sources and private headers. Other modules cannot see them. |
+| `tests/CMakeLists.txt` | The test list |
+
+The build list names the sources, the modules whose headers the module can include, and the dependencies that it can call:
+
+```cmake
+emp_add_module(gpu
+  SOURCES
+    emp_gpu_device.c
+  DEPENDS core platform
+  LIBRARIES Vulkan::Headers)
+```
+
+A module that does not list SDL3 or the Vulkan headers cannot include them. A module without sources is permitted.
+
+The test list has one entry for each test program. The program passes if `main` returns 0. `empennage/testkit.h` has the check functions.
+
+```cmake
+emp_add_test(gpu_memory
+  MODULE gpu
+  SOURCES test_memory.c
+  INTERNALS gpu)
+```
+
+`INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec.
+
+Tests of the build are in `tests/`, and examples are in `examples/`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. The job for the newest LVGL code can fail without a failure of the workflow.

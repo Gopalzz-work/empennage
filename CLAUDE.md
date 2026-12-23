@@ -4,6 +4,10 @@ A C11 UI framework on LVGL and Vulkan, with utility styles like those of Tailwin
 
 License: MIT. Copyright (c) 2026 Gopalzz.
 
+## Build
+
+`docs/build.md` has the build commands, the module folders and the use of local dependency copies.
+
 ## Agent skills
 
 ### Issue tracker
