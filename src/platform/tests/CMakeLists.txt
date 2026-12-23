@@ -126,7 +126,8 @@ if(WIN32 OR X11_FOUND)
   elseif(UNIX)
     target_compile_definitions(vulkan_spy PRIVATE _POSIX_C_SOURCE=200809L) # The library waits with nanosleep.
   endif()
-  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_components vulkan_pixel_order)
+  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_slow_window vulkan_window_order
+      vulkan_components vulkan_pixel_order)
     emp_add_test(platform_${name}
       WINDOW
       VULKAN_ONLY

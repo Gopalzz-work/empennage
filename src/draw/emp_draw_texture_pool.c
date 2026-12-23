@@ -5,11 +5,15 @@
 #include "draw_private.h"
 
 #include <emp_internal/log.h>
+#include <empennage/limits.h>
 
 enum {
     TEXTURES_MAX = 64,
     SIZE_STEP = 64,   /* pixels. The sizes are multiples of this value, thus a texture fits to more layers. */
-    KEEP_FRAMES = 600 /* A texture without a user stays for this number of frames. */
+    KEEP_FRAMES = 600, /* A texture without a user stays for this number of frames. */
+    /* After a new size, for example in a larger window, this number is sufficient. Each window draws one of the frames in
+     * turn, thus it finds its textures again two times. */
+    NEW_SIZE_FRAMES = 2 * EMP_WINDOWS_MAX
 };
 
 static emp_draw_pool_texture_t textures[TEXTURES_MAX];
@@ -40,7 +44,7 @@ static uint32_t round_size(uint32_t size)
 
 static emp_draw_pool_texture_t *create_texture(uint32_t width, uint32_t height)
 {
-    release_old(2); /* A frame with a new size, for example in a larger window, does not need the old textures. */
+    release_old(NEW_SIZE_FRAMES);
     for (size_t i = 0; i < TEXTURES_MAX; i++) {
         emp_draw_pool_texture_t *texture = &textures[i];
         if (texture->texture == NULL) {

@@ -97,7 +97,7 @@ emp_result_t emp_gpu_upload_submit(void)
     if (!is_recording) {
         return EMP_OK;
     }
-    const emp_result_t result = emp_gpu_commands_submit(&own_commands[current], (emp_gpu_semaphores_t){0});
+    const emp_result_t result = emp_gpu_commands_submit(&own_commands[current], VK_NULL_HANDLE);
     current = (current + 1U) % COMMANDS_COUNT;
     is_recording = false;
     waiting_bytes = 0;
