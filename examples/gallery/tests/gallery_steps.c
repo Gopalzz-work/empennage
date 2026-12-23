@@ -5,7 +5,7 @@ enum { TABS_MAX = 200 };
 void start_gallery(gallery_t *gallery, int32_t width, int32_t height)
 {
     emp_check(emp_test_start(&(emp_test_desc_t){.width = width, .height = height}) == EMP_OK, "the test app starts");
-    emp_check(gallery_create(gallery, emp_test_screen()), "the app creates the gallery");
+    emp_check(gallery_create(gallery, emp_test_screen()) == EMP_OK, "the app creates the gallery");
     emp_check(emp_test_run(1000) == EMP_OK, "the app shows the gallery");
 }
 

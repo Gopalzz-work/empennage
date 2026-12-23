@@ -32,63 +32,82 @@ static void stop(void)
 {
 }
 
-/* Returns NULL after an error. */
-static lv_obj_t *add_box(lv_obj_t *parent, const emp_style_t *style)
+static emp_result_t add_box(lv_obj_t *parent, const emp_style_t *style, lv_obj_t **box)
 {
-    lv_obj_t *box = lv_obj_create(parent);
-    if (box == NULL) {
-        return NULL;
+    *box = lv_obj_create(parent);
+    if (*box == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
     }
-    lv_obj_remove_style_all(box);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_clickable(box, false);
-    return emp_style_apply(box, style) == EMP_OK ? box : NULL;
+    lv_obj_remove_style_all(*box);
+    lv_obj_set_scrollable(*box, false);
+    lv_obj_set_clickable(*box, false);
+    return emp_style_apply(*box, style);
 }
 
-static bool add_label(lv_obj_t *parent, const char *text, emp_label_variant_t variant, const emp_style_t *style)
+static emp_result_t add_label(lv_obj_t *parent, const char *text, emp_label_variant_t variant,
+                              const emp_style_t *style)
 {
-    return emp_label_create(parent, &(emp_label_desc_t){.text = text, .variant = variant, .style = style}) != NULL;
+    const emp_label_desc_t desc = {.text = text, .variant = variant, .style = style};
+    return emp_label_create(parent, &desc) != NULL ? EMP_OK : emp_last_error();
 }
 
-static bool add_card(lv_obj_t *page, size_t index, scene_t *scene)
+/* The row with the title and the badge */
+static emp_result_t add_header(lv_obj_t *card, const card_text_t *text)
+{
+    lv_obj_t *header = NULL;
+    lv_obj_t *badge = NULL;
+    emp_result_t result = add_box(card, &row_style, &header);
+    if (result == EMP_OK) {
+        result = add_label(header, text->title, EMP_LABEL_BODY, &title_style);
+    }
+    if (result == EMP_OK) {
+        result = add_box(header, &badge_style, &badge);
+    }
+    return result == EMP_OK ? add_label(badge, text->badge, EMP_LABEL_CAPTION, NULL) : result;
+}
+
+static emp_result_t add_buttons(lv_obj_t *card, lv_obj_t **buttons)
+{
+    lv_obj_t *actions = NULL;
+    const emp_result_t result = add_box(card, &row_style, &actions);
+    if (result != EMP_OK) {
+        return result;
+    }
+    const emp_button_desc_t edit = {.text = "Edit", .size = EMP_SIZE_SM, .variant = EMP_BUTTON_SECONDARY};
+    buttons[0] = emp_button_create(actions, &(emp_button_desc_t){.text = "Open", .size = EMP_SIZE_SM});
+    buttons[1] = buttons[0] != NULL ? emp_button_create(actions, &edit) : NULL;
+    return buttons[1] != NULL ? EMP_OK : emp_last_error();
+}
+
+static emp_result_t add_card(lv_obj_t *page, size_t index, scene_t *scene)
 {
     card_text_t text;
     scene_card_text(index, &text);
-    lv_obj_t *card = add_box(page, &card_style);
-    lv_obj_t *header = card != NULL ? add_box(card, &row_style) : NULL;
-    if (header == NULL || !add_label(header, text.title, EMP_LABEL_BODY, &title_style)) {
-        return false;
+    lv_obj_t *card = NULL;
+    emp_result_t result = add_box(page, &card_style, &card);
+    if (result == EMP_OK) {
+        result = add_header(card, &text);
     }
-    lv_obj_t *badge = add_box(header, &badge_style);
-    if (badge == NULL || !add_label(badge, text.badge, EMP_LABEL_CAPTION, NULL) ||
-        !add_label(card, text.value, EMP_LABEL_HEADING, NULL) ||
-        !add_label(card, text.caption, EMP_LABEL_CAPTION, &caption_style)) {
-        return false;
+    if (result == EMP_OK) {
+        result = add_label(card, text.value, EMP_LABEL_HEADING, NULL);
     }
-    lv_obj_t *actions = add_box(card, &row_style);
-    if (actions == NULL) {
-        return false;
+    if (result == EMP_OK) {
+        result = add_label(card, text.caption, EMP_LABEL_CAPTION, &caption_style);
     }
-    lv_obj_t **buttons = &scene->buttons[index * SCENE_BUTTONS_IN_CARD];
-    buttons[0] = emp_button_create(actions, &(emp_button_desc_t){.text = "Open", .size = EMP_SIZE_SM});
-    buttons[1] = emp_button_create(
-        actions, &(emp_button_desc_t){.text = "Edit", .size = EMP_SIZE_SM, .variant = EMP_BUTTON_SECONDARY});
-    return buttons[0] != NULL && buttons[1] != NULL;
+    return result == EMP_OK ? add_buttons(card, &scene->buttons[index * SCENE_BUTTONS_IN_CARD]) : result;
 }
 
 static emp_result_t create(lv_obj_t *screen, scene_t *scene)
 {
-    scene->page = add_box(screen, &page_style);
-    if (scene->page == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
+    emp_result_t result = add_box(screen, &page_style, &scene->page);
+    if (result != EMP_OK) {
+        return result;
     }
     lv_obj_set_scrollable(scene->page, true);
-    for (size_t i = 0; i < SCENE_CARDS; i++) {
-        if (!add_card(scene->page, i, scene)) {
-            return EMP_ERROR_OUT_OF_MEMORY;
-        }
+    for (size_t i = 0; i < SCENE_CARDS && result == EMP_OK; i++) {
+        result = add_card(scene->page, i, scene);
     }
-    return EMP_OK;
+    return result;
 }
 
 static emp_result_t set_dark(bool dark)

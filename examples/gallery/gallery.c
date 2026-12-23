@@ -75,28 +75,36 @@ static bool build_page(lv_obj_t *content, const gallery_page_t *page)
            page->build(content);
 }
 
+/* The page kept the error, or a create function of Empennage returned NULL. */
+static emp_result_t page_error(void)
+{
+    (void)gallery_check(emp_last_error());
+    return gallery_take_error();
+}
+
 static bool select_item(gallery_t *gallery, size_t index)
 {
     lv_obj_t *from = lv_obj_get_child(gallery->navigation, (int32_t)gallery->page);
     lv_obj_t *to = lv_obj_get_child(gallery->navigation, (int32_t)index);
-    if (index != gallery->page && emp_style_remove(from, &selected_style) != EMP_OK) {
+    if (index != gallery->page && !gallery_check(emp_style_remove(from, &selected_style))) {
         return false;
     }
     gallery->page = index;
     lv_obj_scroll_to_view(to, LV_ANIM_OFF);
-    return emp_style_apply(to, &selected_style) == EMP_OK;
+    return gallery_check(emp_style_apply(to, &selected_style));
 }
 
-bool gallery_open_page(gallery_t *gallery, size_t index)
+emp_result_t gallery_open_page(gallery_t *gallery, size_t index)
 {
     const gallery_page_t *page = gallery_page_at(index);
     lv_obj_clean(gallery->content);
     lv_obj_scroll_to_y(gallery->content, 0, LV_ANIM_OFF);
     if (select_item(gallery, index) && build_page(gallery->content, page)) {
-        return true;
+        return EMP_OK;
     }
-    (void)fprintf(stderr, "The page \"%s\" is not complete: %s\n", page->title, emp_result_text(emp_last_error()));
-    return false;
+    const emp_result_t error = page_error();
+    (void)fprintf(stderr, "The page \"%s\" is not complete: %s\n", page->title, emp_result_text(error));
+    return error;
 }
 
 /* --- Navigation. For the Tab key it is one stop, and the arrow keys select a page. --- */
@@ -170,7 +178,7 @@ static bool add_item(gallery_t *gallery, const char *title)
     }
     lv_obj_remove_style_all(label); /* The label then has the text color of the item. */
     lv_label_set_text(label, title);
-    return emp_accessibility_set(item, EMP_ROLE_BUTTON, title) == EMP_OK &&
+    return gallery_check(emp_accessibility_set(item, EMP_ROLE_BUTTON, title)) &&
            lv_obj_add_event_cb(item, press_item, LV_EVENT_PRESSED, NULL) != NULL &&
            lv_obj_add_event_cb(item, click_item, LV_EVENT_CLICKED, gallery) != NULL;
 }
@@ -185,7 +193,8 @@ static bool add_navigation(gallery_t *gallery, lv_obj_t *body)
     lv_obj_set_scrollable(list, true);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scroll_with_arrow(list, false); /* The arrow keys select a page. */
-    bool added = emp_accessibility_set(list, EMP_ROLE_TABS, "Pages") == EMP_OK && emp_focus_join(list) == EMP_OK &&
+    bool added = gallery_check(emp_accessibility_set(list, EMP_ROLE_TABS, "Pages")) &&
+                 gallery_check(emp_focus_join(list)) &&
                  lv_obj_add_event_cb(list, press_key, LV_EVENT_KEY, gallery) != NULL &&
                  lv_obj_add_event_cb(list, follow_size, LV_EVENT_SIZE_CHANGED, gallery) != NULL &&
                  lv_obj_add_event_cb(list, follow_size, LV_EVENT_LAYOUT_CHANGED, gallery) != NULL &&
@@ -236,16 +245,20 @@ static bool add_content(gallery_t *gallery, lv_obj_t *body)
     gallery->content = content;
     lv_obj_set_scrollable(content, true);
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
-    return emp_style_apply_part(content, LV_PART_SCROLLBAR, &scrollbar_style) == EMP_OK &&
-           emp_focus_join(content) == EMP_OK;
+    return gallery_check(emp_style_apply_part(content, LV_PART_SCROLLBAR, &scrollbar_style)) &&
+           gallery_check(emp_focus_join(content));
 }
 
-bool gallery_create(gallery_t *gallery, lv_obj_t *screen)
+static bool add_body(gallery_t *gallery, lv_obj_t *screen)
+{
+    lv_obj_t *body = gallery_add_box(screen, &body_style);
+    return add_navigation(gallery, body) && add_content(gallery, body);
+}
+
+emp_result_t gallery_create(gallery_t *gallery, lv_obj_t *screen)
 {
     *gallery = (gallery_t){0};
-    if (emp_style_apply(screen, &screen_style) != EMP_OK || !add_header(gallery, screen)) {
-        return false;
-    }
-    lv_obj_t *body = gallery_add_box(screen, &body_style);
-    return add_navigation(gallery, body) && add_content(gallery, body) && gallery_open_page(gallery, 0);
+    const bool created = gallery_check(emp_style_apply(screen, &screen_style)) && add_header(gallery, screen) &&
+                         add_body(gallery, screen);
+    return created ? gallery_open_page(gallery, 0) : page_error();
 }

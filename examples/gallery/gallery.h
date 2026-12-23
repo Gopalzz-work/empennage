@@ -31,12 +31,12 @@ typedef struct gallery {
     bool resized;         /* The navigation has a new size and is not drawn yet. */
 } gallery_t;
 
-/* Builds the UI and opens the first page. gallery must stay valid until LVGL deletes the screen. Returns false after an
- * error, and emp_last_error can have the reason. */
-bool gallery_create(gallery_t *gallery, lv_obj_t *screen);
+/* Builds the UI and opens the first page. gallery must stay valid until LVGL deletes the screen. After an error,
+ * the UI is not complete. */
+emp_result_t gallery_create(gallery_t *gallery, lv_obj_t *screen);
 
 /* Opens a page. The old page is deleted. */
-bool gallery_open_page(gallery_t *gallery, size_t index);
+emp_result_t gallery_open_page(gallery_t *gallery, size_t index);
 
 /* Selects the dark or the light theme. The theme switch shows it. */
 emp_result_t gallery_set_dark(gallery_t *gallery, bool dark);

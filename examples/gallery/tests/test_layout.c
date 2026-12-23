@@ -59,12 +59,21 @@ static void check_size(const gallery_t *gallery, const window_size_t *size)
     emp_check(fits, "the page has no part outside of its parent");
 }
 
+/* emp_last_error is only for the create functions, thus it does not have the reason here. */
+static void check_error(void)
+{
+    gallery_t gallery;
+    emp_check(gallery_create(&gallery, NULL) == EMP_ERROR_INVALID_ARGUMENT && emp_last_error() == EMP_OK,
+              "the gallery returns the reason of an error");
+}
+
 int main(void)
 {
     gallery_t gallery;
     start_gallery(&gallery, 800, HEIGHT);
+    check_error();
     for (size_t page = 0; page < gallery_page_count(); page++) {
-        emp_check(gallery_open_page(&gallery, page), "the app opens a page");
+        emp_check(gallery_open_page(&gallery, page) == EMP_OK, "the app opens a page");
         for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
             check_size(&gallery, &sizes[i]);
         }

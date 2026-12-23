@@ -205,6 +205,7 @@ static int run(benchmark_app_t *app, uint32_t frames, uint64_t start_time)
     }
     write_memory("memory.end");
     lv_obj_delete(app->scene.page);
+    app->scene.page = NULL;
     result = benchmark_run_buttons(app, BUTTON_ROUNDS);
     return result == EMP_OK ? EXIT_SUCCESS : fail("make the buttons", result);
 }
@@ -218,7 +219,10 @@ int benchmark_run_app(const scene_ui_t *ui, uint32_t frames, uint64_t start_time
     const uint64_t clock_time = SDL_GetTicksNS() - start_time; /* It is not a part of the startup time. */
     app = (benchmark_app_t){.ui = ui, .add_sample = write_sample, .timer = load_timer()};
     int exit_code = run(&app, frames, start_time + clock_time);
-    ui->stop();
+    if (app.has_window) {
+        lv_obj_delete(app.scene.page); /* It uses the styles. NULL: run deleted it already. */
+        ui->stop();
+    }
     const emp_result_t result = emp_stop();
     if (result != EMP_OK && exit_code == EXIT_SUCCESS) {
         exit_code = fail("stop", result);

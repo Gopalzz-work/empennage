@@ -9,6 +9,16 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* --- Errors. A page checks only its last step, thus the gallery keeps the error of the first step that failed. --- */
+
+/* Returns true for EMP_OK. Otherwise it keeps the error, if it is the first one. */
+bool gallery_check(emp_result_t result);
+
+/* Returns the error of the first step that failed, and forgets it. Call it only after an error. */
+emp_result_t gallery_take_error(void);
+
+/* --- Parts --- */
+
 /* Makes a widget that has only this style. It does not react to the mouse and does not scroll. */
 lv_obj_t *gallery_add_box(lv_obj_t *parent, const emp_style_t *style);
 

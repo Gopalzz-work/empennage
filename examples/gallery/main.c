@@ -26,7 +26,8 @@ static emp_result_t run(gallery_t *gallery)
         return result;
     }
 #endif
-    return gallery_create(gallery, emp_window_screen(window)) ? emp_run() : emp_last_error();
+    result = gallery_create(gallery, emp_window_screen(window));
+    return result == EMP_OK ? emp_run() : result;
 }
 
 int main(void)

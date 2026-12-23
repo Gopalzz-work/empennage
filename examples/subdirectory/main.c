@@ -53,27 +53,35 @@ static void select_theme(lv_obj_t *widget, bool dark, void *user_data)
     (void)emp_theme_set(dark ? &emp_theme_dark : &emp_theme_light);
 }
 
-/* A plain LVGL widget with a style. Returns NULL after an error. */
-static lv_obj_t *create_box(lv_obj_t *parent, const emp_style_t *style)
+/* A plain LVGL widget with a style */
+static emp_result_t create_box(lv_obj_t *parent, const emp_style_t *style, lv_obj_t **box)
 {
-    lv_obj_t *box = lv_obj_create(parent);
-    return box != NULL && emp_style_apply(box, style) == EMP_OK ? box : NULL;
+    *box = lv_obj_create(parent);
+    return *box != NULL ? emp_style_apply(*box, style) : EMP_ERROR_OUT_OF_MEMORY;
 }
 
-static bool create_ui(lv_obj_t *screen, counter_t *counter)
+static emp_result_t create_ui(lv_obj_t *screen, counter_t *counter)
 {
-    lv_obj_t *box = emp_style_apply(screen, &page) == EMP_OK ? create_box(screen, &card) : NULL;
-    if (box == NULL) {
-        return false;
+    lv_obj_t *box = NULL;
+    lv_obj_t *buttons = NULL;
+    emp_result_t result = emp_style_apply(screen, &page);
+    if (result == EMP_OK) {
+        result = create_box(screen, &card, &box);
     }
-    counter->label = emp_label_create(box, &(emp_label_desc_t){.text = "0", .variant = EMP_LABEL_TITLE});
-    lv_obj_t *buttons = create_box(box, &row);
+    if (result == EMP_OK) {
+        counter->label = emp_label_create(box, &(emp_label_desc_t){.text = "0", .variant = EMP_LABEL_TITLE});
+        result = counter->label != NULL ? create_box(box, &row, &buttons) : emp_last_error();
+    }
+    if (result != EMP_OK) {
+        return result;
+    }
     const emp_button_desc_t minus = {.text = "Subtract", .variant = EMP_BUTTON_OUTLINE, .on_click = subtract,
                                      .style = &wide, .user_data = counter};
     const emp_button_desc_t plus = {.text = "Add", .on_click = add, .style = &wide, .user_data = counter};
-    return counter->label != NULL && buttons != NULL && emp_button_create(buttons, &minus) != NULL &&
-           emp_button_create(buttons, &plus) != NULL &&
-           emp_switch_create(box, &(emp_switch_desc_t){.text = "Dark theme", .on_change = select_theme}) != NULL;
+    const bool created =
+        emp_button_create(buttons, &minus) != NULL && emp_button_create(buttons, &plus) != NULL &&
+        emp_switch_create(box, &(emp_switch_desc_t){.text = "Dark theme", .on_change = select_theme}) != NULL;
+    return created ? EMP_OK : emp_last_error(); /* Only the create functions use emp_last_error. */
 }
 
 static emp_result_t run_app(void)
@@ -81,11 +89,11 @@ static emp_result_t run_app(void)
     counter_t counter = {0};
     emp_window_t *window = NULL;
     const emp_window_desc_t desc = {.title = "Counter", .width = 400, .height = 300};
-    const emp_result_t result = emp_window_open(&desc, &window);
-    if (result != EMP_OK) {
-        return result;
+    emp_result_t result = emp_window_open(&desc, &window);
+    if (result == EMP_OK) {
+        result = create_ui(emp_window_screen(window), &counter);
     }
-    return create_ui(emp_window_screen(window), &counter) ? emp_run() : EMP_ERROR_OUT_OF_MEMORY;
+    return result == EMP_OK ? emp_run() : result;
 }
 
 int main(void)
