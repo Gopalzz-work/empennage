@@ -77,13 +77,15 @@ The module joins the fields itself, because one LVGL property can need several f
 
 **Cells of a grid.** LVGL reads the cell from the style of each child, and a sheet does not know the position of a child. Thus `emp_grid_place.c` finds the cells after each layout:
 
-1. `emp_layout_watch` adds one event and the list of rows to a widget that can be a grid. This is the only allocation.
+1. `emp_layout_watch` adds one event and the lists of columns and rows to a widget that can be a grid. This is the only allocation.
 2. LVGL sends `LV_EVENT_LAYOUT_CHANGED` after it calculated a grid. The event finds a cell for each child with the rules of CSS, and it writes only the cells that are different, as local LVGL styles. LVGL then repeats the layout before it draws the frame.
 3. The second layout finds the same cells and writes nothing, thus it is the last one.
 
 LVGL 10 has no event after a layout. With this version, the placement runs at the start of each frame. If an app calls `lv_obj_update_layout` before the first frame, the children have no cells yet.
 
 A local LVGL style is stronger than a sheet. For this reason, the sheet writes `col_start` and `row_start` also into an LVGL property of Empennage, and the placement reads that one. A second property remembers the cell that the placement wrote. If the cell of a child is different, the app wrote it, and the placement does not change it. If the container is not a grid after a style change, the event removes the cells.
+
+But a state block of a sheet is stronger than a local style of the default state. Thus a sheet never writes an LVGL property that the placement writes. The tracks of the style are in two more properties of Empennage. The placement copies them into the lists of the container, adds the rows that the children need, and gives the lists to LVGL as local styles. If the app calls `lv_obj_set_grid_dsc_array`, its tracks replace these local styles, and the placement does not change them.
 
 Each of these tickets has its own file and one connection point:
 
