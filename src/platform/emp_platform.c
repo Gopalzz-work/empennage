@@ -1,6 +1,7 @@
 #include "window_private.h"
 
 #include <emp_internal/core.h>
+#include <emp_internal/log.h>
 #include <emp_internal/platform.h>
 
 #include <stddef.h>
@@ -8,6 +9,8 @@
 static const emp_render_driver_t *render_driver;
 static const emp_window_system_t *window_system;
 static bool windowless_requested;
+static bool runs;           /* emp_run runs now. */
+static bool quit_requested; /* The app called emp_quit. */
 
 void emp_platform_set_windowless(bool windowless)
 {
@@ -17,9 +20,11 @@ void emp_platform_set_windowless(bool windowless)
 emp_result_t emp_platform_start(const emp_config_t *config)
 {
     (void)config;
-    window_system = windowless_requested ? &emp_windowless_system : NULL;
+    const emp_window_system_t *system = windowless_requested ? &emp_windowless_system : &emp_sdl_window_system;
     windowless_requested = false;
-    return EMP_OK;
+    const emp_result_t result = system->start();
+    window_system = result == EMP_OK ? system : NULL;
+    return result;
 }
 
 const emp_window_system_t *emp_platform_window_system(void)
@@ -49,6 +54,7 @@ void emp_platform_close_windows(void)
 void emp_platform_stop(void)
 {
     render_driver = NULL;
+    window_system->stop();
     window_system = NULL;
 }
 
@@ -73,12 +79,35 @@ emp_result_t emp_platform_step(uint32_t max_wait_ms)
 
 emp_result_t emp_run(void)
 {
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
+    if (runs) {
+        emp_log(EMP_LOG_ERROR, "emp_run runs already. A callback cannot call it.");
+        return EMP_ERROR_ALREADY_STARTED;
+    }
+    if (!window_system->visible) {
+        emp_log(EMP_LOG_ERROR, "A windowless app has no event loop. Its time moves only in emp_test_run.");
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    runs = true;
+    quit_requested = false;
+    emp_result_t result = EMP_OK;
+    while (result == EMP_OK && !quit_requested && emp_windows_any_open()) {
+        result = emp_platform_step(UINT32_MAX);
+    }
+    runs = false;
+    return result;
 }
 
 emp_result_t emp_quit(void)
 {
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_result_t check = emp_check_ui_call();
+    if (check == EMP_OK) {
+        quit_requested = true;
+    }
+    return check;
 }
 
 emp_result_t emp_renderer_info(emp_renderer_info_t *info)

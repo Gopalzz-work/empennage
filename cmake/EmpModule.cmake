@@ -62,11 +62,13 @@ endfunction()
 #   SOURCES <file>...
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
+#   [WINDOW]                 the test opens a window of the system
 # )
+# Without WINDOW, the test gets the dummy video driver of SDL3. Thus it can call emp_start without a monitor.
 # The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
 # The golden images of the test are in the folder golden/<renderer> next to the test list.
 function(emp_add_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "WINDOW" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
   if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES)
     message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>...")
   endif()
@@ -80,6 +82,9 @@ function(emp_add_test name)
   # docs/testing.md describes the golden images. CI uploads the output folder after a failure.
   set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60 SKIP_RETURN_CODE 77
     ENVIRONMENT "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${arg_MODULE}")
+  if(NOT arg_WINDOW)
+    set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+  endif()
 endfunction()
 
 # emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)

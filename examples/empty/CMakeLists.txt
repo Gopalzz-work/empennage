@@ -3,4 +3,5 @@ emp_target_defaults(example_empty)
 target_link_libraries(example_empty PRIVATE empennage::empennage)
 
 add_test(NAME example_empty COMMAND example_empty)
-set_tests_properties(example_empty PROPERTIES LABELS example TIMEOUT 60)
+# The example opens no window. With this driver of SDL3, the test does not need a monitor.
+set_tests_properties(example_empty PROPERTIES LABELS example TIMEOUT 60 ENVIRONMENT SDL_VIDEO_DRIVER=dummy)

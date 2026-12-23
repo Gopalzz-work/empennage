@@ -140,6 +140,8 @@ emp_add_test(gpu_memory
   INTERNALS gpu)
 ```
 
+A test that opens a window of the system also has the word `WINDOW`. `docs/testing.md` describes these tests.
+
 `INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec, and for the core module.
 
 If a test calls `emp_check_skip`, its exit code is 77 and CTest shows it as skipped.
@@ -156,4 +158,4 @@ Tests of the build are in `tests/`, and examples are in `examples/`. `tests/head
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves.
