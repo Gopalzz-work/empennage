@@ -159,8 +159,8 @@ void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_val
 
 /* --- emp_style_refresh.c --- */
 
-/* Returns the states that change the layout, but for which LVGL calculates no new layout. After a change of one of these
- * states, the widget needs lv_obj_refresh_style. */
+/* Returns the states that change the layout or the draw size. LVGL does not always refresh the widget for them, thus it
+ * needs lv_obj_refresh_style after a change of one of these states. */
 lv_state_t emp_sheet_refresh_states(const emp_sheet_t *sheet);
 
 /* --- Writers: each one writes the LVGL properties of its fields --- */

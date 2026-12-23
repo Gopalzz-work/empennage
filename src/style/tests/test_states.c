@@ -249,6 +249,42 @@ static void check_geometry(void)
 
 /* LVGL calculates the layout again only for some properties. A margin and the text fields are not among them if the
  * widget also has a shadow or an outline. */
+/* LVGL cuts a widget at this distance from its edges. */
+static void read_draw_size(lv_event_t *event)
+{
+    const int32_t *size = lv_event_get_param(event);
+    int32_t *last = lv_event_get_user_data(event);
+    *last = *size;
+}
+
+/* LVGL does not refresh a widget that it did not draw yet, if the state also changes the layout or the colors. */
+static void check_before_first_frame(void)
+{
+    static const emp_style_t styles[] = {
+        {.w = 10, .h = 10, .focus = {.outline = 2, .outline_offset = 2}},
+        {.w = 10, .h = 10, .pad = 1, .focus = {.pad = 2, .outline = 2, .outline_offset = 2}},
+        {.w = 10, .h = 10, .bg = EMP_RED_500, .focus = {.bg = EMP_BLUE_500, .outline = 2, .outline_offset = 2}},
+    };
+    for (size_t i = 0; i < sizeof(styles) / sizeof(styles[0]); i++) {
+        int32_t draw_size = 0;
+        lv_obj_t *widget = add_widget(&styles[i]);
+        (void)lv_obj_add_event_cb(widget, read_draw_size, LV_EVENT_REFR_EXT_DRAW_SIZE, &draw_size);
+        lv_group_add_obj(keyboard_group(), widget);
+        emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && lv_obj_has_state(widget, LV_STATE_FOCUS_KEY),
+                  "a new widget gets the focus");
+        emp_check(draw_size == 4, "the outline of a new widget is not cut");
+        lv_obj_delete(widget);
+    }
+    static const emp_style_t wide = {.w = EMP_FIT, .h = 10, .disabled = {.pad_x = 5}};
+    lv_obj_t *widget = add_widget(&wide);
+    lv_obj_set_width(widget, LV_SIZE_CONTENT);
+    lv_obj_update_layout(widget);
+    lv_obj_add_state(widget, LV_STATE_DISABLED);
+    lv_obj_update_layout(widget);
+    emp_check(lv_obj_get_width(widget) == 40, "the state of a new widget changes its layout");
+    lv_obj_delete(widget);
+}
+
 static void check_margin_with_shadow(void)
 {
     static const emp_style_t box = {.shadow = EMP_SHADOW_MD, .hover = {.margin_l = 5}};
@@ -372,6 +408,7 @@ int main(void)
     check_lvgl_theme();
     check_part();
     check_geometry();
+    check_before_first_frame();
     check_margin_with_shadow();
     check_text_with_shadow(&(emp_style_t){.shadow = EMP_SHADOW_MD, .hover = {.tracking = EMP_TRACKING_WIDEST}},
                            "the letter space of a state changes the width of a text");

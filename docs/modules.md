@@ -156,7 +156,7 @@ Each of these tickets has its own file and one connection point:
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
-After a state change, LVGL refreshes only the draw size of a widget that has a shadow or an outline, but no padding, size or border width. `emp_style_refresh.c` finds the states that then need a new layout. `emp_sheet_fill` keeps them in the sheet, and `emp_style.c` refreshes the widget for these states only.
+After a state change, LVGL refreshes only the draw size of a widget that has a shadow or an outline, but no padding, size or border width. For a widget without its first frame, LVGL possibly refreshes nothing. `emp_style_refresh.c` finds the states that change the layout or the draw size. `emp_sheet_fill` keeps them in the sheet, and `emp_style.c` refreshes the widget for these states only.
 
 ## Inside the gpu module
 
