@@ -157,12 +157,16 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 
 **Textures.** Between two functions, a texture with content is always ready for a fragment shader. A pass cannot change the state of a texture, thus `emp_gpu_bind` needs this. Each texture has its own descriptor set from the time of its creation, and a steady frame allocates none. A destroyed texture stays in a list until the GPU completed the last submission that can use it. `emp_gpu_frame_begin`, `emp_gpu_texture_create` and `emp_gpu_texture_destroy` look at this list. An app without a new frame thus keeps this memory until its next frame.
 
+**Windows.** `emp_gpu_window.c` has the surface and the swapchain of a window. The target keeps its own image, and `emp_gpu_frame_end` copies the changed areas to the image that the window shows next. Each image of the swapchain has the content of an older frame, thus it has its own list of areas. `emp_gpu_frame_end` gets the image of the window after the draw commands, thus a hidden window cannot stop the drawing. `emp_window_pixel_size` tells the module if the user can see the window. If the system gives no image, `emp_gpu_target_is_behind` returns true, and a timer in `draw/emp_vulkan_driver.c` calls `emp_gpu_target_show`.
+
 | Limit | Value |
 | --- | --- |
 | Blocks | 32 |
 | Ranges in one block | 1024 |
 | Textures | 1024. Small images must share a texture. |
 | Staging buffers in use | 64. Uploads up to 1 MB share a buffer, and a larger upload has its own. |
+| Images of a swapchain | 16 |
+| Changed areas of one image of a swapchain | 32. With more areas, the image gets all pixels. |
 
 ## Who changes which file
 
@@ -188,7 +192,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #26 Fonts | `text` |
 | #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
 | #28 Subpixel text | The files of #27, a new fragment shader, and `text/emp_glyph.c` |
-| #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
+| #29 Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
 | #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
@@ -206,7 +210,7 @@ Notes for these tickets:
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
 - **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
-- **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
+- **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. The error `VK_ERROR_SURFACE_LOST_KHR` is `EMP_ERROR_GPU` in each frame, and nothing makes a new surface yet. After a failed submission, the areas of this frame stay old until LVGL draws them again.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
 - **GPU memory:** see "Inside the gpu module".
 - **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.

@@ -41,14 +41,12 @@ static void check_automatic(counts_t *counts)
     emp_check(emp_stop() == EMP_OK, "the stop succeeds");
 }
 
+/* CTest selects the dummy video driver of SDL3. Its windows cannot show Vulkan images, also on a computer with a GPU. */
 static void check_vulkan(counts_t *counts)
 {
     *counts = (counts_t){0};
-    const emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_VULKAN});
-    if (result == EMP_OK) {
-        emp_check(emp_stop() == EMP_OK, "the stop succeeds");
-        return;
-    }
+    emp_check(emp_start(&(emp_config_t){.renderer = EMP_RENDERER_VULKAN}) == EMP_ERROR_NO_VULKAN,
+              "Vulkan does not start if the windows cannot show its images");
     emp_check(counts->errors > 0U, "the log contains the reason of a failed start");
     emp_check(!lv_is_initialized(), "LVGL does not run after a failed start");
     emp_check(emp_stop() == EMP_ERROR_NOT_STARTED, "Empennage does not run after a failed start");

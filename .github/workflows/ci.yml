@@ -67,7 +67,7 @@ jobs:
       - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON
       - run: cmake --build --preset linux-gcc-asan
       # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
-      - run: ctest --preset linux-gcc-asan -L vulkan
+      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-asan -L vulkan
       - name: Device report
         run: ctest --preset linux-gcc-asan -R gpu_device_report -V
       - if: failure()

@@ -1,0 +1,44 @@
+/* The Vulkan library for tests, which vulkan_spy.c describes */
+
+#ifndef EMP_TEST_VULKAN_SPY_H
+#define EMP_TEST_VULKAN_SPY_H
+
+#ifndef VK_NO_PROTOTYPES
+#define VK_NO_PROTOTYPES
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <vulkan/vulkan_core.h>
+
+/* The next calls of a Vulkan function return this result. */
+typedef struct vulkan_spy_fault {
+    VkResult result;
+    unsigned int count; /* the number of these calls. UINT_MAX: all calls */
+} vulkan_spy_fault_t;
+
+typedef struct vulkan_spy {
+    /* The library writes these members. The numbers contain all windows since the start of the program. */
+    unsigned int submissions;
+    unsigned int presents;        /* the images that a window got */
+    unsigned int swapchains;      /* the calls of vkCreateSwapchainKHR */
+    unsigned int open_swapchains; /* the swapchains that exist now */
+    uint64_t copied_pixels;       /* the pixels that vkCmdBlitImage copied. Only the images of windows use this function. */
+    uint64_t wait_limit;          /* the time limit of the last vkAcquireNextImageKHR in nanoseconds */
+    uint32_t present_modes;       /* bit n: the surface supports the VkPresentModeKHR n. */
+    VkSwapchainCreateInfoKHR swapchain; /* the description of the newest swapchain, without its pointers */
+
+    /* The test writes these members. */
+    vulkan_spy_fault_t acquire; /* VK_TIMEOUT waits until the time limit of the call. */
+    vulkan_spy_fault_t present;
+    vulkan_spy_fault_t submit;
+    bool no_size;   /* The surface has the size 0 x 0, as a minimized window on Windows. */
+    bool only_fifo; /* The surface has no other present mode. */
+    bool only_srgb; /* The surface has only formats that convert the colors. */
+    bool no_copy;   /* The images of a swapchain are not the destination of a copy. */
+} vulkan_spy_t;
+
+/* The library exports this function as "emp_test_vulkan_spy". */
+typedef vulkan_spy_t *(*vulkan_spy_fn_t)(void);
+
+#endif

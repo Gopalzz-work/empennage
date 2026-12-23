@@ -30,9 +30,21 @@ static const function_entry_t instance_functions[] = {
     {"vkGetPhysicalDeviceFeatures", offsetof(emp_gpu_functions_t, GetPhysicalDeviceFeatures)},
     {"vkGetPhysicalDeviceQueueFamilyProperties",
      offsetof(emp_gpu_functions_t, GetPhysicalDeviceQueueFamilyProperties)},
+    {"vkGetPhysicalDeviceFormatProperties", offsetof(emp_gpu_functions_t, GetPhysicalDeviceFormatProperties)},
+    {"vkEnumerateDeviceExtensionProperties", offsetof(emp_gpu_functions_t, EnumerateDeviceExtensionProperties)},
     {"vkGetPhysicalDeviceMemoryProperties", offsetof(emp_gpu_functions_t, GetPhysicalDeviceMemoryProperties)},
     {"vkCreateDevice", offsetof(emp_gpu_functions_t, CreateDevice)},
     {"vkGetDeviceProcAddr", offsetof(emp_gpu_functions_t, GetDeviceProcAddr)},
+};
+
+static const function_entry_t surface_functions[] = {
+    {"vkDestroySurfaceKHR", offsetof(emp_gpu_functions_t, DestroySurfaceKHR)},
+    {"vkGetPhysicalDeviceSurfaceSupportKHR", offsetof(emp_gpu_functions_t, GetPhysicalDeviceSurfaceSupportKHR)},
+    {"vkGetPhysicalDeviceSurfaceCapabilitiesKHR",
+     offsetof(emp_gpu_functions_t, GetPhysicalDeviceSurfaceCapabilitiesKHR)},
+    {"vkGetPhysicalDeviceSurfaceFormatsKHR", offsetof(emp_gpu_functions_t, GetPhysicalDeviceSurfaceFormatsKHR)},
+    {"vkGetPhysicalDeviceSurfacePresentModesKHR",
+     offsetof(emp_gpu_functions_t, GetPhysicalDeviceSurfacePresentModesKHR)},
 };
 
 static const function_entry_t validation_functions[] = {
@@ -89,6 +101,7 @@ static const function_entry_t device_functions[] = {
     {"vkCmdCopyImageToBuffer", offsetof(emp_gpu_functions_t, CmdCopyImageToBuffer)},
     {"vkCmdCopyBufferToImage", offsetof(emp_gpu_functions_t, CmdCopyBufferToImage)},
     {"vkCmdCopyImage", offsetof(emp_gpu_functions_t, CmdCopyImage)},
+    {"vkCmdBlitImage", offsetof(emp_gpu_functions_t, CmdBlitImage)},
     {"vkCmdBeginRendering", offsetof(emp_gpu_functions_t, CmdBeginRendering)},
     {"vkCmdEndRendering", offsetof(emp_gpu_functions_t, CmdEndRendering)},
     {"vkCmdSetViewport", offsetof(emp_gpu_functions_t, CmdSetViewport)},
@@ -99,11 +112,21 @@ static const function_entry_t device_functions[] = {
     {"vkCmdPushConstants", offsetof(emp_gpu_functions_t, CmdPushConstants)},
 };
 
+static const function_entry_t swapchain_functions[] = {
+    {"vkCreateSwapchainKHR", offsetof(emp_gpu_functions_t, CreateSwapchainKHR)},
+    {"vkDestroySwapchainKHR", offsetof(emp_gpu_functions_t, DestroySwapchainKHR)},
+    {"vkGetSwapchainImagesKHR", offsetof(emp_gpu_functions_t, GetSwapchainImagesKHR)},
+    {"vkAcquireNextImageKHR", offsetof(emp_gpu_functions_t, AcquireNextImageKHR)},
+    {"vkQueuePresentKHR", offsetof(emp_gpu_functions_t, QueuePresentKHR)},
+};
+
 enum {
     LIBRARY_FUNCTION_COUNT = sizeof(library_functions) / sizeof(library_functions[0]),
     INSTANCE_FUNCTION_COUNT = sizeof(instance_functions) / sizeof(instance_functions[0]),
+    SURFACE_FUNCTION_COUNT = sizeof(surface_functions) / sizeof(surface_functions[0]),
     VALIDATION_FUNCTION_COUNT = sizeof(validation_functions) / sizeof(validation_functions[0]),
-    DEVICE_FUNCTION_COUNT = sizeof(device_functions) / sizeof(device_functions[0])
+    DEVICE_FUNCTION_COUNT = sizeof(device_functions) / sizeof(device_functions[0]),
+    SWAPCHAIN_FUNCTION_COUNT = sizeof(swapchain_functions) / sizeof(swapchain_functions[0])
 };
 
 /* Finds functions of the device, or of the instance if device is NULL, or of the library if both are NULL. */
@@ -135,18 +158,25 @@ emp_result_t emp_gpu_load_library(void)
     return load(library_functions, LIBRARY_FUNCTION_COUNT, NULL, NULL);
 }
 
-emp_result_t emp_gpu_load_instance(VkInstance instance, bool validation)
+emp_result_t emp_gpu_load_instance(VkInstance instance, bool validation, bool windows)
 {
-    const emp_result_t result = load(instance_functions, INSTANCE_FUNCTION_COUNT, instance, NULL);
-    if (result != EMP_OK || !validation) {
-        return result;
+    emp_result_t result = load(instance_functions, INSTANCE_FUNCTION_COUNT, instance, NULL);
+    if (result == EMP_OK && windows) {
+        result = load(surface_functions, SURFACE_FUNCTION_COUNT, instance, NULL);
     }
-    return load(validation_functions, VALIDATION_FUNCTION_COUNT, instance, NULL);
+    if (result == EMP_OK && validation) {
+        result = load(validation_functions, VALIDATION_FUNCTION_COUNT, instance, NULL);
+    }
+    return result;
 }
 
-emp_result_t emp_gpu_load_device(VkDevice device)
+emp_result_t emp_gpu_load_device(VkDevice device, bool windows)
 {
-    return load(device_functions, DEVICE_FUNCTION_COUNT, NULL, device);
+    const emp_result_t result = load(device_functions, DEVICE_FUNCTION_COUNT, NULL, device);
+    if (result != EMP_OK || !windows) {
+        return result;
+    }
+    return load(swapchain_functions, SWAPCHAIN_FUNCTION_COUNT, NULL, device);
 }
 
 emp_result_t emp_gpu_check(VkResult result, const char *function)

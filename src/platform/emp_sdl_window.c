@@ -6,6 +6,7 @@
 
 #include <emp_internal/input.h>
 #include <emp_internal/log.h>
+#include <emp_internal/platform.h>
 #include <empennage/key.h>
 
 #include <SDL3/SDL.h>
@@ -371,12 +372,20 @@ static bool set_up_window(emp_window_t *window)
            emp_sdl_set_min_size(window) && SDL_ShowWindow(system_window) && SDL_StartTextInput(system_window);
 }
 
+/* Vulkan needs a flag for each window. */
+static SDL_WindowFlags renderer_flags(void)
+{
+    emp_renderer_info_t info;
+    emp_platform_renderer()->get_info(&info);
+    return info.renderer == EMP_RENDERER_VULKAN ? SDL_WINDOW_VULKAN : 0U;
+}
+
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
     /* The window opens on the primary monitor. If the system selects a different one, the first event corrects the size. */
     const float units = emp_sdl_valid_scale(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
-    const SDL_WindowFlags flags =
-        SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | (desc->fixed_size ? 0U : SDL_WINDOW_RESIZABLE);
+    const SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | renderer_flags() |
+                                  (desc->fixed_size ? 0U : SDL_WINDOW_RESIZABLE);
     window->system_window =
         SDL_CreateWindow(desc->title != NULL ? desc->title : "", emp_to_display_pixels(desc->width, units),
                          emp_to_display_pixels(desc->height, units), flags);
