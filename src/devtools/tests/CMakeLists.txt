@@ -1,4 +1,9 @@
-emp_add_test(devtools_theme_watch MODULE devtools SOURCES test_theme_watch.c LIBRARIES empennage::devtools)
+# SDL3 only starts a thread.
+emp_add_test(devtools_theme_watch
+  MODULE devtools
+  SOURCES test_theme_watch.c
+  INTERNALS core
+  LIBRARIES empennage::devtools SDL3::SDL3)
 
 # This test opens a window on the monitor. docs/testing.md describes it.
 set(platform_tests ${PROJECT_SOURCE_DIR}/src/platform/tests)

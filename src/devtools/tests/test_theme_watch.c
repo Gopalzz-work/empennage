@@ -1,9 +1,12 @@
 /* A change of the theme file changes the theme of the running app. */
 
+#include <emp_internal/assert.h>
 #include <empennage/devtools.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <empennage/theme_file.h>
+
+#include <SDL3/SDL_thread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -176,6 +179,28 @@ static void check_wrong_calls(void)
     emp_check(has_spacing(12), "the old watch continues after an error");
 }
 
+static void ignore_assertion(const char *message)
+{
+    (void)message;
+}
+
+static int SDLCALL call_on_thread(void *user_data)
+{
+    (void)user_data;
+    return emp_theme_watch(path) == EMP_ERROR_WRONG_THREAD && emp_theme_unwatch() == EMP_ERROR_WRONG_THREAD ? 1 : 0;
+}
+
+static void check_wrong_thread(void)
+{
+    int is_refused = 0;
+    emp_assert_set(ignore_assertion); /* In a debug build, the wrong thread is also an assertion. */
+    SDL_Thread *thread = SDL_CreateThread(call_on_thread, "wrong", NULL);
+    emp_check(thread != NULL, "the thread starts");
+    SDL_WaitThread(thread, &is_refused);
+    emp_assert_set(NULL);
+    emp_check(is_refused == 1, "only the UI thread can call the functions of the watch");
+}
+
 static void check_second_watch(void)
 {
     write_theme(other_path, 13);
@@ -216,6 +241,7 @@ int main(void)
     check_new_file();
     check_wrong_file();
     check_wrong_calls();
+    check_wrong_thread();
     check_second_watch();
     check_new_start();
     emp_check(emp_theme_watch(EMP_EXAMPLE_THEME) == EMP_OK, "the example theme file is correct");
