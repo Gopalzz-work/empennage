@@ -28,7 +28,8 @@ typedef struct emp_window_desc {
     int32_t min_width;       /* logical pixels. 0: no limit */
     int32_t min_height;      /* logical pixels. 0: no limit */
     bool fixed_size;         /* The user cannot change the size. */
-    emp_present_mode_t present_mode; /* If the system does not have the mode, the window uses EMP_PRESENT_VSYNC. */
+    emp_present_mode_t present_mode; /* If the system does not have the mode, the window uses EMP_PRESENT_VSYNC, and the
+                                      * log contains a warning. The software renderer ignores this value. */
 
     /* The user wants to close the window. Return false to keep it open. NULL: the window closes. */
     bool (*on_close)(emp_window_t *window, void *user_data);
