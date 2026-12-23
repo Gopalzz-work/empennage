@@ -109,6 +109,7 @@ int main(void)
     check_input_of_second_window();
     check_close_by_user();
     check_limit();
+    emp_check(emp_run() == EMP_ERROR_NOT_SUPPORTED, "a windowless app has no event loop");
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }
