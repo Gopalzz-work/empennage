@@ -19,22 +19,16 @@ static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
     return 0;
 }
 
-static bool draw_fill(emp_draw_frame_t *frame, lv_draw_task_t *task)
-{
-    const lv_draw_fill_dsc_t *fill = lv_draw_task_get_fill_dsc(task);
-    if (fill == NULL || fill->radius != 0 || fill->grad.dir != LV_GRAD_DIR_NONE) {
-        return false;
-    }
-    emp_draw_box(frame, &task->area, &task->clip_area, fill->color, fill->opa);
-    return true;
-}
-
-/* Returns false if the renderer does not support the task. */
+/* Returns false if the renderer does not support the task. The type of the task gives the type of its descriptor. */
 static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     switch (task->type) {
     case LV_DRAW_TASK_TYPE_FILL:
-        return draw_fill(frame, task);
+        return emp_draw_fill(frame, task->draw_dsc, &task->area, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_BORDER:
+        return emp_draw_border(frame, task->draw_dsc, &task->area, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_BOX_SHADOW:
+        return emp_draw_box_shadow(frame, task->draw_dsc, &task->area, &task->clip_area);
     default:
         return false;
     }

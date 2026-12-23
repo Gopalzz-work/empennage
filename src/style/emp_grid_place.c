@@ -16,22 +16,25 @@ enum { ROWS_MAX = 128 }; /* with the rows that the placement adds */
 /* --- The properties of this file ---
  * A cell in a property is a number: 256 * row + column. The first row and the first column are 1. 0: no value. */
 
-static lv_style_prop_t rows_property;   /* container: the tracks of the style, without the added rows */
-static lv_style_prop_t start_property;  /* child: col_start and row_start of the style */
-static lv_style_prop_t placed_property; /* child, local: the cell that this file wrote */
+static lv_style_prop_t columns_property; /* container: the columns of the style */
+static lv_style_prop_t rows_property;    /* container: the rows of the style, without the added rows */
+static lv_style_prop_t start_property;   /* child: col_start and row_start of the style */
+static lv_style_prop_t placed_property;  /* child, local: the cell that this file wrote */
 
 emp_result_t emp_layout_start(void)
 {
+    columns_property = lv_style_register_prop(LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
     rows_property = lv_style_register_prop(LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
     start_property = lv_style_register_prop(LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
     placed_property = lv_style_register_prop(LV_STYLE_PROP_FLAG_NONE);
-    const bool complete = rows_property != LV_STYLE_PROP_INV && start_property != LV_STYLE_PROP_INV &&
-                          placed_property != LV_STYLE_PROP_INV;
+    const bool complete = columns_property != LV_STYLE_PROP_INV && rows_property != LV_STYLE_PROP_INV &&
+                          start_property != LV_STYLE_PROP_INV && placed_property != LV_STYLE_PROP_INV;
     return complete ? EMP_OK : EMP_ERROR_OUT_OF_MEMORY;
 }
 
-void emp_grid_write_rows(lv_style_t *style, const int32_t *rows)
+void emp_grid_write_tracks(lv_style_t *style, const int32_t *columns, const int32_t *rows)
 {
+    lv_style_set_prop(style, columns_property, (lv_style_value_t){.ptr = columns});
     lv_style_set_prop(style, rows_property, (lv_style_value_t){.ptr = rows});
 }
 
@@ -220,19 +223,28 @@ static void place_item(placement_t *placement, const item_t *item)
 
 /* --- The container --- */
 
+/* LVGL reads the tracks from these lists. They are local LVGL styles, as the cells. The sheet must not write the
+ * properties of LVGL for the tracks, because a state block of the sheet is stronger than a local style, and it does not
+ * have the added rows. */
 typedef struct grid {
     lv_obj_t *container;
-    bool is_placed; /* The children can have cells from this file. */
+    bool is_active; /* The container has lists and its children can have cells from this file. */
     bool is_full;   /* The log has the message. */
-    int32_t rows[ROWS_MAX + 1]; /* the tracks for LVGL, with the added rows */
+    int32_t columns[EMP_TRACKS_MAX + 1];
+    int32_t rows[ROWS_MAX + 1]; /* with the added rows */
 } grid_t;
 
 /* Returns the tracks of the style, or NULL if the container is not a grid of Empennage. */
-static const int32_t *get_rows(const lv_obj_t *container)
+static const int32_t *get_tracks(const lv_obj_t *container, lv_style_prop_t property)
 {
     return lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_GRID
-               ? lv_obj_get_style_prop(container, LV_PART_MAIN, rows_property).ptr
+               ? lv_obj_get_style_prop(container, LV_PART_MAIN, property).ptr
                : NULL;
+}
+
+static bool is_grid(const lv_obj_t *container)
+{
+    return get_tracks(container, rows_property) != NULL;
 }
 
 static int32_t count_columns(const lv_obj_t *container)
@@ -245,37 +257,76 @@ static int32_t count_columns(const lv_obj_t *container)
     return LV_MAX(count, 1);
 }
 
-/* A row that the style does not have is as high as its children. */
-static void write_rows(lv_obj_t *container, grid_t *grid, const int32_t *tracks, int32_t row_count)
+typedef struct track_list {
+    lv_style_prop_t property; /* the property of LVGL */
+    int32_t *tracks;          /* a member of grid_t */
+    int32_t capacity;
+} track_list_t;
+
+static track_list_t columns_of(grid_t *grid)
 {
-    const int32_t *active = lv_obj_get_style_grid_row_dsc_array(container, LV_PART_MAIN);
-    if (active != grid->rows && has_local(container, LV_STYLE_GRID_ROW_DSC_ARRAY)) {
+    return (track_list_t){LV_STYLE_GRID_COLUMN_DSC_ARRAY, grid->columns, EMP_TRACKS_MAX};
+}
+
+static track_list_t rows_of(grid_t *grid)
+{
+    return (track_list_t){LV_STYLE_GRID_ROW_DSC_ARRAY, grid->rows, ROWS_MAX};
+}
+
+/* Copies the tracks of the style and adds tracks up to the count. An added track is as large as its children. */
+static void write_list(lv_obj_t *container, track_list_t list, const int32_t *style_tracks, int32_t needed_count)
+{
+    lv_style_value_t active;
+    const bool has_list = lv_obj_get_local_style_prop(container, list.property, &active, LV_PART_MAIN) ==
+                          LV_STYLE_RES_FOUND;
+    if (has_list && active.ptr != list.tracks) {
         return; /* The app called lv_obj_set_grid_dsc_array. */
     }
-    bool is_changed = active != grid->rows;
-    int32_t count = 0;
+    bool is_changed = !has_list;
     bool is_style_track = true;
-    while (count < ROWS_MAX) {
-        is_style_track = is_style_track && tracks[count] != LV_GRID_TEMPLATE_LAST;
-        if (!is_style_track && count >= row_count) {
+    int32_t count = 0;
+    while (count < list.capacity) {
+        is_style_track = is_style_track && style_tracks[count] != LV_GRID_TEMPLATE_LAST;
+        if (!is_style_track && count >= needed_count) {
             break;
         }
-        const int32_t track = is_style_track ? tracks[count] : LV_GRID_CONTENT;
-        is_changed = is_changed || grid->rows[count] != track;
-        grid->rows[count] = track;
+        const int32_t track = is_style_track ? style_tracks[count] : LV_GRID_CONTENT;
+        is_changed = is_changed || list.tracks[count] != track;
+        list.tracks[count] = track;
         count++;
     }
-    if (is_changed || grid->rows[count] != LV_GRID_TEMPLATE_LAST) {
-        grid->rows[count] = LV_GRID_TEMPLATE_LAST;
-        lv_obj_set_style_grid_row_dsc_array(container, grid->rows, LV_PART_MAIN);
+    if (is_changed || list.tracks[count] != LV_GRID_TEMPLATE_LAST) {
+        list.tracks[count] = LV_GRID_TEMPLATE_LAST;
+        lv_obj_set_local_style_prop(container, list.property, (lv_style_value_t){.ptr = list.tracks}, LV_PART_MAIN);
+    }
+}
+
+static void remove_list(lv_obj_t *container, track_list_t list)
+{
+    lv_style_value_t active;
+    if (lv_obj_get_local_style_prop(container, list.property, &active, LV_PART_MAIN) == LV_STYLE_RES_FOUND &&
+        active.ptr == list.tracks) {
+        (void)lv_obj_remove_local_style_prop(container, list.property, LV_PART_MAIN);
+    }
+}
+
+/* LVGL calculates no layout and sends no event for a grid without tracks. Thus the lists must exist before the first
+ * layout. place_children adds the rows later. The change of a list sends the event for a style change again, but the
+ * second call writes nothing. */
+static void prepare_lists(lv_obj_t *container, grid_t *grid)
+{
+    grid->is_active = true;
+    write_list(container, columns_of(grid), get_tracks(container, columns_property), 0);
+    if (!has_local(container, LV_STYLE_GRID_ROW_DSC_ARRAY)) {
+        write_list(container, rows_of(grid), get_tracks(container, rows_property), 0);
     }
 }
 
 static void place_children(lv_obj_t *container, grid_t *grid)
 {
+    prepare_lists(container, grid);
     placement_t placement = {.column_count = count_columns(container)};
     const int32_t child_count = (int32_t)lv_obj_get_child_count(container);
-    grid->is_placed = true;
     for (int step = STEP_CELL; step < STEP_COUNT; step++) {
         for (int32_t i = 0; i < child_count; i++) {
             lv_obj_t *child = lv_obj_get_child(container, i);
@@ -287,7 +338,7 @@ static void place_children(lv_obj_t *container, grid_t *grid)
             }
         }
     }
-    write_rows(container, grid, get_rows(container), placement.row_count);
+    write_list(container, rows_of(grid), get_tracks(container, rows_property), placement.row_count);
     if (placement.is_full && !grid->is_full) {
         emp_log(EMP_LOG_WARNING, "A grid has no free cell for a child, thus two children use the same cell.");
     }
@@ -295,9 +346,9 @@ static void place_children(lv_obj_t *container, grid_t *grid)
 }
 
 /* Removes what this file wrote, because the container is not a grid now. */
-static void clear_cells(lv_obj_t *container, grid_t *grid)
+static void clear_grid(lv_obj_t *container, grid_t *grid)
 {
-    grid->is_placed = false; /* The changes below send the event again. */
+    grid->is_active = false; /* The changes below send the event again. */
     const int32_t child_count = (int32_t)lv_obj_get_child_count(container);
     for (int32_t i = 0; i < child_count; i++) {
         lv_obj_t *child = lv_obj_get_child(container, i);
@@ -309,9 +360,8 @@ static void clear_cells(lv_obj_t *container, grid_t *grid)
             (void)lv_obj_remove_local_style_prop(child, placed_property, LV_PART_MAIN);
         }
     }
-    if (lv_obj_get_style_grid_row_dsc_array(container, LV_PART_MAIN) == grid->rows) {
-        (void)lv_obj_remove_local_style_prop(container, LV_STYLE_GRID_ROW_DSC_ARRAY, LV_PART_MAIN);
-    }
+    remove_list(container, columns_of(grid));
+    remove_list(container, rows_of(grid));
 }
 
 #if LVGL_VERSION_MAJOR >= 10
@@ -320,7 +370,7 @@ static void clear_cells(lv_obj_t *container, grid_t *grid)
 static void start_frame(lv_event_t *event)
 {
     grid_t *grid = lv_event_get_user_data(event);
-    if (get_rows(grid->container) != NULL) {
+    if (is_grid(grid->container)) {
         place_children(grid->container, grid);
     }
 }
@@ -369,10 +419,15 @@ static void watch_container(lv_event_t *event)
         return; /* The event is from a child. */
     }
     const lv_event_code_t code = lv_event_get_code(event);
-    if (is_after_layout(code) && get_rows(container) != NULL) {
+    if (is_after_layout(code) && is_grid(container)) {
         place_children(container, grid);
-    } else if (code == LV_EVENT_STYLE_CHANGED && grid->is_placed && get_rows(container) == NULL) {
-        clear_cells(container, grid);
+    } else if (code == LV_EVENT_STYLE_CHANGED || code == LV_EVENT_STATE_CHANGED) {
+        /* Before the first frame, LVGL sends only the second event for a new state. */
+        if (is_grid(container)) {
+            prepare_lists(container, grid);
+        } else if (grid->is_active) {
+            clear_grid(container, grid);
+        }
     } else if (code == LV_EVENT_DELETE) {
         (void)lv_obj_remove_event_cb_with_user_data(container, watch_container, grid);
         stop_watch(grid);

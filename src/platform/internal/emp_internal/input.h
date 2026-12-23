@@ -20,7 +20,8 @@ typedef enum emp_input_kind {
     EMP_INPUT_TEXT,         /* text */
     EMP_INPUT_SIZE,         /* x, y: the new size of the display */
     EMP_INPUT_SCALE,        /* x: the new display scale */
-    EMP_INPUT_CLOSE         /* The user wants to close the window. */
+    EMP_INPUT_CLOSE,        /* The user wants to close the window. */
+    EMP_INPUT_TOUCH_CANCEL  /* contact. The system took the finger away, thus the touch is not a click. */
 } emp_input_kind_t;
 
 /* The comment of each kind names the fields that it uses. Positions and sizes are in display pixels, not in logical

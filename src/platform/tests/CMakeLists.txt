@@ -1,7 +1,10 @@
+emp_add_test(platform_clipboard MODULE platform SOURCES test_clipboard.c)
 emp_add_test(platform_keyboard MODULE platform SOURCES test_keyboard.c)
 emp_add_test(platform_motion_setting MODULE platform SOURCES test_motion_setting.c INTERNALS core)
 emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
+
+emp_add_test(platform_scale MODULE platform SOURCES test_scale.c)
 
 # These tests and platform_messages_window also run with the thread sanitizer in CI.
 emp_add_test(platform_messages
@@ -14,9 +17,11 @@ emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c I
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
 emp_add_test(platform_held_input MODULE platform SOURCES test_held_input.c INTERNALS platform)
 emp_add_test(platform_windows MODULE platform SOURCES test_windows.c INTERNALS platform)
+emp_add_test(platform_window_order MODULE platform SOURCES test_window_order.c INTERNALS platform)
 
 # These tests open a window on the monitor. They call SDL3 to act as the user. docs/testing.md describes them.
-set(window_tests platform_real_window platform_event_loop platform_real_input platform_messages_window)
+set(window_tests
+  platform_real_window platform_event_loop platform_real_input platform_real_windows platform_messages_window)
 emp_add_test(platform_real_window
   WINDOW
   MODULE platform
@@ -40,6 +45,12 @@ emp_add_test(platform_messages_window
   INTERNALS platform
   LIBRARIES SDL3::SDL3)
 
+emp_add_test(platform_real_windows
+  WINDOW
+  MODULE platform
+  SOURCES test_real_windows.c real_window.c
+  LIBRARIES SDL3::SDL3)
+
 # A second X11 program acts as the user.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(X11)
@@ -51,6 +62,24 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       LIBRARIES SDL3::SDL3 X11::X11 X11::Xtst)
     list(APPEND window_tests platform_x11_window)
   endif()
+endif()
+
+# The other program does not use SDL3, thus each system has its own.
+if(WIN32)
+  emp_add_test(platform_real_clipboard
+    WINDOW
+    MODULE platform
+    SOURCES test_real_clipboard.c real_window.c other_program_win32.c
+    LIBRARIES SDL3::SDL3)
+  list(APPEND window_tests platform_real_clipboard)
+elseif(X11_FOUND)
+  emp_add_test(platform_real_clipboard
+    WINDOW
+    MODULE platform
+    SOURCES test_real_clipboard.c real_window.c other_program_x11.c
+    LIBRARIES SDL3::SDL3 X11::X11)
+  target_compile_definitions(test_platform_real_clipboard PRIVATE _POSIX_C_SOURCE=200809L) # The test starts a process.
+  list(APPEND window_tests platform_real_clipboard)
 endif()
 set_property(TEST ${window_tests} APPEND PROPERTY
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/system_leaks.supp:print_suppressions=0")
