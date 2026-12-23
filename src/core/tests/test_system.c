@@ -70,12 +70,15 @@ static void check_many_displays(void)
 
 int main(void)
 {
+    emp_check(!emp_system_reduced_motion(), "without information, the system has full motion");
     emp_check(emp_start(NULL) == EMP_OK, "the start succeeds");
     check_scale();
     check_first_scale();
     check_many_displays();
 
-    emp_check(!emp_system_reduced_motion(), "without information, the system has full motion");
+    /* The platform module wrote the setting of this computer. */
+    emp_system_set_reduced_motion(false);
+    emp_check(!emp_system_reduced_motion(), "the motion setting can change");
     emp_system_set_reduced_motion(true);
     emp_check(emp_system_reduced_motion(), "the motion setting stays available");
     emp_check(emp_stop() == EMP_OK, "the stop succeeds");
