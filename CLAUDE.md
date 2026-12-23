@@ -8,6 +8,10 @@ License: MIT. Copyright (c) 2026 Gopalzz.
 
 `docs/build.md` has the build commands, the module folders and the use of local dependency copies.
 
+## Modules
+
+`docs/modules.md` describes the interfaces between the modules, the start order and the files of each ticket. Read it before you change a header.
+
 ## Agent skills
 
 ### Issue tracker

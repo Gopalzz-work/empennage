@@ -1,0 +1,93 @@
+# Modules and their interfaces
+
+This document describes the interfaces between the modules and the reasons for them. The comments in the headers are the contract. `docs/build.md` describes the folders and the build lists.
+
+## Dependencies
+
+| Module | Uses | Public headers | Internal headers |
+| --- | --- | --- | --- |
+| core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h` |
+| gpu | core, platform | none | `gpu.h`, `gpu_heap.h` |
+| text | core | `font.h` | `text.h` |
+| draw | core, platform, gpu, text | none | `vulkan_driver.h` |
+| style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
+| theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
+| component | core, platform, style, theme | `component.h` and one header for each component | none |
+| start | all modules above | `empennage.h` | none |
+| devtools | core, platform, style, theme | `devtools.h` | none |
+| testkit | core, platform, style, theme, component | `testkit.h` | none |
+
+Four points are different from the table in the spec:
+
+- **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
+- **style uses text**, because a style selects a font by family, weight and size.
+- **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h` and `input.h`.
+- **devtools uses platform** for the key codes.
+
+## Start and stop
+
+Core cannot start the other modules, because it does not know them. Thus `src/start/emp_start.c` has a table with the start and the stop function of each module, and `emp_start` goes through the table:
+
+1. core: LVGL. The calling thread becomes the UI thread.
+2. platform: SDL3 and the clock.
+3. text: FreeType and the Inter font.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`.
+5. style: the shared style cache.
+6. theme: gives the values of `emp_theme_light` to the style module.
+
+- If a start function returns an error, `emp_start` stops the modules that run already and returns the error. A start function that fails releases its own objects.
+- `emp_stop` first handles the waiting messages and closes all windows. No widget then exists, and the modules stop in the opposite order.
+- A module changes only its own start and stop function. The table changes only for a new module.
+- The devtools and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
+
+## How the modules work together
+
+**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_assert` is only for invariants of Empennage.
+
+**Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit reads the frames through the same interface. Thus a test does not know its renderer.
+
+**Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user.
+
+**Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
+
+**Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale`, and other modules read `emp_display_scale`. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. Only the style module changes logical pixels into display pixels. The text module receives display pixels.
+
+**Styles and themes.** A style contains names of tokens (ADR-0005). The theme module joins a theme with its base themes and gives a full `emp_tokens_t` to `emp_style_set_tokens`. The style module then calculates its LVGL styles again. No other module keeps a color value.
+
+**Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
+
+**Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
+
+## Who changes which file
+
+A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. Only the Vulkan driver returns the error, thus the software renderer is active. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
+
+| Ticket | Files |
+| --- | --- |
+| #5 Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
+| #6 Basic styles | `style/emp_style.c`, `emp_style_tokens.c`, the RGB values of the palette |
+| #7 Layout styles | `style`: a new file for flex, grid and sizes |
+| #8 States and window widths | `style`: a new file for the blocks |
+| #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` |
+| #10 Transitions | `style/emp_motion.c` and a new file |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
+| #19 First window | `platform`: a new file for SDL3 windows and events, `emp_platform.c`, `emp_software_driver.c` |
+| #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
+| #21 Messages | `platform/emp_post.c` |
+| #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
+| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_texture.c` |
+| #24, #25 Drawing | `draw`: new files for the draw unit |
+| #26 Fonts | `text` |
+| #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
+| #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
+| #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`. The fallback at the start is in `start/emp_start.c` already. |
+| #34 Theme file | `theme/emp_theme_file.c`, `devtools/emp_theme_watch.c` |
+| #35 Inspector | `devtools/emp_inspector.c`, `style/emp_style_describe.c` |
+
+Notes for these tickets:
+
+- **Fonts before #26:** `emp_text_font` returns `EMP_ERROR_NOT_SUPPORTED`. The style module then uses `LV_FONT_DEFAULT`.
+- **Grid (#7):** LVGL puts a child without a position into the first cell. CSS uses the next free cell. The ticket must decide how a child without `col_start` gets its cell.
+- **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
+- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.

@@ -108,12 +108,12 @@ LVGL and Empennage allocate through mimalloc. The `malloc` of the app does not c
 
 ## Modules
 
-Each module in the spec has one folder in `src/`. A ticket changes only the folder of its module.
+Each module in the spec has one folder in `src/`. A ticket changes only the folder of its module. The folder `src/start` puts the modules together. `docs/modules.md` describes the interfaces between the modules.
 
 | Path in `src/<module>/` | Content |
 | --- | --- |
 | `CMakeLists.txt` | The build list |
-| `include/empennage/` | Public headers. An app includes them as `<empennage/<module>.h>`. |
+| `include/empennage/` | Public headers. An app includes them as `<empennage/<name>.h>`. |
 | `internal/emp_internal/` | Headers for other modules. A module includes them as `<emp_internal/<name>.h>`. |
 | Other files | Sources and private headers. Other modules cannot see them. |
 | `tests/CMakeLists.txt` | The test list |
@@ -139,9 +139,19 @@ emp_add_test(gpu_memory
   INTERNALS gpu)
 ```
 
-`INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec.
+`INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec, and for the core module.
 
-Tests of the build are in `tests/`, and examples are in `examples/`.
+If a test calls `emp_check_skip`, its exit code is 77 and CTest shows it as skipped.
+
+Another entry proves that the compiler rejects wrong code. The source has the comment `/* expect an error */` on the wrong line, and all other lines are correct:
+
+```cmake
+emp_add_compile_error_test(style_color_in_number
+  MODULE style
+  SOURCE compile_error/color_in_number.c)
+```
+
+Tests of the build are in `tests/`, and examples are in `examples/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
 
 ## CI
 
