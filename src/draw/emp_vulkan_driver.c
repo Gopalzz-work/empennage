@@ -38,6 +38,7 @@ static display_t *find_display(const lv_display_t *display)
 
 static void stop(void)
 {
+    emp_draw_unit_stop();
     emp_draw_texture_pool_stop();
     emp_draw_blur_stop();
     emp_draw_images_stop();

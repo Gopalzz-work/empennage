@@ -25,16 +25,31 @@ static emp_result_t start_driver(const emp_render_driver_t *driver, const emp_co
     return result;
 }
 
+static void stop_renderer(void)
+{
+    emp_platform_set_renderer(NULL);
+    if (render_driver != NULL) {
+        render_driver->stop();
+    }
+    render_driver = NULL;
+}
+
+/* Vulkan runs, but it cannot show images in the first window. */
+static emp_result_t replace_vulkan(emp_result_t reason)
+{
+    emp_log(EMP_LOG_WARNING, "Vulkan cannot show images in a window: %s. The slower software renderer draws the UI.",
+            emp_result_text(reason));
+    stop_renderer();
+    return start_driver(&emp_software_driver, &(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
+}
+
 static emp_result_t start_renderer(const emp_config_t *config)
 {
-    if (config->renderer == EMP_RENDERER_AUTO) {
-        /* docs/modules.md describes when this rule ends. */
-        emp_log(EMP_LOG_WARNING, "The Vulkan renderer cannot draw a full UI yet. The slower software renderer draws the "
-                                 "UI. EMP_RENDERER_VULKAN selects Vulkan.");
-        return start_driver(&emp_software_driver, config);
-    }
     if (config->renderer != EMP_RENDERER_SOFTWARE) {
         const emp_result_t result = start_driver(&emp_vulkan_driver, config);
+        if (result == EMP_OK && config->renderer == EMP_RENDERER_AUTO) {
+            emp_platform_set_renderer_fallback(replace_vulkan);
+        }
         if (result == EMP_OK || config->renderer == EMP_RENDERER_VULKAN) {
             return result;
         }
@@ -42,12 +57,6 @@ static emp_result_t start_renderer(const emp_config_t *config)
                 emp_result_text(result));
     }
     return start_driver(&emp_software_driver, config);
-}
-
-static void stop_renderer(void)
-{
-    render_driver->stop();
-    render_driver = NULL;
 }
 
 static emp_result_t start_theme(const emp_config_t *config)

@@ -18,11 +18,18 @@ void emp_platform_set_windowless(bool windowless);
 /* Starts SDL3, sets the clock of LVGL, and reads the reduced motion setting. Only emp_start calls it. */
 emp_result_t emp_platform_start(const emp_config_t *config);
 
-/* Sets the renderer of all windows. emp_start calls it one time, before the first window. */
+/* Sets the renderer of all windows. No window is open. NULL: no renderer runs. */
 void emp_platform_set_renderer(const emp_render_driver_t *driver);
 
 /* Returns the active renderer, or NULL before emp_start. The testkit reads the frames through it. */
 const emp_render_driver_t *emp_platform_renderer(void);
+
+/* Replaces the renderer because it cannot show a window. reason is the error. Returns an error if no renderer runs now. */
+typedef emp_result_t (*emp_renderer_fallback_fn_t)(emp_result_t reason);
+
+/* Sets the function that replaces the renderer. emp_window_open calls it one time if the renderer cannot show the window and
+ * no window is open. It then opens the window again. NULL selects none. */
+void emp_platform_set_renderer_fallback(emp_renderer_fallback_fn_t fallback);
 
 /* Changes a new display before the app gets its window. The first screen exists already. */
 typedef void (*emp_display_setup_fn_t)(lv_display_t *display);

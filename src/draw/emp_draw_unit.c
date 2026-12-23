@@ -12,6 +12,7 @@ enum {
     LAYER_DEPTH_MAX = 256
 };
 
+static bool is_active; /* The Vulkan renderer runs. LVGL cannot remove a draw unit, and the software renderer can replace Vulkan. */
 static uint32_t reported_types; /* One bit for each type of draw task that is in the log already */
 
 /* LVGL gives draw_text_part no pointer of the caller, thus these values of the active text are here. */
@@ -33,7 +34,7 @@ static bool is_on_display(const lv_layer_t *layer)
 static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
 {
     (void)unit;
-    if (is_on_display(task->target_layer)) {
+    if (is_active && is_on_display(task->target_layer)) {
         task->preference_score = 0;
         task->preferred_draw_unit_id = UNIT_ID;
     }
@@ -245,7 +246,7 @@ static void report_unsupported(const lv_draw_task_t *task)
 static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
 {
     (void)unit;
-    if (!is_on_display(layer)) {
+    if (!is_active || !is_on_display(layer)) {
         return LV_DRAW_UNIT_IDLE;
     }
     int32_t count = 0;
@@ -295,5 +296,11 @@ emp_result_t emp_draw_unit_start(void)
     unit->evaluate_cb = evaluate;
     unit->dispatch_cb = dispatch;
     unit->event_cb = handle_event;
+    is_active = true;
     return EMP_OK;
+}
+
+void emp_draw_unit_stop(void)
+{
+    is_active = false;
 }

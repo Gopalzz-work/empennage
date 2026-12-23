@@ -110,6 +110,16 @@ function(emp_add_test_run name program labels environment)
     LABELS "${labels}" ENVIRONMENT "${environment}" TIMEOUT 60 SKIP_RETURN_CODE 77)
 endfunction()
 
+# Gives the Vulkan library for tests to the Vulkan run of a test. src/platform/tests/vulkan_spy.h describes the library.
+function(emp_use_vulkan_spy name)
+  add_dependencies(test_${name} vulkan_spy)
+  if(TEST ${name}_vulkan)
+    # Programs that draw over other windows add their own Vulkan code to each app. Its errors are not errors of Empennage.
+    set_property(TEST ${name}_vulkan APPEND PROPERTY
+      ENVIRONMENT "EMP_TEST_VULKAN_SPY=$<TARGET_FILE:vulkan_spy>;VK_LOADER_LAYERS_DISABLE=~implicit~")
+  endif()
+endfunction()
+
 # emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)
 # The test passes if the compiler reports the line with the comment "expect an error". A warning is an error here.
 # The program must be correct in all other lines.

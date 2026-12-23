@@ -173,7 +173,7 @@ static uint32_t find_queue_family(VkPhysicalDevice device)
 }
 
 /* Returns 0 for a device that Empennage cannot use. A larger number is a better device. */
-static unsigned int rate_device(VkPhysicalDevice device)
+static unsigned int rate_device(VkPhysicalDevice device, bool accepts_cpu)
 {
     VkPhysicalDeviceProperties properties;
     emp_vk.GetPhysicalDeviceProperties(device, &properties);
@@ -183,13 +183,15 @@ static unsigned int rate_device(VkPhysicalDevice device)
     }
     switch (properties.deviceType) {
     case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
-        return 4;
+        return 5;
     case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
-        return 3;
+        return 4;
     case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
-        return 2;
+        return 3;
+    case VK_PHYSICAL_DEVICE_TYPE_CPU:
+        return accepts_cpu ? 1U : 0U;
     default:
-        return 1; /* Usually this is a driver that draws with the CPU. */
+        return 2;
     }
 }
 
@@ -201,13 +203,17 @@ static void log_unusable_device(VkPhysicalDevice device)
         emp_log(EMP_LOG_ERROR, "The GPU \"%s\" supports only Vulkan %u.%u. Empennage needs Vulkan 1.3.",
                 properties.deviceName, VK_API_VERSION_MAJOR(properties.apiVersion),
                 VK_API_VERSION_MINOR(properties.apiVersion));
+    } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
+        emp_log(EMP_LOG_INFO, "The Vulkan driver \"%s\" draws with the CPU. Only EMP_RENDERER_VULKAN uses it.",
+                properties.deviceName);
     } else {
         emp_log(EMP_LOG_ERROR, "The GPU \"%s\" cannot %s.", properties.deviceName,
                 has_windows ? "show images in a window" : "draw");
     }
 }
 
-static emp_result_t select_device(void)
+/* docs/renderers.md has the measurements: the software renderer of LVGL is faster than a driver that draws with the CPU. */
+static emp_result_t select_device(bool accepts_cpu)
 {
     VkPhysicalDevice devices[DEVICES_MAX];
     uint32_t count = DEVICES_MAX;
@@ -218,7 +224,7 @@ static emp_result_t select_device(void)
     }
     unsigned int best_rating = 0;
     for (uint32_t i = 0; i < count; i++) {
-        const unsigned int rating = rate_device(devices[i]);
+        const unsigned int rating = rate_device(devices[i], accepts_cpu);
         if (rating > best_rating) {
             best_rating = rating;
             gpu.physical_device = devices[i];
@@ -315,7 +321,7 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
         result = start_instance(config->vulkan_validation);
     }
     if (result == EMP_OK) {
-        result = select_device();
+        result = select_device(config->renderer != EMP_RENDERER_AUTO);
     }
     if (result == EMP_OK) {
         result = make_device();

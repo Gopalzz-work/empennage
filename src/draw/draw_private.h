@@ -40,6 +40,9 @@ VkRect2D emp_draw_area(const lv_area_t *area);
 /* Adds the draw unit to LVGL. LVGL deletes it at its stop. */
 emp_result_t emp_draw_unit_start(void);
 
+/* The draw unit stays in LVGL, but it takes no draw tasks. */
+void emp_draw_unit_stop(void);
+
 /* --- Passes and the batch, in emp_draw_batch.c --- */
 
 /* bytes. Each vertex shader has one vec2 as its push constants: the size of one pixel of the image, if the image goes

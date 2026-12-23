@@ -27,6 +27,10 @@ typedef struct vulkan_spy {
     uint64_t wait_limit;          /* the time limit of the last vkAcquireNextImageKHR in nanoseconds */
     uint32_t present_modes;       /* bit n: the surface supports the VkPresentModeKHR n. */
     VkSwapchainCreateInfoKHR swapchain; /* the description of the newest swapchain, without its pointers */
+    unsigned int open_instances;  /* the instances that exist now */
+    unsigned int open_devices;    /* the devices that exist now */
+    unsigned int devices;         /* the calls of vkCreateDevice */
+    unsigned int surfaces;        /* the calls of a function that makes a surface */
 
     /* The test writes these members. */
     vulkan_spy_fault_t acquire; /* VK_TIMEOUT waits until the time limit of the call. */
@@ -36,6 +40,18 @@ typedef struct vulkan_spy {
     bool only_fifo; /* The surface has no other present mode. */
     bool only_srgb; /* The surface has only formats that convert the colors. */
     bool no_copy;   /* The images of a swapchain are not the destination of a copy. */
+
+    /* One Vulkan function returns an error, for example "vkCreateImage". The name of each function that makes a surface is
+     * "vkCreateSurface". NULL: no function. */
+    const char *failing_function;
+    vulkan_spy_fault_t failure;
+    unsigned int failure_skip; /* the number of calls before the first error */
+
+    bool old_instance;       /* The library supports only Vulkan 1.2. */
+    bool no_devices;         /* The system has a Vulkan library, but no device. */
+    bool no_graphics;        /* The devices cannot draw. */
+    bool cpu_device_first;   /* The first device in the list draws with the CPU. The app must not select it. */
+    const VkPhysicalDeviceType *device_type; /* the type of all devices. NULL: the real type */
 } vulkan_spy_t;
 
 /* The library exports this function as "emp_test_vulkan_spy". */

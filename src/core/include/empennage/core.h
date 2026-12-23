@@ -31,7 +31,9 @@ typedef enum emp_result {
 } emp_result_t;
 
 typedef enum emp_renderer {
-    EMP_RENDERER_AUTO = 0, /* Vulkan. If it is not available, the software renderer and a warning in the log. */
+    /* Vulkan with a GPU. If it is not available, the software renderer and a warning in the log. If Vulkan starts, but it
+     * cannot show images in the first window, emp_window_open changes to the software renderer. */
+    EMP_RENDERER_AUTO = 0,
     EMP_RENDERER_VULKAN,   /* Vulkan. If it is not available, emp_start returns an error. */
     EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL */
 } emp_renderer_t;

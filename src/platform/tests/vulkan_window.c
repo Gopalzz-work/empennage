@@ -33,7 +33,7 @@ unsigned int emp_test_log_count(emp_log_level_t level)
     return log_counts[level];
 }
 
-vulkan_spy_t *emp_test_start_vulkan_app(void)
+vulkan_spy_t *emp_test_load_vulkan_spy(void)
 {
     const char *path = getenv("EMP_TEST_VULKAN_SPY");
     emp_check(path != NULL, "CTest gives the path of the Vulkan library for tests");
@@ -54,6 +54,14 @@ vulkan_spy_t *emp_test_start_vulkan_app(void)
     emp_check(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11"), "SDL3 accepts the hint for X11");
 #endif
     emp_log_set(check_message, NULL);
+    return spy;
+}
+
+vulkan_spy_t *emp_test_start_vulkan_app(void)
+{
+    if (emp_test_load_vulkan_spy() == NULL) {
+        return NULL;
+    }
     const emp_result_t result =
         emp_start(&(emp_config_t){.renderer = EMP_RENDERER_VULKAN, .vulkan_validation = true});
     emp_check(result == EMP_OK, "the app starts with Vulkan");

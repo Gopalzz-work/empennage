@@ -2,7 +2,7 @@
  * with its windows. It can also act as a different system: a minimized window of Windows, a hidden window of Wayland, or a
  * driver with fewer functions. The validation layers see all real calls. */
 
-#include "vulkan_spy.h"
+#include "vulkan_faults.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -88,7 +88,11 @@ static bool use_fault(vulkan_spy_fault_t *fault)
 static VKAPI_ATTR VkResult VKAPI_CALL get_capabilities(VkPhysicalDevice device, VkSurfaceKHR surface,
                                                        VkSurfaceCapabilitiesKHR *capabilities)
 {
-    const VkResult result = real_capabilities(device, surface, capabilities);
+    VkResult result = VK_SUCCESS;
+    if (vulkan_fault("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", &result)) {
+        return result;
+    }
+    result = real_capabilities(device, surface, capabilities);
     if (spy.no_size) {
         capabilities->currentExtent = (VkExtent2D){0};
         capabilities->minImageExtent = (VkExtent2D){0};
@@ -103,6 +107,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL get_capabilities(VkPhysicalDevice device, 
 static VKAPI_ATTR VkResult VKAPI_CALL get_formats(VkPhysicalDevice device, VkSurfaceKHR surface, uint32_t *count,
                                                   VkSurfaceFormatKHR *formats)
 {
+    VkResult result = VK_SUCCESS;
+    if (vulkan_fault("vkGetPhysicalDeviceSurfaceFormatsKHR", &result)) {
+        return result;
+    }
     if (!spy.only_srgb) {
         return real_formats(device, surface, count, formats);
     }
@@ -116,7 +124,11 @@ static VKAPI_ATTR VkResult VKAPI_CALL get_formats(VkPhysicalDevice device, VkSur
 static VKAPI_ATTR VkResult VKAPI_CALL get_present_modes(VkPhysicalDevice device, VkSurfaceKHR surface, uint32_t *count,
                                                         VkPresentModeKHR *modes)
 {
-    const VkResult result = real_present_modes(device, surface, count, modes);
+    VkResult result = VK_SUCCESS;
+    if (vulkan_fault("vkGetPhysicalDeviceSurfacePresentModesKHR", &result)) {
+        return result;
+    }
+    result = real_present_modes(device, surface, count, modes);
     if (modes == NULL) {
         return result;
     }
@@ -136,7 +148,11 @@ static VKAPI_ATTR VkResult VKAPI_CALL get_present_modes(VkPhysicalDevice device,
 static VKAPI_ATTR VkResult VKAPI_CALL create_swapchain(VkDevice device, const VkSwapchainCreateInfoKHR *info,
                                                        const VkAllocationCallbacks *allocator, VkSwapchainKHR *swapchain)
 {
-    const VkResult result = real_create_swapchain(device, info, allocator, swapchain);
+    VkResult result = VK_SUCCESS;
+    if (vulkan_fault("vkCreateSwapchainKHR", &result)) {
+        return result;
+    }
+    result = real_create_swapchain(device, info, allocator, swapchain);
     if (result == VK_SUCCESS) {
         spy.swapchains++;
         spy.open_swapchains++;
@@ -244,7 +260,7 @@ static PFN_vkVoidFunction replace(const replacement_t *entries, size_t count, co
             return entries[i].function;
         }
     }
-    return real;
+    return vulkan_fault_replace(name, real);
 }
 
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL get_device_function(VkDevice device, const char *name)
@@ -255,7 +271,6 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL get_device_function(VkDevice dev
 
 /* The two functions that the library exports */
 VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance instance, const char *name);
-vulkan_spy_t *emp_test_vulkan_spy(void);
 
 VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance instance, const char *name)
 {

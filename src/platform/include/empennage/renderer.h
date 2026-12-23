@@ -17,7 +17,8 @@ typedef struct emp_renderer_info {
     bool dual_source_blending;  /* The GPU can draw subpixel text. */
 } emp_renderer_info_t;
 
-/* Writes the information to info. An app can use it to show that the slower software renderer is active.
+/* Writes the information to info. An app can use it to show that the slower software renderer is active. With
+ * EMP_RENDERER_AUTO, the renderer can change in the first emp_window_open. Thus ask after this call.
  * Returns EMP_ERROR_NOT_STARTED before emp_start. */
 emp_result_t emp_renderer_info(emp_renderer_info_t *info);
 

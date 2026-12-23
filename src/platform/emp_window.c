@@ -22,10 +22,16 @@ static unsigned int callback_depth;
 static bool stopping; /* All windows close, and no new window can open. */
 static void (*requested_stop)(void); /* Runs after the last callback. NULL: no callback called emp_stop. */
 static emp_display_setup_fn_t display_setup;
+static emp_renderer_fallback_fn_t renderer_fallback;
 
 void emp_platform_set_display_setup(emp_display_setup_fn_t setup)
 {
     display_setup = setup;
+}
+
+void emp_platform_set_renderer_fallback(emp_renderer_fallback_fn_t fallback)
+{
+    renderer_fallback = fallback;
 }
 
 bool emp_window_is_open(const emp_window_t *window)
@@ -190,6 +196,17 @@ static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *d
     return result;
 }
 
+/* Returns true if a different renderer runs now. All windows use the same renderer, thus it can change only if none is open. */
+static bool replace_renderer(emp_result_t error)
+{
+    const emp_renderer_fallback_fn_t fallback = renderer_fallback;
+    if (fallback == NULL || emp_windows_any_open() || (error != EMP_ERROR_NOT_SUPPORTED && error != EMP_ERROR_GPU)) {
+        return false;
+    }
+    renderer_fallback = NULL;
+    return fallback(error) == EMP_OK;
+}
+
 emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **window)
 {
     const emp_result_t check = emp_check_ui_call();
@@ -223,7 +240,10 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
         .on_close = used.on_close,
         .user_data = used.user_data,
     };
-    const emp_result_t result = open_window(place, &used);
+    emp_result_t result = open_window(place, &used);
+    if (result != EMP_OK && replace_renderer(result)) {
+        result = open_window(place, &used);
+    }
     if (result != EMP_OK) {
         *place = (emp_window_t){0};
         return result;
