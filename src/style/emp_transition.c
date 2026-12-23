@@ -9,11 +9,13 @@
 #include "style_private.h"
 
 #include <emp_internal/memory.h>
+#include <emp_internal/system.h>
 
 #include <math.h>
 #include <string.h>
 
-enum { TICK_TIME = 10 }; /* milliseconds between two changes of the values */
+/* Milliseconds between two changes of the values, if the monitor is not known. A frame of the testkit has this time. */
+enum { DEFAULT_PERIOD = 10 };
 
 /* --- The properties that can change smoothly --- */
 
@@ -294,6 +296,7 @@ typedef struct run {
 static run_t *first_run;
 static size_t active_count;
 static lv_timer_t *timer; /* It is paused if no transition runs. */
+static uint32_t timer_period;
 
 static run_t *find_run(const lv_obj_t *widget, lv_part_t part)
 {
@@ -305,6 +308,17 @@ static run_t *find_run(const lv_obj_t *widget, lv_part_t part)
         run = run->next;
     }
     return run;
+}
+
+/* The monitor of the fastest window can change during a transition. */
+static void update_period(void)
+{
+    const uint32_t frame_period = emp_system_frame_period();
+    const uint32_t period = frame_period != 0U ? frame_period : (uint32_t)DEFAULT_PERIOD;
+    if (period != timer_period) {
+        timer_period = period;
+        lv_timer_set_period(timer, period);
+    }
 }
 
 /* Returns NULL if there is no memory. */
@@ -327,6 +341,7 @@ static run_t *start_run(lv_obj_t *widget, lv_part_t part)
     run->part = part;
     (void)memset(run->tracks, 0, sizeof(run->tracks));
     if (active_count == 0U) {
+        update_period();
         lv_timer_reset(timer);
         lv_timer_resume(timer);
     }
@@ -517,6 +532,7 @@ static void move_run(run_t *run)
 static void move_all(lv_timer_t *used_timer)
 {
     (void)used_timer;
+    update_period();
     for (run_t *run = first_run; run != NULL; run = run->next) {
         if (run->widget != NULL) {
             move_run(run);
@@ -551,7 +567,8 @@ void emp_transition_stop_all(void)
 
 emp_result_t emp_transitions_start(void)
 {
-    timer = lv_timer_create(move_all, TICK_TIME, NULL);
+    timer_period = DEFAULT_PERIOD;
+    timer = lv_timer_create(move_all, timer_period, NULL);
     if (timer == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }

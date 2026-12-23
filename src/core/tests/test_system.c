@@ -81,6 +81,10 @@ int main(void)
     emp_check(!emp_system_reduced_motion(), "the motion setting can change");
     emp_system_set_reduced_motion(true);
     emp_check(emp_system_reduced_motion(), "the motion setting stays available");
+    emp_check(emp_system_frame_period() == 0U, "without a window, the time between two frames is not known");
+    emp_system_set_frame_period(7);
+    emp_check(emp_system_frame_period() == 7U, "the time between two frames stays available");
     emp_check(emp_stop() == EMP_OK, "the stop succeeds");
+    emp_check(!emp_system_reduced_motion() && emp_system_frame_period() == 0U, "the facts end with the app");
     return emp_check_exit_code();
 }

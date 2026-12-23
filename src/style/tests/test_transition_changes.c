@@ -2,6 +2,7 @@
 
 #include "transition_check.h"
 
+#include <emp_internal/system.h>
 #include <empennage/testkit.h>
 #include <stddef.h>
 
@@ -105,6 +106,42 @@ static void check_block_without_transition(void)
               "only the opacity has a transition now");
     run(100);
     emp_check(lv_obj_get_style_opa_layered(widget, LV_PART_MAIN) == 255, "the opacity is complete");
+    lv_obj_clean(emp_test_screen());
+}
+
+/* --- The monitor --- */
+
+/* Returns the number of different values in this time. */
+static int count_steps(const lv_obj_t *widget, uint32_t milliseconds)
+{
+    int count = 0;
+    for (uint32_t time = 0; time < milliseconds; time += 10U) {
+        const int32_t old_value = red(widget);
+        run(10);
+        count += red(widget) != old_value ? 1 : 0;
+    }
+    return count;
+}
+
+/* The values follow the frames of the monitor, but the time of the transition stays the same. */
+static void check_frame_period(void)
+{
+    static const emp_style_t style = {.bg = EMP_RGB(0x000000), .transition = EMP_TRANSITION_COLORS, .duration = 400,
+                                      .ease = EMP_EASE_LINEAR, .hover = {.bg = EMP_RGB(0xC80000)}};
+    lv_obj_t *widget = add_widget(&style);
+    lv_obj_add_state(widget, LV_STATE_HOVERED);
+    emp_check(count_steps(widget, 100) == 10, "without a monitor, a value changes each 10 ms");
+    emp_system_set_frame_period(20);
+    run(10); /* The next frame reads the new period. */
+    emp_check(count_steps(widget, 100) == 5 && red(widget) == 105, "a slower monitor gets fewer values");
+    emp_system_set_frame_period(10);
+    run(20);
+    emp_check(count_steps(widget, 100) == 10 && red(widget) == 165, "a faster monitor gets more values");
+    emp_system_set_frame_period(30);
+    run(10);
+    emp_check(count_steps(widget, 60) == 2 && red(widget) == 200, "the end does not depend on the monitor");
+    check_idle();
+    emp_system_set_frame_period(0);
     lv_obj_clean(emp_test_screen());
 }
 
@@ -295,6 +332,7 @@ int main(void)
     check_no_jump();
     check_other_state();
     check_block_without_transition();
+    check_frame_period();
     check_first_frame();
     check_new_style();
     check_new_scale();
