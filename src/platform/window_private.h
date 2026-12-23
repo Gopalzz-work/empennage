@@ -32,7 +32,7 @@ typedef struct emp_keyboard {
     uint32_t key;            /* The key that the device reports to LVGL */
     bool pressed;
     bool enter_pressed;
-    lv_obj_t *enter_widget; /* The widget that received the Enter key. It can be deleted: compare only the pointer. */
+    lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
 } emp_keyboard_t;
 
 struct SDL_Window;
