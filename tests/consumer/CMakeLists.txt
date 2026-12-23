@@ -47,3 +47,9 @@ enable_testing()
 add_test(NAME consumer COMMAND consumer)
 # The app opens no window. With this driver of SDL3, the test does not need a monitor.
 set_tests_properties(consumer PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+
+# EMP_BUILD_DEVTOOLS is off, as in each app that does not set it.
+add_test(NAME no_devtools COMMAND ${CMAKE_COMMAND}
+  -D "LIBRARY=$<TARGET_FILE:empennage>"
+  -D "APP=$<TARGET_FILE:consumer>"
+  -P "${CMAKE_CURRENT_SOURCE_DIR}/check_no_devtools.cmake")
