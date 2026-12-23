@@ -80,7 +80,12 @@ if(WIN32)
     MODULE platform
     SOURCES test_real_clipboard.c real_window.c other_program_win32.c
     LIBRARIES SDL3::SDL3)
-  list(APPEND window_tests platform_real_clipboard)
+  emp_add_test(platform_drag
+    WINDOW
+    MODULE platform
+    SOURCES test_drag_win32.c real_window.c test_thread.c
+    LIBRARIES SDL3::SDL3)
+  list(APPEND window_tests platform_real_clipboard platform_drag)
 elseif(X11_FOUND)
   emp_add_test(platform_real_clipboard
     WINDOW
