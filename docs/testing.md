@@ -73,6 +73,7 @@ Most tests use the windowless app. Only these tests of the platform module open 
 | `platform_real_windows` | `EMP_WINDOWS_MAX` windows show their own UI, get only their own events and close in different orders. |
 | `platform_real_clipboard` | The app exchanges text with a different program. Invalid text and an image do not damage the app. |
 | `platform_event_loop` | An animation draws more than 40 frames in one second. An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
+| `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 
 What each system proves:
@@ -100,6 +101,26 @@ No test can change the monitor of a window. Do these steps on Windows with two m
 4. Put a window at the left edge with Win+Left, then use Win+Shift+Right. It fills one half of the other monitor.
 5. Change the scale of a monitor in the Windows settings while a window is open.
 6. If the monitors have different frequencies, move an animation to the faster monitor. It becomes smoother.
+
+## Tests with more than one thread
+
+The CI job `linux-clang-tsan` runs the tests of the message queue with the thread sanitizer. To run them on your computer:
+
+```sh
+cmake --preset linux-clang-tsan
+cmake --build --preset linux-clang-tsan
+ctest --preset linux-clang-tsan -R "platform_messages|platform_wrong_thread"
+```
+
+| Test | What it proves |
+| --- | --- |
+| `platform_messages` | Several threads send messages at the same time. Each accepted message runs one time, in the order of its thread. Threads that send during `emp_start` and `emp_stop` lose no accepted message. |
+| `platform_messages_window` | The wake of the event loop. See the table above. |
+| `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
+
+- A new test with threads must be in the `tests` value of this job in `ci.yml`.
+- The sanitizer reports no false errors of SDL3, mimalloc or the system libraries, thus there is no list of ignored errors. If you must add one, give the reason for each line.
+- **Threads in a test:** use `src/platform/tests/test_thread.h` for a thread that runs during `emp_stop`. `emp_stop` also stops SDL3, and `SDL_WaitThread` then returns before the thread ends. Such a thread must not call SDL3.
 
 ## Golden images
 

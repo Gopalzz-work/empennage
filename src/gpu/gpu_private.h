@@ -5,6 +5,7 @@
 
 #include <emp_internal/gpu.h>
 #include <emp_internal/gpu_heap.h>
+#include <emp_internal/gpu_memory.h>
 
 /* --- Vulkan functions, in emp_gpu_functions.c --- */
 
@@ -38,6 +39,7 @@ typedef struct emp_gpu_functions {
     PFN_vkCreateSemaphore CreateSemaphore;
     PFN_vkDestroySemaphore DestroySemaphore;
     PFN_vkWaitSemaphores WaitSemaphores;
+    PFN_vkGetSemaphoreCounterValue GetSemaphoreCounterValue;
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkDestroyCommandPool DestroyCommandPool;
     PFN_vkResetCommandPool ResetCommandPool;
@@ -47,6 +49,7 @@ typedef struct emp_gpu_functions {
     PFN_vkAllocateMemory AllocateMemory;
     PFN_vkFreeMemory FreeMemory;
     PFN_vkMapMemory MapMemory;
+    PFN_vkInvalidateMappedMemoryRanges InvalidateMappedMemoryRanges;
     PFN_vkCreateBuffer CreateBuffer;
     PFN_vkDestroyBuffer DestroyBuffer;
     PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements;
@@ -57,6 +60,15 @@ typedef struct emp_gpu_functions {
     PFN_vkBindImageMemory BindImageMemory;
     PFN_vkCreateImageView CreateImageView;
     PFN_vkDestroyImageView DestroyImageView;
+    PFN_vkCreateSampler CreateSampler;
+    PFN_vkDestroySampler DestroySampler;
+    PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
+    PFN_vkDestroyDescriptorSetLayout DestroyDescriptorSetLayout;
+    PFN_vkCreateDescriptorPool CreateDescriptorPool;
+    PFN_vkDestroyDescriptorPool DestroyDescriptorPool;
+    PFN_vkAllocateDescriptorSets AllocateDescriptorSets;
+    PFN_vkFreeDescriptorSets FreeDescriptorSets;
+    PFN_vkUpdateDescriptorSets UpdateDescriptorSets;
     PFN_vkCreateShaderModule CreateShaderModule;
     PFN_vkDestroyShaderModule DestroyShaderModule;
     PFN_vkCreatePipelineLayout CreatePipelineLayout;
@@ -66,11 +78,14 @@ typedef struct emp_gpu_functions {
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
     PFN_vkCmdClearColorImage CmdClearColorImage;
     PFN_vkCmdCopyImageToBuffer CmdCopyImageToBuffer;
+    PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage;
+    PFN_vkCmdCopyImage CmdCopyImage;
     PFN_vkCmdBeginRendering CmdBeginRendering;
     PFN_vkCmdEndRendering CmdEndRendering;
     PFN_vkCmdSetViewport CmdSetViewport;
     PFN_vkCmdSetScissor CmdSetScissor;
     PFN_vkCmdBindPipeline CmdBindPipeline;
+    PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets;
     PFN_vkCmdBindVertexBuffers CmdBindVertexBuffers;
     PFN_vkCmdPushConstants CmdPushConstants;
 } emp_gpu_functions_t;
@@ -131,18 +146,22 @@ emp_result_t emp_gpu_commands_wait(const emp_gpu_commands_t *commands);
 /* Waits for all submissions. */
 emp_result_t emp_gpu_wait(void);
 
+/* Returns the number of the last submission, or 0. */
+uint64_t emp_gpu_last_submission(void);
+
+/* Writes the number of the last submission that the GPU completed. It does not wait. */
+emp_result_t emp_gpu_completed_submission(uint64_t *submission);
+
 /* --- Memory, in emp_gpu_memory.c --- */
 
-typedef enum emp_gpu_memory_kind {
-    EMP_GPU_MEMORY_IMAGE, /* memory of the GPU */
-    EMP_GPU_MEMORY_BUFFER /* memory that the CPU can also read and write */
-} emp_gpu_memory_kind_t;
+/* Reads the memory types of the device. */
+void emp_gpu_memory_start(void);
 
 /* A range of one of the large blocks */
 typedef struct emp_gpu_memory {
     VkDeviceMemory memory; /* VK_NULL_HANDLE: no range */
     VkDeviceSize offset;
-    void *data; /* the address for the CPU, or NULL for the kind EMP_GPU_MEMORY_IMAGE */
+    void *data; /* the address for the CPU. An image does not use it. */
     size_t block;
     emp_gpu_range_t range;
 } emp_gpu_memory_t;
@@ -153,7 +172,10 @@ emp_result_t emp_gpu_memory_take(const VkMemoryRequirements *requirements, emp_g
 /* The GPU must not use the memory. */
 void emp_gpu_memory_release(emp_gpu_memory_t *memory);
 
-/* Gives all blocks back to Vulkan. */
+/* Makes the data that the GPU wrote visible to the CPU. Only a range of the kind EMP_GPU_MEMORY_READ needs it. */
+emp_result_t emp_gpu_memory_invalidate(const emp_gpu_memory_t *memory);
+
+/* Gives all blocks back to Vulkan. A debug build first writes each range that was not released to the log. */
 void emp_gpu_memory_stop(void);
 
 typedef struct emp_gpu_buffer {
@@ -161,7 +183,10 @@ typedef struct emp_gpu_buffer {
     emp_gpu_memory_t memory;
 } emp_gpu_buffer_t;
 
-/* All bytes of buffer must be 0. After an error, the caller also calls emp_gpu_buffer_destroy. */
+/* Makes a buffer. It does not wait for the GPU and records no commands. Thus the caller can make one at any time, also in
+ * a pass and while the GPU uses older buffers. To destroy a buffer, the caller first waits for the GPU.
+ * The CPU writes the buffer. If usage is only VK_BUFFER_USAGE_TRANSFER_DST_BIT, the CPU reads the buffer.
+ * All bytes of buffer must be 0. After an error, the caller also calls emp_gpu_buffer_destroy. */
 emp_result_t emp_gpu_buffer_create(VkDeviceSize size, VkBufferUsageFlags usage, emp_gpu_buffer_t *buffer);
 void emp_gpu_buffer_destroy(emp_gpu_buffer_t *buffer);
 
@@ -174,11 +199,16 @@ typedef struct emp_gpu_image {
     emp_gpu_memory_t memory;
     uint32_t width;
     uint32_t height;
+    VkFormat format;
     /* The last use in the recorded commands. The next barrier waits for it. */
     VkImageLayout layout;
     VkPipelineStageFlags2 stages;
     VkAccessFlags2 access;
 } emp_gpu_image_t;
+
+/* Returns the number of bytes of one pixel, or 0 if Empennage does not support the format. Each device with Vulkan 1.3
+ * can filter the supported formats, draw into them and blend them. */
+uint32_t emp_gpu_pixel_size(VkFormat format);
 
 /* All bytes of image must be 0. After an error, the caller also calls emp_gpu_image_destroy. */
 emp_result_t emp_gpu_image_create(uint32_t width, uint32_t height, VkFormat format, VkImageUsageFlags usage,
@@ -191,8 +221,79 @@ void emp_gpu_image_destroy(emp_gpu_image_t *image);
 void emp_gpu_image_use(VkCommandBuffer commands, emp_gpu_image_t *image, VkImageLayout layout,
                        VkPipelineStageFlags2 stages, VkAccessFlags2 access);
 
-/* Waits for the GPU and copies the image to pixels, with 4 bytes for each pixel. */
+/* Records the use as a texture of a fragment shader. Each texture with content has this use between two functions. */
+void emp_gpu_image_end_use(VkCommandBuffer commands, emp_gpu_image_t *image);
+
+/* Records that all pixels become transparent. The memory of a new image contains old data. */
+void emp_gpu_image_clear(VkCommandBuffer commands, emp_gpu_image_t *image);
+
+/* Waits for the GPU and copies the image to pixels, without padding between the rows. No frame is active. */
 emp_result_t emp_gpu_image_read(emp_gpu_image_t *image, void *pixels, size_t size);
+
+/* --- Uploads, in emp_gpu_upload.c --- */
+
+/* The functions of a start return an error, and the caller then calls the function of the stop. The stop needs the
+ * device, and it waits for the GPU. */
+emp_result_t emp_gpu_upload_start(void);
+void emp_gpu_upload_stop(void);
+
+/* Selects the command buffer of the active frame for the work outside a pass. NULL: no frame is active. */
+void emp_gpu_upload_set_frame(VkCommandBuffer commands);
+
+/* Tells this file if a pass of the frame is active. */
+void emp_gpu_upload_set_pass(bool active);
+
+/* Writes the command buffer for work outside a pass. In a pass, it returns EMP_ERROR_INVALID_ARGUMENT. */
+emp_result_t emp_gpu_upload_commands(VkCommandBuffer *commands);
+
+/* Gives the work that was recorded without a frame to the GPU. Call it before the submission of a frame. */
+emp_result_t emp_gpu_upload_submit(void);
+
+/* As emp_gpu_upload_submit, then waits for the GPU. No frame is active. */
+emp_result_t emp_gpu_upload_finish(void);
+
+/* Returns the number of the submission that contains the work until now. */
+uint64_t emp_gpu_upload_submission(void);
+
+/* Memory for one upload */
+typedef struct emp_gpu_upload {
+    VkCommandBuffer commands; /* The caller records its copy here. */
+    VkBuffer buffer;
+    VkDeviceSize offset;
+    unsigned char *data; /* The caller writes the pixels here before it calls a different function. */
+} emp_gpu_upload_t;
+
+/* Reserves size bytes until the GPU completed the copy. */
+emp_result_t emp_gpu_upload_begin(size_t size, emp_gpu_upload_t *upload);
+
+/* --- Textures, in emp_gpu_texture.c --- */
+
+struct emp_gpu_texture {
+    emp_gpu_image_t image;
+    VkDescriptorSet set;
+    bool render_target;
+    /* Only for a destroyed texture */
+    uint64_t last_submission; /* the last one that can use the texture */
+    emp_gpu_texture_t *next;
+};
+
+/* As emp_gpu_upload_start and emp_gpu_upload_stop */
+emp_result_t emp_gpu_textures_start(void);
+void emp_gpu_textures_stop(void);
+
+/* Returns the layout of descriptor set 0, which each pipeline layout contains. */
+const VkDescriptorSetLayout *emp_gpu_texture_set_layout(void);
+
+/* Releases the destroyed textures that the GPU does not use now. It does not wait. */
+emp_result_t emp_gpu_textures_release_unused(void);
+
+/* Makes a texture without content transparent. The caller then replaces all pixels in the area replaced. If this is the
+ * full texture, the function does nothing. */
+void emp_gpu_texture_prepare(VkCommandBuffer commands, emp_gpu_texture_t *texture, VkRect2D replaced);
+
+/* As emp_gpu_copy, from any image. The caller records the next use of the source. */
+emp_result_t emp_gpu_texture_copy_image(VkCommandBuffer commands, emp_gpu_image_t *source, VkRect2D area,
+                                        emp_gpu_texture_t *destination);
 
 /* --- Pipelines, in emp_gpu_pipeline.c --- */
 
