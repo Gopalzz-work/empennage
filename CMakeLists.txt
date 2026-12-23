@@ -12,6 +12,9 @@ include(cmake/EmpCompiler.cmake)
 include(cmake/EmpDependencies.cmake)
 include(cmake/EmpModule.cmake)
 
+if(PROJECT_IS_TOP_LEVEL AND CMAKE_GENERATOR MATCHES "Visual Studio")
+  add_compile_options(/MP6) # Without this option, Visual Studio compiles the files of a library one by one.
+endif()
 emp_enable_sanitizers()
 emp_add_dependencies()
 
