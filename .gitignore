@@ -1,0 +1,8 @@
+# Build folders
+/build/
+/out/
+/.cache/
+/CMakeUserPresets.json
+
+# Claude Code personal settings of this project
+.claude/settings.local.json
