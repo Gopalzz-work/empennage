@@ -91,7 +91,7 @@ Each of these tickets has its own file and one connection point:
 | --- | --- |
 | #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
-| #9 Themes | `emp_style_set_tokens` only copies the values. Then call `emp_sheet_fill` for each sheet (`emp_sheet_first` and `next`) and `lv_obj_report_style_change(NULL)` one time. |
+| #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
 | #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
 
@@ -107,7 +107,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
 | #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
-| #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
+| #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
@@ -135,4 +135,5 @@ Notes for these tickets:
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period is `LV_DEF_REFR_PERIOD`, 33 ms by default.
 - **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
 - **Draw unit (#24):** the unit takes each draw task, but it draws only a fill without a radius and without a gradient. `emp_draw_box.c` collects boxes and draws them with one command. A second pipeline must call `emp_draw_boxes_flush` first, so that the order of overlapping items does not change. `emp_draw_unit.c` is the only file that includes a private LVGL header. After version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). A draw unit there has one function for each shape, with a layer, a clip area, a descriptor and an area. Thus the CI job for the newest LVGL code cannot compile this file. Give the functions of the shapes the same arguments, so that a later version changes only this file.
-- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.
+- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. `theme_contrast` checks the colors with the formula of WCAG 2.2. A new color token needs a pair in that test. `emp_theme_light` must set each value, because it completes all other themes. It uses `EMP_ZERO` for 0, thus a reader of `emp_theme_tokens` must handle `EMP_ZERO`.
+- **Window background (#9):** a new screen has the background of the LVGL theme, which does not follow the Empennage theme. Apply a style with `EMP_BACKGROUND` and `EMP_FOREGROUND` to the screen.
