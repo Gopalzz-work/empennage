@@ -4,3 +4,8 @@ emp_add_test(component_accessibility MODULE component SOURCES test_accessibility
 emp_add_test(component_button MODULE component SOURCES test_button.c)
 emp_add_test(component_button_click MODULE component SOURCES test_button_click.c)
 emp_add_test(component_button_images MODULE component SOURCES test_button_images.c state_table.c)
+emp_add_test(component_dialog MODULE component SOURCES test_dialog.c dialog_tools.c)
+emp_add_test(component_dialog_callbacks MODULE component SOURCES test_dialog_callbacks.c dialog_tools.c)
+emp_add_test(component_dialog_images MODULE component SOURCES test_dialog_images.c dialog_tools.c)
+emp_add_test(component_dialog_input MODULE component SOURCES test_dialog_input.c dialog_tools.c)
+emp_add_test(component_focus_join MODULE component SOURCES test_focus_join.c dialog_tools.c)
