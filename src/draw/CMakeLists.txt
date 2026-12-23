@@ -3,6 +3,9 @@ emp_add_module(draw
     emp_draw_batch.c
     emp_draw_box.c
     emp_draw_color.c
+    emp_draw_image.c
+    emp_draw_image_source.c
+    emp_draw_image_store.c
     emp_draw_line.c
     emp_draw_unit.c
     emp_vulkan_driver.c

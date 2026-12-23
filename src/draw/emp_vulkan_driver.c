@@ -34,6 +34,7 @@ static display_t *find_display(const lv_display_t *display)
 
 static void stop(void)
 {
+    emp_draw_images_stop();
     emp_draw_lines_stop();
     emp_draw_boxes_stop();
     emp_gpu_stop();
@@ -51,6 +52,9 @@ static emp_result_t start(const emp_config_t *config)
     }
     if (result == EMP_OK) {
         result = emp_draw_lines_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_images_start();
     }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */
@@ -117,6 +121,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     }
     if (lv_display_flush_is_last(display)) {
         emp_draw_batch_end();
+        emp_draw_image_store_end();
         /* A frame that did not begin has no command buffer. */
         if (state->in_frame && state->frame.gpu.commands != NULL) {
             const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);

@@ -29,6 +29,8 @@ static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
         return emp_draw_border(frame, task->draw_dsc, &task->area, &task->clip_area);
     case LV_DRAW_TASK_TYPE_BOX_SHADOW:
         return emp_draw_box_shadow(frame, task->draw_dsc, &task->area, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_IMAGE:
+        return emp_draw_image(frame, task->draw_dsc, &task->area, &task->clip_area);
     case LV_DRAW_TASK_TYPE_LINE:
         return emp_draw_line(frame, task->draw_dsc, &task->clip_area);
     case LV_DRAW_TASK_TYPE_ARC:
@@ -85,6 +87,14 @@ static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
     return count;
 }
 
+/* LVGL sends an event with the source when the app calls lv_image_cache_drop. */
+static void handle_event(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_INVALIDATE_AREA) {
+        emp_draw_forget_image(lv_event_get_param(event));
+    }
+}
+
 emp_result_t emp_draw_unit_start(void)
 {
     reported_types = 0;
@@ -95,5 +105,6 @@ emp_result_t emp_draw_unit_start(void)
     unit->name = "Empennage Vulkan";
     unit->evaluate_cb = evaluate;
     unit->dispatch_cb = dispatch;
+    unit->event_cb = handle_event;
     return EMP_OK;
 }

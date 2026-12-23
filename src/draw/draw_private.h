@@ -117,4 +117,64 @@ bool emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, cons
 bool emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip);
 bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip);
 
+/* --- Images, in emp_draw_image.c --- */
+
+/* An image in a part of a texture. The colors are multiplied by their alpha. */
+typedef struct emp_draw_pixels {
+    const emp_gpu_texture_t *texture;
+    uint32_t x;
+    uint32_t y;
+    uint32_t width;
+    uint32_t height;
+    bool has_color; /* false: only the alpha is valid. The image gets the color of the LVGL descriptor. */
+} emp_draw_pixels_t;
+
+emp_result_t emp_draw_images_start(void);
+void emp_draw_images_stop(void);
+
+bool emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+                    const lv_area_t *clip);
+
+/* As emp_draw_image, for pixels that are already in a texture. The function does not use the source in the descriptor. */
+bool emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, const lv_draw_image_dsc_t *image,
+                     const lv_area_t *area, const lv_area_t *clip);
+
+/* --- The textures of the images, in emp_draw_image_store.c --- */
+
+/* Returns the pixels of an image source of LVGL, or NULL after an error. The function reads the source only if it is
+ * necessary, and it ends and resumes the pass to write the texture. The result is valid until the next call.
+ *
+ * The pixels in the texture are valid until one of these events:
+ *   - The app calls lv_image_cache_drop for the source, or for all sources.
+ *   - The descriptor of a variable has a different size, format or data address.
+ *   - can_change is true, and a new frame starts. The app can change these pixels at any time.
+ * The store removes the images with the oldest use if it is full. */
+const emp_draw_pixels_t *emp_draw_find_image(emp_draw_frame_t *frame, const void *source, bool can_change);
+
+/* The next use of the source reads it again. NULL: all sources. The memory of the source can be gone already. */
+void emp_draw_forget_image(const void *source);
+
+/* Call it at the end of each frame. It releases the memory of images that are not valid. */
+void emp_draw_image_store_end(void);
+
+void emp_draw_image_store_stop(void);
+
+/* --- Image sources, in emp_draw_image_source.c --- */
+
+/* The pixels of an image source, with 4 bytes red, green, blue and alpha for each pixel. The colors are multiplied by
+ * their alpha. */
+typedef struct emp_draw_source_pixels {
+    const uint8_t *bytes; /* without padding between the rows */
+    uint32_t width;
+    uint32_t height;
+    bool has_color; /* as in emp_draw_pixels_t */
+} emp_draw_source_pixels_t;
+
+/* Reads a file or a variable with the image decoders of LVGL. Returns false if LVGL cannot read it, or if the renderer
+ * does not support its color format. The bytes are valid until the next call or emp_draw_release_source_pixels. */
+bool emp_draw_read_source(const void *source, emp_draw_source_pixels_t *pixels);
+
+/* Releases the memory for the bytes. */
+void emp_draw_release_source_pixels(void);
+
 #endif
