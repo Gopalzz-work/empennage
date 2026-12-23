@@ -1,33 +1,180 @@
-#include <emp_internal/vulkan_driver.h>
+/* The Vulkan renderer. LVGL calculates the changed areas (direct mode), and the image of each display stays on the GPU. */
 
-static emp_result_t start(const emp_config_t *config)
+#include "draw_private.h"
+
+#include <emp_internal/vulkan_driver.h>
+#include <empennage/limits.h>
+
+enum { AREAS_MAX = 32 }; /* LVGL has the same limit for the changed areas of a frame. */
+
+typedef struct display {
+    lv_display_t *display; /* NULL: this place is free. */
+    emp_gpu_target_t *target;
+    emp_draw_frame_t frame;
+    bool in_frame;
+    bool in_pass;
+    emp_result_t result; /* the result of the last frame */
+    VkRect2D changed[AREAS_MAX];
+    uint32_t changed_count;
+} display_t;
+
+static display_t displays[EMP_WINDOWS_MAX];
+
+/* For NULL, it returns a free place. */
+static display_t *find_display(const lv_display_t *display)
 {
-    (void)config;
-    return EMP_ERROR_NOT_SUPPORTED;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        if (displays[i].display == display) {
+            return &displays[i];
+        }
+    }
+    return NULL;
 }
+
+/* --- Start and stop --- */
 
 static void stop(void)
 {
+    emp_draw_boxes_stop();
+    emp_gpu_stop();
+}
+
+static emp_result_t start(const emp_config_t *config)
+{
+    emp_result_t result = emp_gpu_start(config);
+    if (result != EMP_OK) {
+        return result;
+    }
+    result = emp_draw_boxes_start();
+    if (result == EMP_OK) {
+        /* LVGL has no function that removes a draw unit, thus this step is the last one. */
+        result = emp_draw_unit_start();
+    }
+    if (result != EMP_OK) {
+        stop();
+    }
+    return result;
+}
+
+/* --- Frames --- */
+
+VkRect2D emp_draw_area(const lv_area_t *area)
+{
+    return (VkRect2D){
+        .offset = {area->x1, area->y1},
+        .extent = {(uint32_t)lv_area_get_width(area), (uint32_t)lv_area_get_height(area)},
+    };
+}
+
+/* A failed frame returns the same error until its end. */
+static emp_result_t begin_frame(display_t *state)
+{
+    if (state->in_frame) {
+        return state->result;
+    }
+    state->in_frame = true;
+    state->changed_count = 0;
+    state->frame.width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
+    state->frame.height = (uint32_t)lv_display_get_vertical_resolution(state->display);
+    state->result =
+        emp_gpu_frame_begin(state->target, state->frame.width, state->frame.height, &state->frame.gpu);
+    /* If the content is lost, the display is new or has a new size. LVGL then draws all of it. */
+    return state->result;
+}
+
+emp_draw_frame_t *emp_draw_frame(lv_display_t *display, const lv_area_t *area)
+{
+    display_t *state = display != NULL ? find_display(display) : NULL;
+    if (state == NULL || begin_frame(state) != EMP_OK) {
+        return NULL;
+    }
+    if (!state->in_pass) {
+        state->result = emp_gpu_pass_begin(&state->frame.gpu, NULL, emp_draw_area(area), false);
+        state->in_pass = state->result == EMP_OK;
+    }
+    return state->in_pass ? &state->frame : NULL;
+}
+
+/* LVGL calls it at the end of each changed area. */
+static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
+{
+    (void)pixels;
+    display_t *state = find_display(display);
+    if (state->in_pass) {
+        emp_draw_boxes_flush(&state->frame);
+        emp_gpu_pass_end(&state->frame.gpu);
+        state->in_pass = false;
+    }
+    if (state->changed_count < AREAS_MAX) {
+        state->changed[state->changed_count] = emp_draw_area(area);
+        state->changed_count++;
+    }
+    if (lv_display_flush_is_last(display)) {
+        /* A frame that did not begin has no command buffer. */
+        if (state->in_frame && state->frame.gpu.commands != NULL) {
+            const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);
+            state->result = state->result == EMP_OK ? result : state->result;
+        }
+        state->in_frame = false;
+    }
+    lv_display_flush_ready(display);
+}
+
+/* --- Displays --- */
+
+/* LVGL needs the address and the size of an image, but only its software renderer uses the pixels. The drivers of LVGL
+ * for OpenGL do the same. */
+static void set_size(lv_display_t *display)
+{
+    static uint32_t no_pixels;
+    const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(display);
+    const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(display);
+    lv_display_set_buffers(display, &no_pixels, NULL, width * height * 4U, LV_DISPLAY_RENDER_MODE_DIRECT);
+}
+
+static void change_size(lv_event_t *event)
+{
+    set_size(lv_event_get_target(event));
 }
 
 static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
 {
-    (void)display;
-    (void)window;
-    return EMP_ERROR_NOT_SUPPORTED;
+    display_t *state = find_display(NULL);
+    if (state == NULL) {
+        return EMP_ERROR_LIMIT_REACHED;
+    }
+    emp_gpu_target_t *target = NULL;
+    const emp_result_t result = emp_gpu_target_create(window, &target);
+    if (result != EMP_OK) {
+        return result;
+    }
+    if (lv_display_add_event_cb(display, change_size, LV_EVENT_RESOLUTION_CHANGED, NULL) == NULL) {
+        emp_gpu_target_destroy(target);
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    *state = (display_t){.display = display, .target = target};
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_XRGB8888);
+    lv_display_set_flush_cb(display, flush);
+    set_size(display);
+    return EMP_OK;
 }
 
 static void remove_display(lv_display_t *display)
 {
-    (void)display;
+    display_t *state = display != NULL ? find_display(display) : NULL;
+    if (state != NULL) {
+        emp_gpu_target_destroy(state->target);
+        *state = (display_t){0};
+    }
 }
 
 static emp_result_t read_frame(lv_display_t *display, uint8_t *pixels, size_t size)
 {
-    (void)display;
-    (void)pixels;
-    (void)size;
-    return EMP_ERROR_NOT_SUPPORTED;
+    const display_t *state = display != NULL ? find_display(display) : NULL;
+    if (state == NULL) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return state->result == EMP_OK ? emp_gpu_target_read(state->target, pixels, size) : state->result;
 }
 
 static emp_result_t simulate_reset(void)
@@ -37,7 +184,7 @@ static emp_result_t simulate_reset(void)
 
 static void get_info(emp_renderer_info_t *info)
 {
-    *info = (emp_renderer_info_t){.renderer = EMP_RENDERER_VULKAN};
+    emp_gpu_get_info(info);
 }
 
 const emp_render_driver_t emp_vulkan_driver = {
