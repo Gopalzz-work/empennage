@@ -82,6 +82,7 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
 | `platform_vulkan_windows_vulkan` | Two windows show their own Vulkan images. A window closes, and the app stops, while the size changes. |
 | `platform_vulkan_slow_window_vulkan` | A window keeps its frame rate beside a slow, hidden or minimized window. Beside a window that changes its size, it continues. The test writes the frame rates to its output. |
+| `platform_vulkan_window_order_vulkan` | Up to `EMP_WINDOWS_MAX` windows open, close and change their size and scale in a random order with a fixed seed, also in callbacks. All of them use one GPU device and one glyph texture. |
 | `platform_vulkan_components_vulkan` | A window shows a button, a checkbox and a slider. The image is equal to the golden image of the software renderer, except for the differences in `docs/renderers.md`. |
 
 What each system proves:
