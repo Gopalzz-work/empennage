@@ -1,6 +1,8 @@
+# The focus group of a window is an internal function.
 emp_add_test(devtools_inspector_open
   MODULE devtools
   SOURCES test_inspector_open.c inspector_view.c
+  INTERNALS platform
   LIBRARIES empennage::devtools)
 
 emp_add_test(devtools_inspector_values
@@ -14,7 +16,6 @@ emp_add_test(devtools_inspector_image
   SOURCES test_inspector_image.c
   LIBRARIES empennage::devtools)
 
-# The focus group of a window is an internal function.
 emp_add_test(devtools_inspector_untouched
   MODULE devtools
   SOURCES test_inspector_untouched.c inspector_view.c

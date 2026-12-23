@@ -2,6 +2,7 @@
 
 #include "inspector_view.h"
 
+#include <emp_internal/input.h>
 #include <empennage/devtools.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
@@ -138,9 +139,38 @@ static void check_windows(void)
               "the close of a different window does not close the inspector");
 }
 
+static void stop_app(lv_event_t *event)
+{
+    (void)event;
+    emp_check(emp_stop() == EMP_OK, "a callback stops the app");
+}
+
+/* The hover state of a button returns when the inspector closes. This also calls the app. */
+static void check_stop_in_callback(void)
+{
+    static const lv_event_code_t codes[] = {LV_EVENT_KEY, LV_EVENT_HOVER_OVER};
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+        lv_obj_t *button = add_box(emp_test_screen(), 20, 20, 200, 100);
+        lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(button)), button);
+        (void)lv_obj_add_event_cb(button, stop_app, codes[i], NULL);
+        press_key(EMP_KEY_F12);
+        click(100, 60);
+        emp_check(view_has(emp_test_screen(), "200 x 100 px"), "the inspector shows the button");
+        const emp_result_t result =
+            codes[i] == LV_EVENT_KEY ? emp_test_text("a") : emp_test_key(EMP_KEY_F12, 0);
+        emp_check(result == EMP_OK || result == EMP_ERROR_NOT_STARTED, "the user causes the callback");
+        emp_check(emp_inspector_stop() == EMP_ERROR_NOT_STARTED, "the app stopped while the inspector was open");
+        (void)emp_test_stop(); /* The app stopped already. */
+        emp_check(emp_test_start(&(emp_test_desc_t){.width = WIDTH, .height = HEIGHT}) == EMP_OK &&
+                      emp_inspector_start(0) == EMP_OK,
+                  "the app starts again");
+    }
+}
+
 /* The inspector is still open. */
 static void check_new_start(void)
 {
+    press_key(EMP_KEY_F12);
     emp_check(emp_test_stop() == EMP_OK, "the app stops while the inspector is open");
     emp_check(emp_inspector_start(0) == EMP_ERROR_NOT_STARTED && emp_inspector_stop() == EMP_ERROR_NOT_STARTED,
               "the inspector needs an app");
@@ -159,6 +189,8 @@ int main(void)
     check_selection();
     check_dialog();
     check_windows();
+    press_key(EMP_KEY_F12);
+    check_stop_in_callback();
     check_new_start();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
