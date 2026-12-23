@@ -248,6 +248,65 @@ static void check_geometry(void)
     lv_obj_clean(emp_test_screen());
 }
 
+/* LVGL calculates the layout again only for some properties. A margin and the text fields are not among them if the
+ * widget also has a shadow or an outline. */
+static void check_margin_with_shadow(void)
+{
+    static const emp_style_t box = {.shadow = EMP_SHADOW_MD, .hover = {.margin_l = 5}};
+    static const emp_style_t plain = {.bg = EMP_ZINC_100};
+    lv_obj_t *row = add_widget(&plain);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_t *widget = lv_obj_create(row);
+    lv_obj_remove_style_all(widget);
+    lv_obj_set_size(widget, 30, 30);
+    emp_check(emp_style_apply(widget, &box) == EMP_OK && emp_test_run(20) == EMP_OK, "the app draws the widget");
+    const int32_t x = lv_obj_get_x(widget);
+    emp_check(emp_test_mouse_move(50, 50) == EMP_OK && emp_test_run(20) == EMP_OK, "the user moves the mouse");
+    emp_check(lv_obj_get_x(widget) == x + 20, "the hover margin moves a widget with a shadow");
+    emp_check(emp_test_mouse_move(300, 200) == EMP_OK && emp_test_run(20) == EMP_OK && lv_obj_get_x(widget) == x,
+              "the widget moves back");
+    lv_obj_clean(emp_test_screen());
+}
+
+static void check_text_with_shadow(const emp_style_t *style, const char *description)
+{
+    lv_obj_t *widget = add_widget(style);
+    lv_obj_t *label = lv_label_create(widget);
+    lv_label_set_text_static(label, "Save the changes");
+    emp_check(emp_test_run(20) == EMP_OK, "the app draws the text");
+    const int32_t width = lv_obj_get_width(label);
+    emp_check(emp_test_mouse_move(60, 60) == EMP_OK && emp_test_run(20) == EMP_OK, "the user moves the mouse");
+    emp_check(lv_obj_get_width(label) > width, description);
+    emp_check(emp_test_mouse_move(300, 200) == EMP_OK && emp_test_run(20) == EMP_OK && lv_obj_get_width(label) == width,
+              "the text gets its old width");
+    lv_obj_clean(emp_test_screen());
+}
+
+static void count_event(lv_event_t *event)
+{
+    int *count = lv_event_get_user_data(event);
+    (*count)++;
+}
+
+/* LVGL does no layout for a new color if the widget has a shadow or an outline. Empennage must not add one. */
+static void check_color_with_shadow(void)
+{
+    static const emp_style_t style = {.shadow = EMP_SHADOW_MD, .bg = EMP_BLUE_500, .margin_l = 1,
+                                      .hover = {.bg = EMP_BLUE_600}, .pressed = {.margin_l = 2}};
+    lv_obj_t *widget = add_widget(&style);
+    lv_obj_t *child = lv_obj_create(widget);
+    emp_check(emp_test_run(20) == EMP_OK, "the app draws the widget");
+    int count = 0;
+    emp_check(lv_obj_add_event_cb(widget, count_event, LV_EVENT_STYLE_CHANGED, &count) != NULL &&
+                  lv_obj_add_event_cb(child, count_event, LV_EVENT_STYLE_CHANGED, &count) != NULL,
+              "the test counts the changes");
+    lv_obj_add_state(widget, LV_STATE_HOVERED);
+    emp_check(background(widget) == 0x155DFCU && count == 0, "a hover that changes only a color causes no new layout");
+    lv_obj_add_state(widget, LV_STATE_PRESSED);
+    emp_check(count == 2, "a new margin causes one new layout");
+    lv_obj_clean(emp_test_screen());
+}
+
 static void check_memory(void)
 {
     static const emp_style_t style = {.pad = 2, .bg = EMP_BLUE_500, .shadow = EMP_SHADOW_MD,
@@ -311,6 +370,12 @@ int main(void)
     check_lvgl_theme();
     check_part();
     check_geometry();
+    check_margin_with_shadow();
+    check_text_with_shadow(&(emp_style_t){.shadow = EMP_SHADOW_MD, .hover = {.tracking = EMP_TRACKING_WIDEST}},
+                           "the letter space of a state changes the width of a text");
+    check_text_with_shadow(&(emp_style_t){.outline = 1, .hover = {.weight = EMP_WEIGHT_BOLD}},
+                           "the weight of a state changes the width of a text");
+    check_color_with_shadow();
     check_memory();
     check_states_image();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

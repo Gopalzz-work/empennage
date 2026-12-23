@@ -87,6 +87,8 @@ Each of these tickets has its own file and one connection point:
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
+After a state change, LVGL refreshes only the draw size of a widget that has a shadow or an outline, but no padding, size or border width. `emp_style_refresh.c` finds the states that then need a new layout. `emp_sheet_fill` keeps them in the sheet, and `emp_style.c` refreshes the widget for these states only.
+
 ## Who changes which file
 
 A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. Only the Vulkan driver returns the error, thus the software renderer is active. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
