@@ -174,6 +174,10 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
     if (new_sheet == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
+    if (styled->part == LV_PART_MAIN && emp_layout_watch(widget, new_sheet) != EMP_OK) {
+        emp_sheet_release(new_sheet);
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
     emp_sheet_t *old_sheet = styled->sheet;
     /* An app can call lv_obj_remove_style_all. The next emp_style_apply must then add the LVGL styles again. */
     if (new_sheet != old_sheet || !has_sheet(widget, styled->part, new_sheet)) {
@@ -426,7 +430,8 @@ emp_result_t emp_style_start(const emp_config_t *config)
 {
     (void)config;
     emp_style_check_table();
-    return emp_transitions_start();
+    const emp_result_t result = emp_layout_start();
+    return result == EMP_OK ? emp_transitions_start() : result;
 }
 
 static lv_obj_tree_walk_res_t release_widget(lv_obj_t *widget, void *user_data)
