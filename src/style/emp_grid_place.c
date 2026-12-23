@@ -1,4 +1,5 @@
-/* The cells for the children of a grid, in the row order of CSS (grid-auto-flow: row).
+/* The cells for the children of a grid, in the row order of CSS (grid-auto-flow: row). The text is for LVGL 9. The
+ * function start_frame describes LVGL 10.
  *
  * LVGL reads the cell from the style of each child, and it puts a child without a cell into the first one. After each
  * layout of a grid, LVGL sends an event to the container. This file then finds the cells and writes each cell that is
@@ -220,6 +221,7 @@ static void place_item(placement_t *placement, const item_t *item)
 /* --- The container --- */
 
 typedef struct grid {
+    lv_obj_t *container;
     bool is_placed; /* The children can have cells from this file. */
     bool is_full;   /* The log has the message. */
     int32_t rows[ROWS_MAX + 1]; /* the tracks for LVGL, with the added rows */
@@ -312,6 +314,53 @@ static void clear_cells(lv_obj_t *container, grid_t *grid)
     }
 }
 
+#if LVGL_VERSION_MAJOR >= 10
+/* LVGL 10 has no event after a layout, and it does not repeat a layout. Thus the placement runs at the start of each
+ * frame, before the layout. */
+static void start_frame(lv_event_t *event)
+{
+    grid_t *grid = lv_event_get_user_data(event);
+    if (get_rows(grid->container) != NULL) {
+        place_children(grid->container, grid);
+    }
+}
+
+static bool watch_layout(grid_t *grid)
+{
+    return lv_display_add_event_cb(lv_obj_get_display(grid->container), start_frame, LV_EVENT_REFR_START, grid) != NULL;
+}
+
+static void stop_watch(grid_t *grid)
+{
+    /* The app can move a widget to a different display. */
+    for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
+        (void)lv_display_remove_event_cb_with_user_data(display, start_frame, grid);
+    }
+}
+
+static bool is_after_layout(lv_event_code_t code)
+{
+    (void)code;
+    return false;
+}
+#else
+static bool watch_layout(grid_t *grid)
+{
+    (void)grid; /* watch_container receives the event. */
+    return true;
+}
+
+static void stop_watch(grid_t *grid)
+{
+    (void)grid;
+}
+
+static bool is_after_layout(lv_event_code_t code)
+{
+    return code == LV_EVENT_LAYOUT_CHANGED;
+}
+#endif
+
 static void watch_container(lv_event_t *event)
 {
     lv_obj_t *container = lv_event_get_current_target_obj(event);
@@ -320,12 +369,13 @@ static void watch_container(lv_event_t *event)
         return; /* The event is from a child. */
     }
     const lv_event_code_t code = lv_event_get_code(event);
-    if (code == LV_EVENT_LAYOUT_CHANGED && get_rows(container) != NULL) {
+    if (is_after_layout(code) && get_rows(container) != NULL) {
         place_children(container, grid);
     } else if (code == LV_EVENT_STYLE_CHANGED && grid->is_placed && get_rows(container) == NULL) {
         clear_cells(container, grid);
     } else if (code == LV_EVENT_DELETE) {
         (void)lv_obj_remove_event_cb_with_user_data(container, watch_container, grid);
+        stop_watch(grid);
         emp_free(grid);
     }
 }
@@ -355,7 +405,9 @@ emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet)
     if (grid == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    if (lv_obj_add_event_cb(widget, watch_container, LV_EVENT_ALL, grid) == NULL) {
+    grid->container = widget;
+    if (!watch_layout(grid) || lv_obj_add_event_cb(widget, watch_container, LV_EVENT_ALL, grid) == NULL) {
+        stop_watch(grid);
         emp_free(grid);
         return EMP_ERROR_OUT_OF_MEMORY;
     }

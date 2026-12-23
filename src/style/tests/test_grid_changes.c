@@ -201,28 +201,39 @@ static void check_first_frame(void)
     lv_obj_delete(grid);
 }
 
+/* A written cell is a style change, and only a style change starts another layout. */
+static void count_style_changes(lv_obj_t *grid, uint32_t *changes)
+{
+    bool complete = lv_obj_add_event_cb(grid, count_event, LV_EVENT_STYLE_CHANGED, changes) != NULL;
+    const int32_t child_count = (int32_t)lv_obj_get_child_count(grid);
+    for (int32_t i = 0; i < child_count; i++) {
+        complete = complete && lv_obj_add_event_cb(lv_obj_get_child(grid, i), count_event, LV_EVENT_STYLE_CHANGED,
+                                                   changes) != NULL;
+    }
+    emp_check(complete, "the test counts the style changes");
+}
+
 static void check_steady_frames(void)
 {
     lv_obj_t *grid = add_grid(8);
-    uint32_t layouts = 0;
-    emp_check(lv_obj_add_event_cb(grid, count_event, LV_EVENT_LAYOUT_CHANGED, &layouts) != NULL,
-              "the test counts the layouts");
+    uint32_t changes = 0;
+    count_style_changes(grid, &changes);
     run_frame();
-    emp_check(layouts > 0U && layouts <= 3U, "the first frame needs a small number of layouts");
-    layouts = 0;
+    /* The first child is in its cell already. The rows of the grid are one more change. */
+    emp_check(changes == 7U * 2U + 1U, "the first frame writes the column and the row of each child one time");
+    changes = 0;
     uint64_t all = emp_test_allocation_count();
     emp_check(emp_test_run(200) == EMP_OK, "the app runs without a change");
-    emp_check(layouts == 0U && emp_test_allocation_count() == all, "an idle frame has no layout and no allocation");
+    emp_check(changes == 0U && emp_test_allocation_count() == all, "an idle frame changes and allocates nothing");
 
     const uint64_t own = emp_test_own_allocation_count();
     uint64_t frame_allocations = 0;
     bool is_equal = true;
     for (uint32_t i = 0; i < 20U; i++) {
-        layouts = 0;
         all = emp_test_allocation_count();
         lv_obj_mark_layout_as_dirty(grid);
         (void)lv_obj_invalidate(grid);
-        emp_check(emp_test_run(10) == EMP_OK && layouts == 1U, "a layout without a change does not start another one");
+        emp_check(emp_test_run(10) == EMP_OK && changes == 0U, "a layout without a new cell writes nothing");
         const uint64_t allocations = emp_test_allocation_count() - all;
         is_equal = is_equal && (i == 0U || allocations == frame_allocations);
         frame_allocations = allocations;

@@ -41,7 +41,7 @@ A child without `col_start` and `row_start` gets the next free cell, in the row 
 | `w`, `h` of a child | `EMP_FULL` and `EMP_FRACTION` are parts of the grid, not of the cell. Use `EMP_STRETCH` to fill the cell. |
 | `cols`, `rows`, `EMP_FR` | A grid with the size `EMP_FIT` has no free space to share. Each track is then as large as its own content. In CSS, equal tracks stay equal. |
 | `EMP_FR` | The number of shares is a whole number from 1 to 99. |
-| `EMP_FIT` in a track | Only children that cover one track count for its size. The track does not grow to fill the container. |
+| `EMP_FIT` in a track | In LVGL 9, only children that cover one track count for its size. The track does not grow to fill the container. |
 | `col_start`, `col_span` | A grid does not add columns. A child outside the last column moves into it, and a span ends at the last column. If a child has only `row_start` and its row has no free cell, the child covers the last columns of the row. |
 | rows | A grid can have 128 rows. All other children go into the last row, and the log has a warning. |
 

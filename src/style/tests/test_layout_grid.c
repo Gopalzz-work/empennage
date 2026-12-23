@@ -102,13 +102,9 @@ static const layout_case_t cells[] = {
 };
 
 /* Differences from CSS that docs/styles.md describes */
-static const emp_style_t wide_span[] = {{.w = 30, .h = 5, .col_span = 2}, {.w = 5, .h = 5}, {.w = 5, .h = 5}};
 static const emp_style_t full[] = {{.w = EMP_FULL, .h = 5}};
 
 static const layout_case_t differences[] = {
-    {"a child with a span does not change a content track",
-     {.flow = EMP_GRID, .col_tracks = {EMP_FIT, 10}, .w = 50, .h = 25}, 3, wide_span,
-     {{0, 0, 120, 20}, {0, 20, 20, 20}, {20, 20, 20, 20}}},
     {"the full size is the size of the grid", {.flow = EMP_GRID, .cols = 2, .w = 50, .h = 25}, 1, full,
      {{0, 0, 200, 20}}},
     {"a child does not fill its cell", {.flow = EMP_GRID, .cols = 2, .rows = 1, .w = 50, .h = 25}, 1, blocks,

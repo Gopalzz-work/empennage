@@ -81,6 +81,8 @@ The module joins the fields itself, because one LVGL property can need several f
 2. LVGL sends `LV_EVENT_LAYOUT_CHANGED` after it calculated a grid. The event finds a cell for each child with the rules of CSS, and it writes only the cells that are different, as local LVGL styles. LVGL then repeats the layout before it draws the frame.
 3. The second layout finds the same cells and writes nothing, thus it is the last one.
 
+LVGL 10 has no event after a layout. With this version, the placement runs at the start of each frame. If an app calls `lv_obj_update_layout` before the first frame, the children have no cells yet.
+
 A local LVGL style is stronger than a sheet. For this reason, the sheet writes `col_start` and `row_start` also into an LVGL property of Empennage, and the placement reads that one. A second property remembers the cell that the placement wrote. If the cell of a child is different, the app wrote it, and the placement does not change it. If the container is not a grid after a style change, the event removes the cells.
 
 Each of these tickets has its own file and one connection point:
