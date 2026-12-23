@@ -7,7 +7,7 @@ This document describes the interfaces between the modules and the reasons for t
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
-| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
@@ -95,6 +95,19 @@ A local LVGL style is stronger than a sheet. For this reason, the sheet writes `
 
 But a state block of a sheet is stronger than a local style of the default state. Thus a sheet never writes an LVGL property that the placement writes. The tracks of the style are in two more properties of Empennage. The placement copies them into the lists of the container, adds the rows that the children need, and gives the lists to LVGL as local styles. If the app calls `lv_obj_set_grid_dsc_array`, its tracks replace these local styles, and the placement does not change them.
 
+**Transitions.** `emp_write_motion` writes the time and the ease of each block into the sheet. After a new state, `emp_transition.c` compares the old and the new values of 44 LVGL properties. For the time of the change, the widget gets one more LVGL style with the values of the moment, the **overlay**. One LVGL timer changes all overlays. Its period is that of the fastest monitor with a window, and 10 ms in the testkit. At the end, the widget loses its overlay, and without a transition the timer is paused. The memory for a transition stays in a list for the next one.
+
+LVGL has style transitions (`lv_style_transition_dsc_t`), but they are not sufficient. These facts are from the source of LVGL 9.6.1:
+
+- LVGL mixes the raw values. The color of no background is white, thus a dark background that appears would be too light in the middle. A shadow that appears would be too dark, because its default opacity is 100 percent.
+- LVGL also mixes numbers that are not lengths, such as `LV_SIZE_CONTENT` or the default of the largest width.
+- If the new block has no transition, a transition that runs continues to the old value.
+- After a new theme, a transition continues to the color of the old theme.
+- One state change can start 32 transitions for the full widget. `EMP_TRANSITION_ALL` has more properties.
+- Each property of each change needs new memory.
+
+The old values can come from the LVGL theme, a parent or the app, but LVGL reads values only for the current state. Thus `emp_transition.c` disables the new blocks for a moment and reads the values then. `lv_obj_get_style_prop` also accepts more states in its part argument, because LVGL joins the part and the state with OR. If a later LVGL version changes this, the tests `style_transitions` fail.
+
 Each of these tickets has its own file and one connection point:
 
 | Ticket | Connection point |
@@ -102,7 +115,7 @@ Each of these tickets has its own file and one connection point:
 | #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
-| #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
+| #10 Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
 | #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
@@ -141,7 +154,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
-| #10 Transitions | `style/emp_motion.c` and a new file |
+| #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
@@ -162,15 +175,17 @@ Notes for these tickets:
 
 - **Subpixel text (#28):** the key of the glyph texture is font, glyph and format, and each page has one format. `pixel_format` in `emp_glyph_texture.c` selects the Vulkan format of a page. `emp_text_glyph_image` gives 3 bytes for each subpixel, and the gpu module has no texture format with 3 bytes, thus the copy must add a fourth byte. The position of a glyph comes from `left` and `top` of its image, because a subpixel image is wider than a grayscale image. A font that the text module did not make has only grayscale images.
 - **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
-- **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
-- **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
+- **Keys:** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. An app that uses one must handle these keys before the class of LVGL does: add an event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
+- **Enter:** LVGL sends the press and the release as two events. A callback can delete, disable or move the widget at the press. `emp_input.c` then sends no click, and the widget gets `LV_EVENT_PRESS_LOST` if it still exists. Do not use `lv_obj_is_in_widget_tree` or `lv_obj_is_valid` to find a deleted widget: they read its memory. Use an `LV_EVENT_DELETE` callback.
+- **Text input (#14):** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
+- **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first. `emp_internal/utf8.h` of the platform module reads UTF-8 text.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
-- **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. A text input with one line must remove them itself.
+- **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
 - **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. The error `VK_ERROR_SURFACE_LOST_KHR` is `EMP_ERROR_GPU` in each frame, and nothing makes a new surface yet. After a failed submission, the areas of this frame stay old until LVGL draws them again.
-- **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
+- **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
 - **GPU memory:** see "Inside the gpu module".
 - **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
 - **Order of the items (#25, #27, #28):** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.

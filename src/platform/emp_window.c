@@ -105,6 +105,7 @@ static void update_animation_period(void)
             period = window_period;
         }
     }
+    emp_system_set_frame_period(period); /* for the transitions of the style module */
     lv_timer_t *timer = lv_anim_get_timer(); /* NULL: the app selected the vsync mode of LVGL. */
     if (period != 0U && timer != NULL) {
         lv_timer_set_period(timer, period);

@@ -6,6 +6,7 @@
 #include <empennage/core.h>
 #include <empennage/display.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 /* Sets the value of emp_display_scale and the DPI of LVGL. Permitted values are 0.5 to 8.
  * The DPI is 160 * scale, because LV_DPX of LVGL returns its argument at 160. LVGL starts each display with LV_DPI_DEF,
@@ -19,5 +20,10 @@ void emp_system_set_reduced_motion(bool reduced);
 
 /* Returns false if the system has no such setting. */
 bool emp_system_reduced_motion(void);
+
+/* The time between two frames of the fastest open window, in milliseconds. 0: not known, for example in windowless
+ * mode. The platform module writes it. */
+void emp_system_set_frame_period(uint32_t milliseconds);
+uint32_t emp_system_frame_period(void);
 
 #endif

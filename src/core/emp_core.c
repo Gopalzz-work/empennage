@@ -32,6 +32,7 @@ void emp_core_stop(void)
 {
     lv_deinit();
     emp_system_set_reduced_motion(false);
+    emp_system_set_frame_period(0);
     started = false;
     is_ui_thread = false;
 }
