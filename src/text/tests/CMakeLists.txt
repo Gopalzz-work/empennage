@@ -1,2 +1,14 @@
-# The tests of the text module. Example:
-# emp_add_test(text_<subject> MODULE text SOURCES test_<subject>.c)
+# The test fonts with the names that the tests use. One name has characters that are not ASCII.
+file(COPY ../inter/InterVariable.ttf fonts/ DESTINATION fonts FILES_MATCHING PATTERN "*.ttf" PATTERN "*.otf")
+configure_file(fonts/blocks-regular.ttf "fonts/Schrift ä 字.ttf" COPYONLY)
+
+# The tests of the text module.
+function(add_text_test subject)
+  emp_add_test(text_${subject} MODULE text SOURCES test_${subject}.c text_test.c INTERNALS text)
+  target_compile_definitions(test_text_${subject} PRIVATE
+    TEST_FONT_DIR="${CMAKE_CURRENT_BINARY_DIR}/fonts")
+endfunction()
+
+foreach(subject added_later damaged fallback glyph_image kerning many_fonts own_font shape sizes steady_frame weights)
+  add_text_test(${subject})
+endforeach()
