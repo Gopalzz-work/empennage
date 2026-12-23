@@ -1,3 +1,9 @@
+# Only the testkit uses these sources. An app does not get them.
+set(test_sources "")
+if(EMP_BUILD_TESTS)
+  set(test_sources emp_png_file.c)
+endif()
+
 emp_add_module(platform
   SOURCES
     emp_clipboard.c
@@ -7,5 +13,6 @@ emp_add_module(platform
     emp_software_driver.c
     emp_vulkan_surface.c
     emp_window.c
+    ${test_sources}
   DEPENDS core
   LIBRARIES lvgl::lvgl SDL3::SDL3)

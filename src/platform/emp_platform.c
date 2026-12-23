@@ -20,6 +20,11 @@ void emp_platform_set_renderer(const emp_render_driver_t *driver)
     render_driver = driver;
 }
 
+const emp_render_driver_t *emp_platform_renderer(void)
+{
+    return render_driver;
+}
+
 void emp_platform_close_windows(void)
 {
 }

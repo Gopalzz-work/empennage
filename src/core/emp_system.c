@@ -39,10 +39,11 @@ emp_result_t emp_display_set_scale(lv_display_t *display, float scale)
         emp_log(EMP_LOG_ERROR, "A display scale must be between 0.5 and 8.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    if (emp_display_scale(display) == scale) {
+    const bool changed = emp_display_scale(display) != scale;
+    display_scale_t *place = find_place(display);
+    if (place != NULL && !changed) {
         return EMP_OK;
     }
-    display_scale_t *place = find_place(display);
     if (place == NULL) {
         place = find_place(NULL);
         if (place == NULL) {
@@ -55,7 +56,9 @@ emp_result_t emp_display_set_scale(lv_display_t *display, float scale)
     }
     place->scale = scale;
     lv_display_set_dpi(display, (int32_t)((float)LVGL_DPI_AT_SCALE_1 * scale + 0.5f));
-    (void)lv_display_send_event(display, LV_EVENT_RESOLUTION_CHANGED, NULL);
+    if (changed) {
+        (void)lv_display_send_event(display, LV_EVENT_RESOLUTION_CHANGED, NULL);
+    }
     return EMP_OK;
 }
 

@@ -20,6 +20,9 @@ emp_result_t emp_platform_start(const emp_config_t *config);
 /* Sets the renderer of all windows. emp_start calls it one time, before the first window. */
 void emp_platform_set_renderer(const emp_render_driver_t *driver);
 
+/* Returns the active renderer, or NULL before emp_start. The testkit reads the frames through it. */
+const emp_render_driver_t *emp_platform_renderer(void);
+
 /* Handles the waiting messages, then closes all windows. It also deletes the displays that the app made with LVGL.
  * After this call no widget exists. emp_stop calls it before it stops the other modules. */
 void emp_platform_close_windows(void);

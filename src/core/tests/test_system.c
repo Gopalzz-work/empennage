@@ -36,6 +36,27 @@ static void check_scale(void)
     lv_display_delete(first);
 }
 
+/* LVGL starts a display with LV_DPI_DEF, which is not the DPI of scale 1. */
+static void check_first_scale(void)
+{
+    lv_display_t *display = lv_display_create(300, 200);
+    event_count = 0;
+    emp_check(lv_display_add_event_cb(display, count_event, LV_EVENT_RESOLUTION_CHANGED, NULL) != NULL,
+              "the display accepts an event function");
+    emp_check(emp_display_set_scale(display, 1.0f) == EMP_OK, "a display accepts the scale 1");
+    emp_check(LV_DPX_CALC(lv_display_get_dpi(display), 100) == 100, "LVGL uses the scale 1");
+    emp_check(event_count == 0U, "the first scale 1 is not a change");
+
+    lv_display_set_dpi(display, 200);
+    emp_check(emp_display_set_scale(display, 1.0f) == EMP_OK, "a display accepts an equal scale");
+    emp_check(lv_display_get_dpi(display) == 200 && event_count == 0U, "a repeated equal scale changes nothing");
+
+    emp_check(emp_display_set_scale(display, 2.0f) == EMP_OK, "a display accepts a different scale");
+    emp_check(LV_DPX_CALC(lv_display_get_dpi(display), 100) == 200, "LVGL uses the scale 2");
+    emp_check(event_count == 1U, "a different scale is a change");
+    lv_display_delete(display);
+}
+
 static void check_many_displays(void)
 {
     bool all_accepted = true;
@@ -51,6 +72,7 @@ int main(void)
 {
     emp_check(emp_start(NULL) == EMP_OK, "the start succeeds");
     check_scale();
+    check_first_scale();
     check_many_displays();
 
     emp_check(!emp_system_reduced_motion(), "without information, the system has full motion");

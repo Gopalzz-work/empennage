@@ -22,7 +22,7 @@
 /* --- Device --- */
 
 /* Starts Vulkan 1.3 and selects a device. It needs no window. With config->vulkan_validation, a validation message goes
- * to the log as an error. Returns EMP_ERROR_NO_VULKAN if no device is usable. The log contains the reason. */
+ * to the log as an error that starts with EMP_VALIDATION_PREFIX of render_driver.h. Returns EMP_ERROR_NO_VULKAN if no device is usable. The log contains the reason. */
 emp_result_t emp_gpu_start(const emp_config_t *config);
 
 /* Destroys the device. The caller destroys its own objects first. */

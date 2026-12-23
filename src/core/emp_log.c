@@ -23,10 +23,19 @@ static void print_message(emp_log_level_t level, const char *message, void *user
 static emp_log_fn_t log_fn = print_message;
 static void *log_user_data;
 
+static emp_log_fn_t watch_fn;
+static void *watch_user_data;
+
 void emp_log_set(emp_log_fn_t fn, void *user_data)
 {
     log_fn = fn != NULL ? fn : print_message;
     log_user_data = user_data;
+}
+
+void emp_log_watch(emp_log_fn_t fn, void *user_data)
+{
+    watch_fn = fn;
+    watch_user_data = user_data;
 }
 
 void emp_log(emp_log_level_t level, const char *format, ...)
@@ -36,5 +45,9 @@ void emp_log(emp_log_level_t level, const char *format, ...)
     va_start(arguments, format);
     const int length = vsnprintf(message, sizeof(message), format, arguments);
     va_end(arguments);
-    log_fn(level, length >= 0 ? message : format, log_user_data);
+    const char *text = length >= 0 ? message : format;
+    if (watch_fn != NULL) {
+        watch_fn(level, text, watch_user_data);
+    }
+    log_fn(level, text, log_user_data);
 }

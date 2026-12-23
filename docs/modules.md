@@ -7,7 +7,7 @@ This document describes the interfaces between the modules and the reasons for t
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
-| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
@@ -43,15 +43,17 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 ## How the modules work together
 
-**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_assert` is only for invariants of Empennage.
+**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_log_watch` sends each message also to the testkit. A message of the Vulkan validation layers starts with `EMP_VALIDATION_PREFIX`, and the testkit makes it a failed check. `emp_assert` is only for invariants of Empennage.
 
-**Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit reads the frames through the same interface. Thus a test does not know its renderer.
+**Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit gets the driver from `emp_platform_renderer` and reads the frames through the same interface. Thus a test does not know its renderer.
 
 **Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user.
 
+**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
+
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
-**Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale`, and other modules read `emp_display_scale`. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. Only the style module changes logical pixels into display pixels. The text module receives display pixels.
+**Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale` for each new display, also for a scale of 1, and other modules read `emp_display_scale`. The call sets the DPI of LVGL to 160 * scale. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. Only the style module changes logical pixels into display pixels. The text module receives display pixels.
 
 **Styles and themes.** A style contains names of tokens (ADR-0005). The theme module joins a theme with its base themes and gives a full `emp_tokens_t` to `emp_style_set_tokens`. The style module then calculates its LVGL styles again. No other module keeps a color value.
 

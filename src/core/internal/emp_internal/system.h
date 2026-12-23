@@ -8,6 +8,8 @@
 #include <stdbool.h>
 
 /* Sets the value of emp_display_scale and the DPI of LVGL. Permitted values are 0.5 to 8.
+ * The DPI is 160 * scale, because LV_DPX of LVGL returns its argument at 160. LVGL starts each display with LV_DPI_DEF,
+ * thus the first call sets the DPI also for a scale of 1.
  * If the value changes, the display gets LV_EVENT_RESOLUTION_CHANGED. The same event reports a new size, thus a module
  * needs only this event to calculate its values again. */
 emp_result_t emp_display_set_scale(lv_display_t *display, float scale);

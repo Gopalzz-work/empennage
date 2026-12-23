@@ -59,6 +59,23 @@ static void check_log(void)
     emp_check(received.count == 2U, "the app can remove its log function");
 }
 
+static void check_log_watch(void)
+{
+    received_t received = {0};
+    received_t watched = {0};
+    emp_log_set(receive, &received);
+    emp_log_watch(receive, &watched);
+    emp_log(EMP_LOG_ERROR, "%d", 7);
+    emp_check(watched.count == 1U && watched.level == EMP_LOG_ERROR && strcmp(watched.message, "7") == 0,
+              "a watch function gets the message");
+    emp_check(received.count == 1U, "the log function of the app gets the same message");
+
+    emp_log_watch(NULL, NULL);
+    emp_log(EMP_LOG_ERROR, "%d", 8);
+    emp_check(watched.count == 1U && received.count == 2U, "a removed watch function gets no message");
+    emp_log_set(NULL, NULL);
+}
+
 static void check_last_error(void)
 {
     emp_error_set(EMP_ERROR_INVALID_ARGUMENT);
@@ -69,6 +86,7 @@ int main(void)
 {
     check_result_text();
     check_log();
+    check_log_watch();
     check_last_error();
     return emp_check_exit_code();
 }
