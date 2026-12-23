@@ -89,6 +89,30 @@ static int ring(const ui_t *ui)
     return found;
 }
 
+static void hide_target(lv_event_t *event)
+{
+    lv_obj_set_hidden(lv_event_get_current_target_obj(event), true);
+}
+
+/* A slow app handles the press and the release in one step. */
+static void check_fast_click(const ui_t *ui)
+{
+    lv_obj_t *button = ui->buttons[0];
+    emp_check(lv_obj_add_event_cb(button, hide_target, LV_EVENT_CLICKED, NULL) != NULL, "the button accepts a callback");
+    SDL_Event event = {
+        .button = {.type = SDL_EVENT_MOUSE_BUTTON_DOWN, .windowID = ui->id, .button = SDL_BUTTON_LEFT, .down = true,
+                   .x = 5, .y = 5},
+    };
+    emp_check(SDL_PushEvent(&event), "SDL3 accepts an event");
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.down = false;
+    push(event);
+    emp_check(lv_obj_is_hidden(button), "the click hides the button");
+    emp_check(!lv_obj_has_state(ui->buttons[1], LV_STATE_FOCUSED), "the next button does not get the focus");
+    press_key(ui, SDLK_TAB, 0);
+    emp_check(ring(ui) == 1, "Tab continues after the hidden button");
+}
+
 int main(void)
 {
     if (!emp_test_has_monitor()) {
@@ -112,6 +136,7 @@ int main(void)
     emp_check(emp_window_close(second.window) == EMP_OK, "the second window closes");
     press_key(&first, SDLK_TAB, 0);
     emp_check(ring(&first) == 1, "the first window keeps its focus");
+    check_fast_click(&first);
     emp_check(emp_stop() == EMP_OK, "the app stops");
     return emp_check_exit_code();
 }
