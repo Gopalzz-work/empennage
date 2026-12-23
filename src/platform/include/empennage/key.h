@@ -11,17 +11,18 @@ extern "C" {
 
 /* The focused widget receives LV_EVENT_KEY for each key. The code is one of these:
  * - a value of lv_key_t. Tab is LV_KEY_NEXT, and Shift+Tab is LV_KEY_PREV.
- * - a Unicode character that the user typed. Space is a character.
- * - a value below. These are above the last Unicode character (0x10FFFF), thus an LVGL text area ignores them. */
+ * - a character that the user typed, in the form that LVGL uses: its UTF-8 bytes in one number, with the first byte in
+ *   the lowest 8 bits. An ASCII character has its usual value, for example 'a'. Space is a character.
+ * - a value below. The lowest 8 bits are 0, thus an LVGL text area inserts no character for it. */
 typedef enum emp_key {
     EMP_KEY_PAGE_UP = 0x110000,
-    EMP_KEY_PAGE_DOWN,
-    EMP_KEY_COPY, /* Ctrl+C */
-    EMP_KEY_CUT,  /* Ctrl+X */
-    EMP_KEY_PASTE, /* Ctrl+V */
-    EMP_KEY_SELECT_ALL, /* Ctrl+A */
-    EMP_KEY_F1 = 0x110100, /* EMP_KEY_F1 + 1 is F2, and so on. */
-    EMP_KEY_F12 = EMP_KEY_F1 + 11
+    EMP_KEY_PAGE_DOWN = 0x110100,
+    EMP_KEY_COPY = 0x110200,       /* Ctrl+C */
+    EMP_KEY_CUT = 0x110300,        /* Ctrl+X */
+    EMP_KEY_PASTE = 0x110400,      /* Ctrl+V */
+    EMP_KEY_SELECT_ALL = 0x110500, /* Ctrl+A */
+    EMP_KEY_F1 = 0x120000,         /* EMP_KEY_F1 + 0x100 is F2, and so on. */
+    EMP_KEY_F12 = EMP_KEY_F1 + 11 * 0x100
 } emp_key_t;
 
 /* Flags. More than one can be set. */

@@ -47,7 +47,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit gets the driver from `emp_platform_renderer` and reads the frames through the same interface. Thus a test does not know its renderer.
 
-**Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user.
+**Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user. A typed character is a number with the UTF-8 bytes of the character, because `lv_textarea` of LVGL reads the key in that form.
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
@@ -92,4 +92,7 @@ Notes for these tickets:
 - **Fonts before #26:** `emp_text_font` returns `EMP_ERROR_NOT_SUPPORTED`. The style module then uses `LV_FONT_DEFAULT`.
 - **Grid (#7):** LVGL puts a child without a position into the first cell. CSS uses the next free cell. The ticket must decide how a child without `col_start` gets its cell.
 - **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
+- **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
+- **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
+- **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. `emp_windowless.c` is one implementation. The SDL3 code is a second one in its own file, and `emp_platform_start` selects it. `emp_window.c` and `emp_input.c` work for both.
 - **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.
