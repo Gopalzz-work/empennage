@@ -14,6 +14,8 @@ emp_add_module(component
     emp_slider.c
     emp_switch.c
     emp_table.c
+    emp_table_rows.c
+    emp_table_text.c
     emp_tabs.c
     emp_text_input.c
     emp_toggle.c

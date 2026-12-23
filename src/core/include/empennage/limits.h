@@ -12,7 +12,8 @@ enum {
                                     * base, its variant and its size. */
     EMP_FONT_FAMILY_MAX = 48,      /* bytes in the name of a font family, with the terminator */
     EMP_FONT_FILES_MAX = 32,       /* font files that an app adds */
-    EMP_THEME_FILE_MAX = 256 * 1024 /* bytes in a theme file */
+    EMP_THEME_FILE_MAX = 256 * 1024, /* bytes in a theme file */
+    EMP_TABLE_ROWS_MAX = 1000000   /* rows of a table. LVGL stores a scroll position in 32 bits. */
 };
 
 #endif

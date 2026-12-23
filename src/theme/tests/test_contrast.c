@@ -42,6 +42,11 @@ static const color_pair_t text_pairs[] = {
     {"foreground on muted", EMP_FOREGROUND, EMP_MUTED},
     /* Selected text keeps its color. */
     {"foreground on selection", EMP_FOREGROUND, EMP_SELECTION},
+    /* The rows of a table */
+    {"foreground on accent, hover", EMP_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"foreground on accent, pressed", EMP_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
+    {"foreground on selection, hover", EMP_FOREGROUND, {.color = EMP_COLOR_ID_SELECTION, .mix = 5}},
+    {"foreground on selection, pressed", EMP_FOREGROUND, {.color = EMP_COLOR_ID_SELECTION, .mix = 15}},
     /* An error message is text. */
     {"danger on background", EMP_DANGER, EMP_BACKGROUND},
     {"danger on card", EMP_DANGER, EMP_CARD},
