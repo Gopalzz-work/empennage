@@ -64,6 +64,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
 
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
@@ -135,7 +137,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. `docs/components.md` shows how to add a component. |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #15 has `emp_overlay.c`. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
