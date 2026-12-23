@@ -146,14 +146,14 @@ static void check_failed_submission(vulkan_spy_t *spy, test_window_t *window)
 {
     emp_test_run_window(SETTLE_TIME);
     const unsigned int errors = emp_test_log_count(EMP_LOG_ERROR);
-    /* A swapchain does not have so many images. If each error lost one, there would be no image left. */
-    spy->submit = (vulkan_spy_fault_t){VK_ERROR_OUT_OF_DEVICE_MEMORY, 10};
+    /* The delays between the tries are 0, 50, 100, 200 and 400 ms. */
+    spy->submit = (vulkan_spy_fault_t){VK_ERROR_OUT_OF_DEVICE_MEMORY, 6};
     run_changes(window, 10);
-    emp_check(spy->submit.count == 0U, "ten submissions fail");
-    emp_check(emp_test_log_count(EMP_LOG_ERROR) == errors + 10U, "the log contains each failed submission");
-    emp_check(lv_obj_invalidate(emp_window_screen(window->window)) == LV_RESULT_OK, "the window draws all again");
-    emp_test_run_window(SETTLE_TIME);
-    emp_check(emp_test_shows(window), "the window continues after the errors");
+    emp_test_run_window(1500);
+    emp_check(emp_test_shows(window), "the window shows all changes after the errors");
+    emp_check(spy->submit.count == 0U, "six submissions fail");
+    emp_check(emp_test_log_count(EMP_LOG_ERROR) == errors + 6U, "the log contains each failed submission");
+    emp_check(spy->open_swapchains == 1U && spy->open_devices == 1U, "no old Vulkan object is left");
 }
 
 static void check_unsupported(vulkan_spy_t *spy)

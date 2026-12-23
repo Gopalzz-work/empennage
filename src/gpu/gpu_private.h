@@ -284,10 +284,10 @@ void emp_gpu_window_destroy(emp_gpu_window_t *window);
 /* The image of the target changed in these areas. The window shows them later. */
 void emp_gpu_window_add_areas(emp_gpu_window_t *window, const VkRect2D *changed, uint32_t changed_count);
 
-/* Gets the next image of the window, and makes a new swapchain if necessary. acquired is false if the window shows no image
- * now. After true, the caller calls emp_gpu_window_copy, submits the commands and calls emp_gpu_window_present. If it
- * cannot do this, it calls emp_gpu_window_lose_image. frame is less than EMP_GPU_FRAMES_IN_FLIGHT, and the GPU completed the
- * last submission with this number. */
+/* Gets the next image of the window, and makes a new surface or swapchain if necessary. acquired is false if the window
+ * shows no image now. After true, the caller calls emp_gpu_window_copy, submits the commands and calls
+ * emp_gpu_window_present. If it cannot do this, it calls emp_gpu_window_lose_image. frame is less than
+ * EMP_GPU_FRAMES_IN_FLIGHT, and the GPU completed the last submission with this number. */
 emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool *acquired);
 
 /* Records the copy of all areas that the image does not have yet. Returns the semaphores for the submission. */

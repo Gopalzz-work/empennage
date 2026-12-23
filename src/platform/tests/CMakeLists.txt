@@ -127,7 +127,7 @@ if(WIN32 OR X11_FOUND)
     target_compile_definitions(vulkan_spy PRIVATE _POSIX_C_SOURCE=200809L) # The library waits with nanosleep.
   endif()
   foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_components vulkan_pixel_order
-      vulkan_fallback)
+      vulkan_fallback vulkan_reset vulkan_reset_windows)
     emp_add_test(platform_${name}
       WINDOW
       VULKAN_ONLY
@@ -138,6 +138,11 @@ if(WIN32 OR X11_FOUND)
     emp_use_vulkan_spy(platform_${name})
     if(EMP_TEST_VULKAN)
       list(APPEND window_tests platform_${name}_vulkan)
+    endif()
+  endforeach()
+  foreach(name IN ITEMS vulkan_reset vulkan_reset_windows)
+    if(TARGET test_platform_${name})
+      target_sources(test_platform_${name} PRIVATE reset_app.c)
     endif()
   endforeach()
 endif()

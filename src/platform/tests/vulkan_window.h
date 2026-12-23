@@ -12,8 +12,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Loads the Vulkan library for tests and selects it for the next emp_start. The log functions below work after it. Returns NULL
- * after an error. */
+/* Loads the Vulkan library for tests and selects it for the next emp_start. The log functions below work after it. Returns
+ * NULL after an error. */
 vulkan_spy_t *emp_test_load_vulkan_spy(void);
 
 /* Starts Empennage with the Vulkan renderer, the validation layers and the Vulkan library for tests. Each message of the

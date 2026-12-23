@@ -18,6 +18,7 @@ enum {
     FORMATS_MAX = 128, /* the formats of a surface */
     MODES_MAX = 16,    /* the present modes of a surface */
     TRIES_MAX = 3,     /* the new swapchains in one frame. The size can change again at any time. */
+    LOSSES_MAX = 3,    /* the lost surfaces one after the other that are not an error */
     WAIT_MAX = 100 * 1000 * 1000 /* nanoseconds. A monitor with 24 Hz shows two frames in this time. */
 };
 
@@ -40,6 +41,8 @@ struct emp_gpu_window {
     uint32_t width;           /* the size of the window at the time of the swapchain */
     uint32_t height;
     bool out_of_date; /* The next frame makes a new swapchain. */
+    bool surface_lost; /* The next frame makes a new surface. */
+    unsigned int losses; /* the lost surfaces since the window got its last image */
     bool behind;      /* The window shows an older image. */
     bool blocked;     /* The system gave no image in time. The next tries do not wait. */
     VkSemaphore acquired[EMP_GPU_FRAMES_IN_FLIGHT];
@@ -50,6 +53,19 @@ struct emp_gpu_window {
 };
 
 /* --- Properties of the surface --- */
+
+/* As emp_gpu_check. If the window lost its surface, the caller can try again with a new one. */
+static emp_result_t check_surface(emp_gpu_window_t *window, VkResult result, const char *function)
+{
+    if (result != VK_ERROR_SURFACE_LOST_KHR) {
+        return emp_gpu_check(result, function);
+    }
+    emp_log(EMP_LOG_WARNING, "A window lost its Vulkan surface (%s). It gets a new one.", function);
+    window->surface_lost = true;
+    window->out_of_date = true;
+    window->losses++;
+    return EMP_ERROR_GPU;
+}
 
 static VkFormatFeatureFlags format_features(VkFormat format)
 {
@@ -64,7 +80,8 @@ static emp_result_t select_format(emp_gpu_window_t *window)
 {
     VkSurfaceFormatKHR formats[FORMATS_MAX];
     uint32_t count = FORMATS_MAX;
-    const emp_result_t result = emp_gpu_check(
+    const emp_result_t result = check_surface(
+        window,
         emp_vk.GetPhysicalDeviceSurfaceFormatsKHR(emp_gpu_device()->physical_device, window->surface, &count, formats),
         "vkGetPhysicalDeviceSurfaceFormatsKHR");
     if (result != EMP_OK) {
@@ -86,11 +103,12 @@ static emp_result_t select_format(emp_gpu_window_t *window)
 }
 
 /* Vulkan guarantees only the use as a color attachment. All known drivers also permit the copy. */
-static emp_result_t check_copy(const emp_gpu_window_t *window)
+static emp_result_t check_copy(emp_gpu_window_t *window)
 {
     VkSurfaceCapabilitiesKHR capabilities;
     const emp_result_t result =
-        emp_gpu_check(emp_vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(emp_gpu_device()->physical_device,
+        check_surface(window,
+                      emp_vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(emp_gpu_device()->physical_device,
                                                                      window->surface, &capabilities),
                       "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
     if (result == EMP_OK && (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0U) {
@@ -115,7 +133,8 @@ static emp_result_t select_mode(emp_gpu_window_t *window)
     VkPresentModeKHR available[MODES_MAX];
     uint32_t count = MODES_MAX;
     const emp_result_t result =
-        emp_gpu_check(emp_vk.GetPhysicalDeviceSurfacePresentModesKHR(emp_gpu_device()->physical_device, window->surface,
+        check_surface(window,
+                      emp_vk.GetPhysicalDeviceSurfacePresentModesKHR(emp_gpu_device()->physical_device, window->surface,
                                                                      &count, available),
                       "vkGetPhysicalDeviceSurfacePresentModesKHR");
     if (result != EMP_OK) {
@@ -197,7 +216,7 @@ static uint32_t clamp(uint32_t value, uint32_t min, uint32_t max)
     return low > max ? max : low;
 }
 
-static emp_result_t create_swapchain(const emp_gpu_window_t *window, const VkSurfaceCapabilitiesKHR *capabilities,
+static emp_result_t create_swapchain(emp_gpu_window_t *window, const VkSurfaceCapabilitiesKHR *capabilities,
                                      VkExtent2D extent, VkSwapchainKHR *swapchain)
 {
     const uint32_t max_count = capabilities->maxImageCount != 0U ? capabilities->maxImageCount : IMAGES_MAX;
@@ -221,7 +240,7 @@ static emp_result_t create_swapchain(const emp_gpu_window_t *window, const VkSur
         .clipped = VK_FALSE,
         .oldSwapchain = window->swapchain,
     };
-    return emp_gpu_check(emp_vk.CreateSwapchainKHR(emp_gpu_device()->device, &info, NULL, swapchain),
+    return check_surface(window, emp_vk.CreateSwapchainKHR(emp_gpu_device()->device, &info, NULL, swapchain),
                          "vkCreateSwapchainKHR");
 }
 
@@ -231,7 +250,8 @@ static emp_result_t replace_swapchain(emp_gpu_window_t *window, uint32_t width, 
     window->out_of_date = true;
     VkSurfaceCapabilitiesKHR capabilities;
     emp_result_t result =
-        emp_gpu_check(emp_vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(emp_gpu_device()->physical_device,
+        check_surface(window,
+                      emp_vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(emp_gpu_device()->physical_device,
                                                                      window->surface, &capabilities),
                       "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
     if (result != EMP_OK) {
@@ -266,6 +286,49 @@ static emp_result_t replace_swapchain(emp_gpu_window_t *window, uint32_t width, 
     return EMP_OK;
 }
 
+/* --- Surface --- */
+
+/* Connects the window to Vulkan. The window has no surface and no swapchain now. */
+static emp_result_t make_surface(emp_gpu_window_t *window)
+{
+    const emp_gpu_device_t *gpu = emp_gpu_device();
+    /* The log contains the error of SDL3, which has the name of the Vulkan function. */
+    window->surface_lost = emp_window_create_surface(window->window, gpu->instance, &window->surface) != EMP_OK;
+    emp_result_t result = window->surface_lost ? EMP_ERROR_GPU : EMP_OK;
+    VkBool32 supported = VK_FALSE;
+    if (result == EMP_OK) {
+        result = check_surface(window,
+                               emp_vk.GetPhysicalDeviceSurfaceSupportKHR(gpu->physical_device, gpu->queue_family,
+                                                                         window->surface, &supported),
+                               "vkGetPhysicalDeviceSurfaceSupportKHR");
+    }
+    if (result == EMP_OK && supported != VK_TRUE) {
+        emp_log(EMP_LOG_ERROR, "The GPU cannot show images in this window.");
+        result = EMP_ERROR_NOT_SUPPORTED;
+    }
+    if (result == EMP_OK) {
+        result = check_copy(window);
+    }
+    if (result == EMP_OK) {
+        result = select_format(window);
+    }
+    if (result == EMP_OK) {
+        result = select_mode(window);
+    }
+    return result;
+}
+
+/* Waits for the GPU. The surface can be missing. */
+static void destroy_surface(emp_gpu_window_t *window)
+{
+    (void)emp_gpu_queue_wait(); /* After an error, the GPU does not use the objects. */
+    destroy_swapchain(window);
+    if (window->surface != VK_NULL_HANDLE) {
+        emp_vk.DestroySurfaceKHR(emp_gpu_device()->instance, window->surface, NULL);
+    }
+    window->surface = VK_NULL_HANDLE;
+}
+
 /* --- Create and destroy --- */
 
 emp_result_t emp_gpu_window_create(emp_window_t *window, emp_gpu_window_t **created)
@@ -277,27 +340,7 @@ emp_result_t emp_gpu_window_create(emp_window_t *window, emp_gpu_window_t **crea
     }
     made->window = window;
     made->out_of_date = true;
-    const emp_gpu_device_t *gpu = emp_gpu_device();
-    emp_result_t result = emp_window_create_surface(window, gpu->instance, &made->surface);
-    VkBool32 supported = VK_FALSE;
-    if (result == EMP_OK) {
-        result = emp_gpu_check(emp_vk.GetPhysicalDeviceSurfaceSupportKHR(gpu->physical_device, gpu->queue_family,
-                                                                         made->surface, &supported),
-                               "vkGetPhysicalDeviceSurfaceSupportKHR");
-    }
-    if (result == EMP_OK && supported != VK_TRUE) {
-        emp_log(EMP_LOG_ERROR, "The GPU cannot show images in this window.");
-        result = EMP_ERROR_NOT_SUPPORTED;
-    }
-    if (result == EMP_OK) {
-        result = check_copy(made);
-    }
-    if (result == EMP_OK) {
-        result = select_format(made);
-    }
-    if (result == EMP_OK) {
-        result = select_mode(made);
-    }
+    const emp_result_t result = make_surface(made);
     if (result != EMP_OK) {
         emp_gpu_window_destroy(made);
         return result;
@@ -311,11 +354,7 @@ void emp_gpu_window_destroy(emp_gpu_window_t *window)
     if (window == NULL) {
         return;
     }
-    (void)emp_gpu_queue_wait(); /* After an error, the GPU does not use the objects. */
-    destroy_swapchain(window);
-    if (window->surface != VK_NULL_HANDLE) {
-        emp_vk.DestroySurfaceKHR(emp_gpu_device()->instance, window->surface, NULL);
-    }
+    destroy_surface(window);
     emp_free(window);
 }
 
@@ -355,6 +394,38 @@ void emp_gpu_window_add_areas(emp_gpu_window_t *window, const VkRect2D *changed,
     }
 }
 
+/* Makes a new surface and a new swapchain if this is necessary. */
+static emp_result_t prepare_swapchain(emp_gpu_window_t *window, uint32_t width, uint32_t height)
+{
+    if (window->surface_lost) {
+        destroy_surface(window);
+        const emp_result_t result = make_surface(window);
+        if (result != EMP_OK) {
+            return result;
+        }
+    }
+    const bool is_correct = !window->out_of_date && window->width == width && window->height == height;
+    return is_correct ? EMP_OK : replace_swapchain(window, width, height);
+}
+
+/* Asks the swapchain for an image. If out_of_date is then true, the caller makes a new swapchain and tries again. */
+static emp_result_t get_image(emp_gpu_window_t *window, bool *acquired)
+{
+    const VkResult result = emp_vk.AcquireNextImageKHR(emp_gpu_device()->device, window->swapchain,
+                                                       window->blocked ? 0U : (uint64_t)WAIT_MAX,
+                                                       window->acquired[window->frame], VK_NULL_HANDLE,
+                                                       &window->current);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+        window->out_of_date = true;
+        return EMP_OK;
+    }
+    window->blocked = result == VK_TIMEOUT || result == VK_NOT_READY;
+    window->behind = window->blocked;
+    /* A suboptimal swapchain shows the correct image. If the size is the reason, the window gets an event. */
+    *acquired = result >= VK_SUCCESS && !window->blocked;
+    return check_surface(window, result, "vkAcquireNextImageKHR");
+}
+
 emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool *acquired)
 {
     *acquired = false;
@@ -368,30 +439,22 @@ emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool
         return EMP_OK;
     }
     for (int i = 0; i < TRIES_MAX; i++) {
-        if (window->out_of_date || window->width != width || window->height != height) {
-            const emp_result_t result = replace_swapchain(window, width, height);
-            if (result != EMP_OK || window->out_of_date) {
-                return result;
-            }
+        emp_result_t result = prepare_swapchain(window, width, height);
+        if (result == EMP_OK && window->out_of_date) {
+            return EMP_OK; /* The window is minimized. */
         }
-        const VkResult result = emp_vk.AcquireNextImageKHR(emp_gpu_device()->device, window->swapchain,
-                                                           window->blocked ? 0U : (uint64_t)WAIT_MAX,
-                                                           window->acquired[frame], VK_NULL_HANDLE, &window->current);
-        if (result == VK_TIMEOUT || result == VK_NOT_READY) {
-            window->blocked = true;
-            window->behind = true;
+        if (result == EMP_OK) {
+            result = get_image(window, acquired);
+        }
+        if (result != EMP_OK && !window->surface_lost) {
+            return result;
+        }
+        if (result == EMP_OK && !window->out_of_date) {
             return EMP_OK;
         }
-        if (result != VK_ERROR_OUT_OF_DATE_KHR) {
-            /* A suboptimal swapchain shows the correct image. If the size is the reason, the window gets an event. */
-            *acquired = result >= VK_SUCCESS;
-            window->blocked = false;
-            return emp_gpu_check(result, "vkAcquireNextImageKHR");
-        }
-        window->out_of_date = true;
     }
     window->behind = true;
-    return EMP_OK;
+    return window->losses < LOSSES_MAX ? EMP_OK : EMP_ERROR_GPU;
 }
 
 /* Returns the part of the area that is in both images. */
@@ -475,7 +538,13 @@ emp_result_t emp_gpu_window_present(emp_gpu_window_t *window)
         return EMP_OK;
     }
     window->out_of_date = result < VK_SUCCESS;
-    return emp_gpu_check(result, "vkQueuePresentKHR");
+    window->losses = result >= VK_SUCCESS ? 0U : window->losses;
+    const emp_result_t checked = check_surface(window, result, "vkQueuePresentKHR");
+    if (window->surface_lost && window->losses < LOSSES_MAX) {
+        window->behind = true; /* The next try to show the image makes the new surface. */
+        return EMP_OK;
+    }
+    return checked;
 }
 
 void emp_gpu_window_lose_image(emp_gpu_window_t *window)
