@@ -34,9 +34,33 @@ A test does not name its renderer. The environment variable `EMP_TEST_RENDERER` 
 cmake -E env EMP_TEST_RENDERER=vulkan ctest --preset linux-gcc-debug
 ```
 
-A test that is only for one renderer sets `config.renderer` in `emp_test_desc_t`.
+One entry in the test list runs a test on both renderers:
 
-The Vulkan validation layers are on, and each of their messages is a failed check.
+```cmake
+emp_add_test(draw_box MODULE draw SOURCES test_box.c VULKAN)
+```
+
+- CTest then has two tests: `draw_box` uses the software renderer, and `draw_box_vulkan` uses Vulkan. The second one also has the label `vulkan`. Each one has its own golden images.
+- `VULKAN_ONLY` in place of `VULKAN` is for a test of the Vulkan code itself. CTest then has only `<name>_vulkan`.
+- The Vulkan tests need the option `EMP_TEST_VULKAN`, which is off by default. The programs always compile.
+
+```sh
+cmake --preset linux-gcc-debug -D EMP_TEST_VULKAN=ON
+cmake --build --preset linux-gcc-debug
+ctest --preset linux-gcc-debug -L vulkan
+```
+
+The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers. If one of them is missing, the tests fail. They are not skipped. On Ubuntu, install `mesa-vulkan-drivers` and `vulkan-validationlayers`. On Windows, install the driver of the GPU and the Vulkan SDK.
+
+With the address sanitizer, the leak check also sees the drivers. The `vulkan` job in `.github/workflows/ci.yml` has two environment variables that prevent false alarms.
+
+The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. This command shows the GPU, its driver and its features:
+
+```sh
+ctest --preset linux-gcc-debug -R gpu_device_report -V
+```
+
+A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`.
 
 ## Tests with a real window
 
@@ -89,7 +113,7 @@ cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --preset <preset> -L <module>
 
 - The testkit writes only the images that are missing or different. It prints `UPDATED` and the path for each one if you add `-V` to the command.
 - To update one image, use `-R <test>` in place of `-L <module>`.
-- Add `EMP_TEST_RENDERER=vulkan` for the images of the Vulkan renderer. They come from Mesa's software Vulkan driver, because CI uses it.
+- The images of the Vulkan renderer come from Mesa's software Vulkan driver, because CI uses it. Update them on a computer that uses this driver, with `EMP_TEST_VULKAN` and `-L vulkan`. A GPU can give small differences.
 - Then run the tests again without the variable.
 
 ### Review a changed image
