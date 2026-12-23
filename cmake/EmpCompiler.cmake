@@ -8,11 +8,14 @@ function(emp_target_defaults target)
     C_EXTENSIONS OFF)
   if(MSVC)
     target_compile_options(${target} PRIVATE /W4 /utf-8)
-    target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
   else()
     target_compile_options(${target} PRIVATE
       -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wundef -Wvla
       -Wstrict-prototypes -Wmissing-prototypes -Wcast-qual -Wformat=2)
+  endif()
+  if(WIN32)
+    # The Windows libraries call standard C functions such as fopen "deprecated", for each compiler.
+    target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
   endif()
   if(EMP_WARNINGS_AS_ERRORS)
     set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)

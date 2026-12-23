@@ -5,8 +5,9 @@
 
 #include <empennage/log.h>
 
-/* GCC and Clang compare the arguments with the format. MSVC has no such attribute. */
-#if defined(__GNUC__)
+/* GCC and Clang compare the arguments with the format. MSVC has no such attribute. Clang for the MSVC libraries does not
+ * define __GNUC__. */
+#if defined(__GNUC__) || defined(__clang__)
 #define EMP_PRINTF_ARGUMENTS __attribute__((format(printf, 2, 3)))
 #else
 #define EMP_PRINTF_ARGUMENTS
