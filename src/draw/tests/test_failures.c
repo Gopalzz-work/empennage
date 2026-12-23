@@ -66,11 +66,15 @@ typedef struct failure {
     VkResult result;
 } failure_t;
 
-/* All functions that the restart of the renderer calls */
-static const failure_t restart_failures[] = {
+/* The first try keeps the Vulkan instance, thus only the later tries call these functions. */
+static const failure_t instance_failures[] = {
     {"vkEnumerateInstanceVersion", VK_ERROR_OUT_OF_HOST_MEMORY},
     {"vkCreateInstance", VK_ERROR_INCOMPATIBLE_DRIVER},
     {"vkCreateDebugUtilsMessengerEXT", VK_ERROR_OUT_OF_HOST_MEMORY},
+};
+
+/* All functions that the first try calls */
+static const failure_t restart_failures[] = {
     {"vkEnumeratePhysicalDevices", VK_ERROR_INITIALIZATION_FAILED},
     {"vkCreateDevice", VK_ERROR_DEVICE_LOST},
     {"vkCreateSemaphore", VK_ERROR_OUT_OF_DEVICE_MEMORY},
@@ -115,6 +119,41 @@ static bool check_restart_failure(const failure_t *failure, unsigned int skip)
         emp_check(false, "the window shows the full UI after the errors");
     }
     return failed;
+}
+
+/* The driver resets, and the first try to start Vulkan again fails. */
+static void fail_first_try(void)
+{
+    spy->no_devices = true;
+    emp_check(emp_test_reset_gpu() == EMP_OK && emp_test_run(20) == EMP_OK, "the app continues after the first try");
+    emp_check(spy->open_devices == 0U, "Vulkan does not run");
+    spy->no_devices = false;
+}
+
+static void check_instance_failures(void)
+{
+    for (size_t i = 0; i < sizeof(instance_failures) / sizeof(instance_failures[0]); i++) {
+        const failure_t *failure = &instance_failures[i];
+        emp_check(emp_test_run(STABLE_TIME) == EMP_OK, "the app runs");
+        fail_first_try();
+        spy->failing_function = failure->function;
+        spy->failure = (vulkan_spy_fault_t){failure->result, 1};
+        emp_check(emp_test_run(500) == EMP_OK && spy->failure.count == 0U && shows_ui(), failure->function);
+        spy->failing_function = NULL;
+    }
+}
+
+/* Some programs add a Vulkan layer to each app, and such a layer can lose memory with each instance. */
+static void check_kept_instance(void)
+{
+    emp_check(emp_test_run(STABLE_TIME) == EMP_OK, "the app runs");
+    const unsigned int instances = spy->instances;
+    emp_check(emp_test_reset_gpu() == EMP_OK && emp_test_run(500) == EMP_OK && shows_ui(), "the driver resets");
+    emp_check(spy->instances == instances, "the first try keeps the Vulkan instance");
+    emp_check(emp_test_run(STABLE_TIME) == EMP_OK, "the app runs");
+    fail_first_try();
+    emp_check(emp_test_run(500) == EMP_OK && shows_ui(), "the second try works");
+    emp_check(spy->instances == instances + 1U, "the second try makes a new Vulkan instance");
 }
 
 static void check_restart_failures(void)
@@ -203,7 +242,8 @@ static emp_result_t run_until_error(uint32_t time, uint32_t *passed)
 static void check_series(const char *function, VkResult failure, emp_result_t expected_error)
 {
     SDL_Log("%s always fails.", function);
-    emp_check(emp_test_run(STABLE_TIME) == EMP_OK && emp_test_reset_gpu() == EMP_OK, "the driver resets");
+    emp_check(emp_test_run(STABLE_TIME) == EMP_OK, "the app runs");
+    fail_first_try();
     spy->failing_function = function;
     spy->failure = (vulkan_spy_fault_t){failure, UINT32_MAX};
     const unsigned int devices = spy->devices;
@@ -261,6 +301,8 @@ int main(void)
     check_repeated_failures();
     check_missing_items();
     check_restart_failures();
+    check_instance_failures();
+    check_kept_instance();
 
     emp_check(emp_test_reset_gpu() == EMP_OK, "the driver resets");
     spy->failing_function = "vkCreateDevice";

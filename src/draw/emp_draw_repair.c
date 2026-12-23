@@ -78,7 +78,7 @@ static void repair(lv_timer_t *timer)
     lv_timer_pause(timer);
     last_try = lv_tick_get();
     if (needs_restart) {
-        const emp_result_t result = emp_draw_restart();
+        const emp_result_t result = emp_draw_restart(tries > 1U);
         if (result != EMP_OK) {
             emp_draw_repair_later(result);
             return;

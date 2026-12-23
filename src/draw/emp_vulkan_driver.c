@@ -102,14 +102,14 @@ static emp_result_t start(const emp_config_t *config)
     return result;
 }
 
-emp_result_t emp_draw_restart(void)
+emp_result_t emp_draw_restart(bool new_instance)
 {
     for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
         emp_gpu_target_destroy(displays[i].target);
         displays[i].target = NULL;
     }
     stop_objects();
-    emp_result_t result = emp_gpu_restart();
+    emp_result_t result = emp_gpu_restart(new_instance);
     if (result == EMP_OK) {
         result = start_objects();
     }

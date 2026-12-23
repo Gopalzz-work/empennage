@@ -333,6 +333,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_instance(const VkInstanceCreateInfo
         return result;
     }
     result = real.CreateInstance(info, allocator, instance);
+    emp_test_vulkan_spy()->instances += result == VK_SUCCESS ? 1U : 0U;
     emp_test_vulkan_spy()->open_instances += result == VK_SUCCESS ? 1U : 0U;
     return result;
 }

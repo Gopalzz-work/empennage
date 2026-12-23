@@ -32,8 +32,10 @@ emp_result_t emp_gpu_start(const emp_config_t *config);
 void emp_gpu_stop(void);
 
 /* Makes a new device after a driver reset, with the configuration of emp_gpu_start. The GPU can be a different one. After an
- * error, no device runs, and the caller can call the function again. */
-emp_result_t emp_gpu_restart(void);
+ * error, no device runs, and the caller can call the function again. After a reset, the Vulkan instance can know a GPU that
+ * does not exist now (Vulkan specification, "Lost Device"). new_instance also replaces the instance. The caller sets it if
+ * a restart without it did not help. */
+emp_result_t emp_gpu_restart(bool new_instance);
 
 /* Asks the driver if the device still works, without a submission and without a wait. An idle app draws no frame, thus it does
  * not see a driver reset. */

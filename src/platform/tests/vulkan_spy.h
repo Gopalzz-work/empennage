@@ -40,6 +40,7 @@ typedef struct vulkan_spy {
     uint32_t present_modes;       /* bit n: the surface supports the VkPresentModeKHR n. */
     VkSwapchainCreateInfoKHR swapchain; /* the description of the newest swapchain, without its pointers */
     VkSwapchainKHR newest_swapchain;
+    unsigned int instances;       /* the instances since the start of the program */
     unsigned int open_instances;  /* the instances that exist now */
     unsigned int open_devices;    /* the devices that exist now */
     unsigned int surfaces;        /* the calls of a function that makes a surface */

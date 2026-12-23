@@ -315,18 +315,11 @@ static void read_info(void)
 
 /* --- Start and stop --- */
 
-emp_result_t emp_gpu_start(const emp_config_t *config)
+/* Selects the GPU of the instance and starts it. The caller calls emp_gpu_stop after an error. */
+static emp_result_t start_device(void)
 {
-    start_config = *config;
     emp_gpu_set_lost(false);
-    emp_gpu_messages_start();
-    emp_result_t result = emp_gpu_load_library();
-    if (result == EMP_OK) {
-        result = start_instance(config->vulkan_validation);
-    }
-    if (result == EMP_OK) {
-        result = select_device(config->renderer != EMP_RENDERER_AUTO);
-    }
+    emp_result_t result = select_device(start_config.renderer != EMP_RENDERER_AUTO);
     if (result == EMP_OK) {
         result = make_device();
     }
@@ -341,17 +334,15 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
     if (result == EMP_OK) {
         result = emp_gpu_textures_start();
     }
-    if (result != EMP_OK) {
-        emp_gpu_stop();
-        return result;
+    if (result == EMP_OK) {
+        read_info();
+        emp_gpu_messages_log();
     }
-    read_info();
-    emp_gpu_messages_log();
-    return EMP_OK;
+    return result;
 }
 
-/* A failed start also calls this function, thus each object can be missing. */
-void emp_gpu_stop(void)
+/* The instance stays. */
+static void stop_device(void)
 {
     if (gpu.device != NULL && emp_vk.DestroyDevice != NULL) {
         emp_gpu_textures_stop();
@@ -360,6 +351,31 @@ void emp_gpu_stop(void)
         emp_gpu_memory_stop();
         emp_vk.DestroyDevice(gpu.device, NULL);
     }
+    gpu = (emp_gpu_device_t){.instance = gpu.instance};
+    gpu_info = (emp_renderer_info_t){0};
+}
+
+emp_result_t emp_gpu_start(const emp_config_t *config)
+{
+    start_config = *config;
+    emp_gpu_messages_start();
+    emp_result_t result = emp_gpu_load_library();
+    if (result == EMP_OK) {
+        result = start_instance(config->vulkan_validation);
+    }
+    if (result == EMP_OK) {
+        result = start_device();
+    }
+    if (result != EMP_OK) {
+        emp_gpu_stop();
+    }
+    return result;
+}
+
+/* A failed start also calls this function, thus each object can be missing. */
+void emp_gpu_stop(void)
+{
+    stop_device();
     if (messenger != VK_NULL_HANDLE) {
         emp_vk.DestroyDebugUtilsMessengerEXT(gpu.instance, messenger, NULL);
         messenger = VK_NULL_HANDLE;
@@ -368,17 +384,25 @@ void emp_gpu_stop(void)
         emp_vk.DestroyInstance(gpu.instance, NULL);
     }
     gpu = (emp_gpu_device_t){0};
-    gpu_info = (emp_renderer_info_t){0};
     emp_gpu_messages_stop();
 }
 
-/* After a driver reset, the old instance can know a GPU that does not exist now (Vulkan specification, "Lost Device"). Thus
- * the instance is also new. */
-emp_result_t emp_gpu_restart(void)
+/* Programs that record or draw over other windows add a layer to Vulkan, and such a layer can lose memory with each new
+ * instance (measured: 26 MB). Thus the instance stays if this is possible. */
+emp_result_t emp_gpu_restart(bool new_instance)
 {
     const emp_renderer_info_t old_info = gpu_info;
-    emp_gpu_stop();
-    const emp_result_t result = emp_gpu_start(&start_config);
+    emp_result_t result = EMP_OK;
+    if (new_instance || gpu.instance == NULL) {
+        emp_gpu_stop();
+        result = emp_gpu_start(&start_config);
+    } else {
+        stop_device();
+        result = start_device();
+        if (result != EMP_OK) {
+            emp_gpu_stop();
+        }
+    }
     if (result != EMP_OK) {
         gpu_info = old_info; /* The platform module reads it to open a window for Vulkan, also until the next try. */
     }

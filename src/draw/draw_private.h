@@ -37,8 +37,8 @@ emp_draw_frame_t *emp_draw_frame(const lv_layer_t *layer);
 VkRect2D emp_draw_area(const lv_area_t *area);
 
 /* Destroys all objects of the GPU, starts Vulkan again and makes the objects again. After an error, the caller can call the
- * function again. Until it succeeds, the displays draw nothing. LVGL must not draw now. */
-emp_result_t emp_draw_restart(void);
+ * function again with a new instance of Vulkan. Until it succeeds, the displays draw nothing. LVGL must not draw now. */
+emp_result_t emp_draw_restart(bool new_instance);
 
 /* Marks all pixels of all displays as changed. LVGL must not draw now. */
 void emp_draw_all_displays(void);
