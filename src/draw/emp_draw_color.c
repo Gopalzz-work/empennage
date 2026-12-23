@@ -33,7 +33,12 @@ static float stop_center(int32_t origin, int32_t size, uint8_t position)
 bool emp_draw_gradient(const lv_grad_dsc_t *gradient, const lv_area_t *area, lv_opa_t opa, emp_draw_color_t *color)
 {
     const bool is_horizontal = gradient->dir == LV_GRAD_DIR_HOR;
-    if ((!is_horizontal && gradient->dir != LV_GRAD_DIR_VER) || gradient->stops_count != 2U) {
+    if (!is_horizontal && gradient->dir != LV_GRAD_DIR_VER) {
+        emp_draw_unsupported("a gradient that is not horizontal or vertical");
+        return false;
+    }
+    if (gradient->stops_count != 2U) {
+        emp_draw_unsupported("a gradient that does not have two colors");
         return false;
     }
     const lv_grad_stop_t *first = &gradient->stops[0];

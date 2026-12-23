@@ -25,13 +25,13 @@ bool emp_draw_layer_surface(const lv_layer_t *layer, emp_draw_surface_t *surface
     return true;
 }
 
-bool emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+void emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
                     const lv_area_t *clip)
 {
     const lv_layer_t *layer = image->src;
     const emp_draw_pool_texture_t *texture = emp_draw_find_texture(layer);
     if (texture == NULL) {
-        return true; /* LVGL did not draw into the layer. */
+        return; /* LVGL did not draw into the layer. */
     }
     const emp_draw_pixels_t pixels = {
         .texture = texture->texture,
@@ -39,5 +39,5 @@ bool emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, c
         .height = (uint32_t)lv_area_get_height(&layer->buf_area),
         .has_color = layer->color_format != LV_COLOR_FORMAT_A8,
     };
-    return emp_draw_pixels(frame, &pixels, image, area, clip);
+    emp_draw_pixels(frame, &pixels, image, area, clip);
 }

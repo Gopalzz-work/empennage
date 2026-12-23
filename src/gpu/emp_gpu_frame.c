@@ -123,15 +123,17 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
                 (unsigned int)height);
         return EMP_ERROR_LIMIT_REACHED;
     }
-    const bool new_image = target->image.width != width || target->image.height != height;
-    emp_result_t result = new_image ? replace_image(target, width, height) : EMP_OK;
-    if (result != EMP_OK) {
-        return result;
-    }
     frame_objects_t *objects = &target->frames[target->current];
-    result = emp_gpu_upload_submit(); /* The GPU does this work before the frame. */
+    emp_result_t result = emp_gpu_upload_submit(); /* The GPU does this work before the frame. */
+    if (result == EMP_OK) {
+        result = emp_gpu_upload_release_unused();
+    }
     if (result == EMP_OK) {
         result = emp_gpu_textures_release_unused();
+    }
+    const bool new_image = target->image.width != width || target->image.height != height;
+    if (result == EMP_OK && new_image) { /* The new image can use the memory that is free now. */
+        result = replace_image(target, width, height);
     }
     if (result == EMP_OK) {
         result = emp_gpu_commands_begin(&objects->commands);

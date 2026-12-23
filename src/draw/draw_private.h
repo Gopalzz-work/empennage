@@ -73,6 +73,15 @@ emp_result_t emp_draw_unit_start(void);
 /* The draw unit stays in LVGL, but it takes no draw tasks. */
 void emp_draw_unit_stop(void);
 
+/* --- What the renderer does not support, in emp_draw_unsupported.c --- */
+
+/* All reasons can be in the log again. */
+void emp_draw_unsupported_start(void);
+
+/* A debug build writes one error to the log for each reason. Each call has its own string literal, for example "a gradient with
+ * more than two colors". The caller draws nothing. */
+void emp_draw_unsupported(const char *reason);
+
 /* --- Passes and the batch, in emp_draw_batch.c --- */
 
 /* bytes. Each vertex shader has one vec2 as its push constants: the size of one pixel of the image, if the image goes
@@ -80,6 +89,10 @@ void emp_draw_unit_stop(void);
 enum { EMP_DRAW_PUSH_CONSTANTS_SIZE = 8 };
 
 emp_result_t emp_draw_batch_start(void);
+
+/* Makes a pipeline. The caller sets the shaders, the attributes and the blend mode. The function adds the values that all pipelines
+ * of this module share. */
+emp_result_t emp_draw_pipeline_create(emp_gpu_pipeline_desc_t desc, emp_gpu_pipeline_t **pipeline);
 
 /* Starts to draw into the image. If clear is true, its area is transparent first. No other pass is active. */
 void emp_draw_pass_begin(emp_draw_frame_t *frame, const emp_draw_surface_t *surface, bool clear);
@@ -100,8 +113,8 @@ void emp_draw_add(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, c
 /* Records the draw command for the items that wait. emp_draw_add and emp_draw_pass_end call it. */
 void emp_draw_flush(emp_draw_frame_t *frame);
 
-/* Call it at the end of each frame. If the frame had more items than emp_gpu_instances accepts, it writes one error with
- * the number of missing items. */
+/* Call it at the end of each frame. If emp_gpu_instances had no memory for some items, it writes one error with the number of
+ * missing items. */
 void emp_draw_batch_end(void);
 
 /* Writes x, y, width and height of the pixels that are in both areas. Returns false if there are none. */
@@ -121,7 +134,8 @@ uint8_t emp_draw_opacity(uint32_t opa);
 
 emp_draw_color_t emp_draw_plain_color(lv_color_t color, lv_opa_t opa);
 
-/* The gradient goes through the area of the shape. Returns false if the renderer does not support it. */
+/* The gradient goes through the area of the shape. If the renderer does not support it, the function reports this and returns
+ * false. */
 bool emp_draw_gradient(const lv_grad_dsc_t *gradient, const lv_area_t *area, lv_opa_t opa, emp_draw_color_t *color);
 
 /* --- Boxes, borders and shadows, in emp_draw_box.c --- */
@@ -130,22 +144,22 @@ emp_result_t emp_draw_boxes_start(void);
 void emp_draw_boxes_stop(void);
 
 /* The functions of the shapes have equal arguments: the frame, the LVGL descriptor, the area of the shape and the area
- * that it can change. The areas are in pixels of the image that the pass draws into. The functions return false if the
- * renderer does not support a value. */
+ * that it can change. The areas are in pixels of the image that the pass draws into. If the renderer does not support a value,
+ * they draw nothing and call emp_draw_unsupported. */
 
-bool emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, const lv_area_t *area,
+void emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, const lv_area_t *area,
                    const lv_area_t *clip);
 
 /* An outline is a border around a larger area. */
-bool emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border, const lv_area_t *area,
+void emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border, const lv_area_t *area,
                      const lv_area_t *clip);
 
-bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t *shadow, const lv_area_t *area,
+void emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t *shadow, const lv_area_t *area,
                          const lv_area_t *clip);
 
 /* Makes the pixels outside a rounded box transparent. The area in the descriptor is a position on the display. LVGL calls
  * it only for a layer. */
-bool emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
+void emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
                    const lv_area_t *clip);
 
 /* --- Lines, arcs and triangles, in emp_draw_line.c --- */
@@ -155,9 +169,9 @@ void emp_draw_lines_stop(void);
 
 /* The points in these descriptors are positions on the display. */
 
-bool emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, const lv_area_t *clip);
-bool emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip);
-bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip);
+void emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, const lv_area_t *clip);
+void emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip);
+void emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip);
 
 /* --- Blur, in emp_draw_blur.c --- */
 
@@ -165,7 +179,7 @@ emp_result_t emp_draw_blur_start(void);
 void emp_draw_blur_stop(void);
 
 /* Blurs the pixels that are already in the image of the layer. */
-bool emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
+void emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
                    const lv_area_t *clip);
 
 /* --- Images, in emp_draw_image.c --- */
@@ -183,11 +197,11 @@ typedef struct emp_draw_pixels {
 emp_result_t emp_draw_images_start(void);
 void emp_draw_images_stop(void);
 
-bool emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+void emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
                     const lv_area_t *clip);
 
 /* As emp_draw_image, for pixels that are already in a texture. The function does not use the source in the descriptor. */
-bool emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, const lv_draw_image_dsc_t *image,
+void emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, const lv_draw_image_dsc_t *image,
                      const lv_area_t *area, const lv_area_t *clip);
 
 /* --- The textures of the images, in emp_draw_image_store.c --- */
@@ -202,7 +216,8 @@ bool emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, c
  * The store removes the images with the oldest use if it is full. */
 const emp_draw_pixels_t *emp_draw_find_image(emp_draw_frame_t *frame, const void *source, bool can_change);
 
-/* The next use of the source reads it again. NULL: all sources. The memory of the source can be gone already. */
+/* The next use of the source reads it again. NULL: all sources. The function reads the start of the source to know its kind, thus
+ * the call must come before the release of its memory. docs/renderers.md gives the app the same rule. */
 void emp_draw_forget_image(const void *source);
 
 /* Call it at the end of each frame. It releases the memory of images that are not valid. */
@@ -241,7 +256,7 @@ void emp_draw_texture_pool_stop(void);
 bool emp_draw_layer_surface(const lv_layer_t *layer, emp_draw_surface_t *surface, bool *is_new);
 
 /* Draws a completed layer into its parent layer. The source in the descriptor is the layer. */
-bool emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+void emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
                     const lv_area_t *clip);
 
 /* --- Image sources, in emp_draw_image_source.c --- */
@@ -255,8 +270,12 @@ typedef struct emp_draw_source_pixels {
     bool has_color; /* as in emp_draw_pixels_t */
 } emp_draw_source_pixels_t;
 
-/* Reads a file or a variable with the image decoders of LVGL. Returns false if LVGL cannot read it, or if the renderer
- * does not support its color format. The bytes are valid until the next call or emp_draw_release_source_pixels. */
+/* Returns true if the app can change the pixels at any time, without a message to LVGL: the pixels of a canvas and of a draw
+ * buffer. */
+bool emp_draw_can_change(const lv_draw_image_dsc_t *image);
+
+/* Reads a file or a variable with the image decoders of LVGL. Returns false after an error. If LVGL cannot read it, or if the
+ * renderer does not support its color format, the function calls emp_draw_unsupported. The bytes are valid until the next call or emp_draw_release_source_pixels. */
 bool emp_draw_read_source(const void *source, emp_draw_source_pixels_t *pixels);
 
 /* Releases the memory for the bytes. */

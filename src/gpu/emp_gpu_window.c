@@ -52,7 +52,7 @@ struct emp_gpu_window {
     bool pending; /* Vulkan returned the image current, but the fence has no signal yet. */
     bool is_open;        /* The window had a surface. */
     bool surface_lost;   /* The next frame makes a new surface. */
-    unsigned int losses; /* the lost surfaces since the window got its last image */
+    unsigned int losses; /* the lost surfaces and the failed new ones since the window got its last image */
     window_image_t images[IMAGES_MAX];
     uint32_t image_count;
     uint32_t current; /* the image that the frame got */
@@ -308,6 +308,7 @@ static emp_result_t make_surface(emp_gpu_window_t *window)
     const emp_gpu_device_t *gpu = emp_gpu_device();
     /* The log contains the error of SDL3, which has the name of the Vulkan function. */
     window->surface_lost = emp_window_create_surface(window->window, gpu->instance, &window->surface) != EMP_OK;
+    window->losses += window->surface_lost ? 1U : 0U;
     emp_result_t result = window->surface_lost ? EMP_ERROR_GPU : EMP_OK;
     VkBool32 supported = VK_FALSE;
     if (result == EMP_OK) {

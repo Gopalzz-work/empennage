@@ -66,7 +66,7 @@ LVGL moves the edge of some shadows by one half of a pixel or one pixel to the i
 
 ## What Vulkan draws
 
-LVGL divides a frame into draw tasks. This table contains all types of version 9.6.1. A type without a number does not exist in the configuration of Empennage. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error for each type of draw task to the log, and a test with the testkit fails. The number in the message is the number in this table.
+LVGL divides a frame into draw tasks. This table contains all types of version 9.6.1. A type without a number does not exist in the configuration of Empennage. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error to the log for each different reason, for example "a gradient that does not have two colors", and a test with the testkit fails. If two items are missing for the same reason, the log contains it one time.
 
 | Number | Type, `LV_DRAW_TASK_TYPE_...` | Vulkan | Not supported |
 | --- | --- | --- | --- |

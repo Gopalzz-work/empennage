@@ -30,6 +30,13 @@ emp_result_t emp_draw_batch_start(void)
     return draw_command != NULL ? EMP_OK : EMP_ERROR_GPU;
 }
 
+emp_result_t emp_draw_pipeline_create(emp_gpu_pipeline_desc_t desc, emp_gpu_pipeline_t **pipeline)
+{
+    desc.push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE;
+    desc.target_format = EMP_GPU_TARGET_FORMAT;
+    return emp_gpu_pipeline_create(&desc, pipeline);
+}
+
 /* --- Passes --- */
 
 void emp_draw_pass_begin(emp_draw_frame_t *frame, const emp_draw_surface_t *surface, bool clear)
@@ -111,7 +118,8 @@ bool emp_draw_visible(const lv_area_t *bounds, const lv_area_t *clip, float visi
 void emp_draw_batch_end(void)
 {
     if (lost_count > 0U) {
-        emp_log(EMP_LOG_ERROR, "A frame has too many items. %u of them are not visible.", (unsigned int)lost_count);
+        emp_log(EMP_LOG_ERROR, "The GPU has no memory for %u items of a frame. They are not visible.",
+                (unsigned int)lost_count);
         lost_count = 0;
     }
 }

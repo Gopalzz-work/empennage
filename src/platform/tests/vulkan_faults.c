@@ -13,6 +13,7 @@ static struct {
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkAllocateMemory AllocateMemory;
     PFN_vkCreateBuffer CreateBuffer;
+    PFN_vkDestroyBuffer DestroyBuffer;
     PFN_vkCreateImageView CreateImageView;
     PFN_vkCreateSampler CreateSampler;
     PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
@@ -105,7 +106,21 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_buffer(VkDevice device, const VkBuf
                                                     const VkAllocationCallbacks *allocator, VkBuffer *buffer)
 {
     VkResult result = VK_SUCCESS;
-    return vulkan_fault("vkCreateBuffer", &result) ? result : real.CreateBuffer(device, info, allocator, buffer);
+    if (vulkan_fault("vkCreateBuffer", &result)) {
+        return result;
+    }
+    result = real.CreateBuffer(device, info, allocator, buffer);
+    if (result == VK_SUCCESS) {
+        emp_test_vulkan_spy()->buffers++;
+        emp_test_vulkan_spy()->open_buffers++;
+    }
+    return result;
+}
+
+static VKAPI_ATTR void VKAPI_CALL destroy_buffer(VkDevice device, VkBuffer buffer, const VkAllocationCallbacks *allocator)
+{
+    emp_test_vulkan_spy()->open_buffers -= buffer != VK_NULL_HANDLE ? 1U : 0U;
+    real.DestroyBuffer(device, buffer, allocator);
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL create_image_view(VkDevice device, const VkImageViewCreateInfo *info,
@@ -432,6 +447,7 @@ static const struct {
     {"vkCreateCommandPool", (PFN_vkVoidFunction)create_command_pool, &real.CreateCommandPool},
     {"vkAllocateMemory", (PFN_vkVoidFunction)allocate_memory, &real.AllocateMemory},
     {"vkCreateBuffer", (PFN_vkVoidFunction)create_buffer, &real.CreateBuffer},
+    {"vkDestroyBuffer", (PFN_vkVoidFunction)destroy_buffer, &real.DestroyBuffer},
     {"vkCreateImageView", (PFN_vkVoidFunction)create_image_view, &real.CreateImageView},
     {"vkCreateSampler", (PFN_vkVoidFunction)create_sampler, &real.CreateSampler},
     {"vkCreateDescriptorSetLayout", (PFN_vkVoidFunction)create_set_layout, &real.CreateDescriptorSetLayout},

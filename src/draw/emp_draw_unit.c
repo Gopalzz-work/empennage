@@ -2,9 +2,6 @@
 
 #include "draw_private.h"
 
-#include <emp_internal/log.h>
-#include <emp_internal/render_driver.h>
-
 #include <src/draw/lv_draw_label_private.h>
 #include <src/draw/lv_draw_private.h>
 
@@ -14,12 +11,10 @@ enum {
 };
 
 static bool is_active; /* The Vulkan renderer runs. LVGL cannot remove a draw unit, and the software renderer can replace Vulkan. */
-static uint32_t reported_types; /* One bit for each type of draw task that is in the log already */
 
 /* LVGL gives draw_text_part no pointer of the caller, thus these values of the active text are here. */
 static emp_draw_frame_t *text_frame;
 static lv_area_t text_clip; /* The text can change only these pixels. */
-static bool text_supported;
 static bool text_has_images; /* The renderer made the missing images of the text already. */
 
 /* Returns false if the layer, or the layer that contains it, is an image in the memory of the app, for example a canvas. */
@@ -46,14 +41,16 @@ static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
 /* --- Text --- */
 
 /* No font has the character. LVGL then shows a rectangle, but only in a label. */
-static bool draw_placeholder(const lv_draw_glyph_dsc_t *letter)
+static void draw_placeholder(const lv_draw_glyph_dsc_t *letter)
 {
     lv_draw_border_dsc_t border;
     lv_draw_border_dsc_init(&border);
     border.color = letter->color;
     border.opa = letter->opa;
     border.width = 1;
-    return letter->bg_coords == NULL || emp_draw_border(text_frame, &border, letter->bg_coords, &text_clip);
+    if (letter->bg_coords != NULL) {
+        emp_draw_border(text_frame, &border, letter->bg_coords, &text_clip);
+    }
 }
 
 /* Returns false for a colored image or an outline. */
@@ -104,49 +101,48 @@ static void make_images(lv_draw_task_t *task, const emp_draw_glyph_t *glyph)
     }
 }
 
-static bool draw_letter(lv_draw_task_t *task, const lv_draw_glyph_dsc_t *letter)
+static void draw_letter(lv_draw_task_t *task, const lv_draw_glyph_dsc_t *letter)
 {
     if (letter->format == LV_FONT_GLYPH_FORMAT_NONE) {
-        return draw_placeholder(letter);
+        draw_placeholder(letter);
+        return;
     }
     if (!has_coverage(letter)) {
-        return false;
+        emp_draw_unsupported("a font with colored images or outlines");
+        return;
     }
     const emp_draw_glyph_t glyph = glyph_of(letter);
     if (!emp_draw_glyph(text_frame, &glyph, &text_clip)) {
         make_images(task, &glyph);
         (void)emp_draw_glyph(text_frame, &glyph, &text_clip); /* emp_draw_text_end reports a missing image. */
     }
-    return true;
 }
 
 /* LVGL calculates the lines of the text and calls this function for each letter, selection and underline. */
 static void draw_text_part(lv_draw_task_t *task, lv_draw_glyph_dsc_t *letter, lv_draw_fill_dsc_t *fill,
                            const lv_area_t *fill_area)
 {
-    if (letter != NULL && !draw_letter(task, letter)) {
-        text_supported = false;
+    if (letter != NULL) {
+        draw_letter(task, letter);
     }
-    if (fill != NULL && fill_area != NULL && !emp_draw_fill(text_frame, fill, fill_area, &text_clip)) {
-        text_supported = false;
+    if (fill != NULL && fill_area != NULL) {
+        emp_draw_fill(text_frame, fill, fill_area, &text_clip);
     }
 }
 
-static bool draw_label(emp_draw_frame_t *frame, lv_draw_task_t *task)
+static void draw_label(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     text_frame = frame;
     text_clip = task->clip_area;
-    text_supported = true;
     text_has_images = false;
     /* LVGL skips the letters outside the clip area, but it knows only their grayscale images. A subpixel image is up to one
      * pixel wider at each side. */
     lv_area_increase(&task->clip_area, 1, 0);
     lv_draw_label_iterate_characters(task, task->draw_dsc, &task->area, draw_text_part);
     task->clip_area = text_clip;
-    return text_supported;
 }
 
-static bool draw_single_letter(emp_draw_frame_t *frame, lv_draw_task_t *task)
+static void draw_single_letter(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     const lv_draw_letter_dsc_t *source = task->draw_dsc;
     lv_draw_glyph_dsc_t letter;
@@ -157,14 +153,12 @@ static bool draw_single_letter(emp_draw_frame_t *frame, lv_draw_task_t *task)
     letter.pivot = source->pivot;
     text_frame = frame;
     text_clip = task->clip_area;
-    text_supported = true;
     text_has_images = false;
     const lv_point_t position = {task->area.x1, task->area.y1};
     lv_draw_unit_draw_letter(task, &letter, &position, source->font, source->unicode, draw_text_part);
     if (letter._draw_buf != NULL) {
         lv_draw_buf_destroy(letter._draw_buf);
     }
-    return text_supported;
 }
 
 bool emp_draw_lvgl_glyph_image(const emp_draw_glyph_t *glyph, emp_glyph_image_t *image)
@@ -188,65 +182,63 @@ bool emp_draw_lvgl_glyph_image(const emp_draw_glyph_t *glyph, emp_glyph_image_t 
 
 /* --- Draw tasks --- */
 
-/* Returns false if the renderer does not support the task. The type of the task gives the type of its descriptor. */
-static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
+/* The type of the task gives the type of its descriptor. */
+static void draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     const lv_area_t *area = &task->area;
     const lv_area_t *clip = &task->clip_area;
     switch (task->type) {
     case LV_DRAW_TASK_TYPE_FILL:
-        return emp_draw_fill(frame, task->draw_dsc, area, clip);
+        emp_draw_fill(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_BORDER:
-        return emp_draw_border(frame, task->draw_dsc, area, clip);
+        emp_draw_border(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_BOX_SHADOW:
-        return emp_draw_box_shadow(frame, task->draw_dsc, area, clip);
+        emp_draw_box_shadow(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_IMAGE:
-        return emp_draw_image(frame, task->draw_dsc, area, clip);
+        emp_draw_image(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_LAYER:
-        return emp_draw_layer(frame, task->draw_dsc, area, clip);
+        emp_draw_layer(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_MASK_RECTANGLE:
-        return emp_draw_mask(frame, task->draw_dsc, area, clip);
+        emp_draw_mask(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_BLUR:
-        return emp_draw_blur(frame, task->draw_dsc, area, clip);
+        emp_draw_blur(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_LINE:
-        return emp_draw_line(frame, task->draw_dsc, clip);
+        emp_draw_line(frame, task->draw_dsc, clip);
+        break;
     case LV_DRAW_TASK_TYPE_ARC:
-        return emp_draw_arc(frame, task->draw_dsc, area, clip);
+        emp_draw_arc(frame, task->draw_dsc, area, clip);
+        break;
     case LV_DRAW_TASK_TYPE_TRIANGLE:
-        return emp_draw_triangle(frame, task->draw_dsc, clip);
+        emp_draw_triangle(frame, task->draw_dsc, clip);
+        break;
     case LV_DRAW_TASK_TYPE_LABEL:
-        return draw_label(frame, task);
+        draw_label(frame, task);
+        break;
     case LV_DRAW_TASK_TYPE_LETTER:
-        return draw_single_letter(frame, task);
+        draw_single_letter(frame, task);
+        break;
     default:
-        return false;
+        emp_draw_unsupported("a type of draw task that docs/renderers.md does not list as supported");
+        break;
     }
 }
 
 /* The areas of a task are on the display, and the drawing functions need positions in the image of the layer. */
-static bool draw_in_layer(emp_draw_frame_t *frame, lv_draw_task_t *task)
+static void draw_in_layer(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     const lv_point_t origin = frame->surface.origin;
     lv_area_move(&task->area, -origin.x, -origin.y);
     lv_area_move(&task->clip_area, -origin.x, -origin.y);
-    const bool supported = draw(frame, task);
+    draw(frame, task);
     lv_area_move(&task->area, origin.x, origin.y);
     lv_area_move(&task->clip_area, origin.x, origin.y);
-    return supported;
-}
-
-static void report_unsupported(const lv_draw_task_t *task)
-{
-#ifdef NDEBUG
-    (void)task;
-#else
-    const uint32_t type_bit = 1U << ((uint32_t)task->type & 31U);
-    if ((reported_types & type_bit) == 0U) {
-        reported_types |= type_bit;
-        emp_log(EMP_LOG_ERROR, EMP_UNSUPPORTED_PREFIX "an LVGL draw task of the type %d, or one of its values.",
-                (int)task->type);
-    }
-#endif
 }
 
 /* LVGL calls it after each new task and at the end of an area. The unit draws the waiting tasks of the layer in their
@@ -267,11 +259,10 @@ static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
             break;
         }
         emp_draw_frame_t *frame = emp_draw_frame(layer);
-        const bool supported = frame == NULL || draw_in_layer(frame, task);
-        if (!supported) {
-            report_unsupported(task);
+        if (frame != NULL) {
+            draw_in_layer(frame, task);
         }
-        task->state = supported ? LV_DRAW_TASK_STATE_FINISHED : LV_DRAW_TASK_STATE_FAILED;
+        task->state = LV_DRAW_TASK_STATE_FINISHED; /* A task that is not supported does not come again either. */
         count++;
     }
     if (count == 0) {
@@ -295,7 +286,7 @@ static void handle_event(lv_event_t *event)
 
 emp_result_t emp_draw_unit_start(void)
 {
-    reported_types = 0;
+    emp_draw_unsupported_start();
     lv_draw_unit_t *unit = lv_draw_create_unit(sizeof(*unit));
     if (unit == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;

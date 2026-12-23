@@ -184,8 +184,13 @@ static emp_result_t begin_frame(display_t *state)
     }
     const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
     const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(state->display);
+    const bool had_no_space = state->result == EMP_ERROR_LIMIT_REACHED;
     state->result = emp_gpu_frame_begin(state->target, width, height, &state->frame.gpu);
-    /* If the content is lost, the display is new or has a new size. LVGL then draws all of it. */
+    /* If the content is lost, the display is new, has a new size or was repaired, and LVGL draws all of it. But if the first frame
+     * with this size had no space, end_frame planned no repair, and LVGL draws only the later changes. */
+    if (had_no_space && state->frame.gpu.content_lost) {
+        emp_draw_repair_later(EMP_OK);
+    }
     return state->result;
 }
 
@@ -243,7 +248,9 @@ static void end_frame(display_t *state, emp_result_t result)
 {
     state->result = result;
     if (result == EMP_ERROR_LIMIT_REACHED) {
-        return; /* The size of the display is above a limit of the GPU, and a repair does not change it. */
+        /* The display is too large for the GPU, or the blocks of the GPU memory are full. New objects do not help. The next
+         * change of the UI tries again. */
+        return;
     }
     if (result != EMP_OK || state->frame.gpu.incomplete) {
         emp_draw_repair_later(result);
@@ -366,11 +373,6 @@ static emp_result_t simulate_reset(void)
     return EMP_OK;
 }
 
-static void get_info(emp_renderer_info_t *info)
-{
-    emp_gpu_get_info(info);
-}
-
 const emp_render_driver_t emp_vulkan_driver = {
     .start = start,
     .stop = stop,
@@ -379,5 +381,5 @@ const emp_render_driver_t emp_vulkan_driver = {
     .read_frame = read_frame,
     .simulate_reset = simulate_reset,
     .check = emp_draw_take_final_error,
-    .get_info = get_info,
+    .get_info = emp_gpu_get_info,
 };

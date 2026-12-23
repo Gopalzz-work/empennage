@@ -1,7 +1,9 @@
-/* Reads images with the decoders of LVGL. This file includes a private header of LVGL (ADR-0003). */
+/* Reads images with the decoders of LVGL. This file includes a private header of LVGL (ADR-0003), and it uses a flag that LVGL
+ * removed after version 9.6.1. Thus a new version of LVGL can change it. */
 
 #include "draw_private.h"
 
+#include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 
 #include <src/image/lv_image_decoder_private.h>
@@ -29,7 +31,21 @@ static bool reserve_memory(size_t size)
     emp_draw_release_source_pixels();
     memory = emp_alloc(size);
     memory_size = memory != NULL ? size : 0U;
+    if (memory == NULL) {
+        emp_log(EMP_LOG_ERROR, "There is no memory for the pixels of an image.");
+    }
     return memory != NULL;
+}
+
+bool emp_draw_can_change(const lv_draw_image_dsc_t *image)
+{
+#if LV_USE_CANVAS
+    if (image->base.obj != NULL && lv_obj_check_type(image->base.obj, &lv_canvas_class)) {
+        return true;
+    }
+#endif
+    return lv_image_src_get_type(image->src) == LV_IMAGE_SRC_VARIABLE &&
+           (((const lv_image_dsc_t *)image->src)->header.flags & LV_IMAGE_FLAGS_MODIFIABLE) != 0U;
 }
 
 /* --- Color formats. Each function writes one row. --- */
@@ -132,6 +148,7 @@ static bool read_row(const lv_draw_buf_t *image, uint32_t row, uint32_t count, u
         read_alpha(bytes, count, pixels);
         return true;
     default:
+        emp_draw_unsupported("the color format of an image");
         return false;
     }
 }
@@ -183,6 +200,7 @@ bool emp_draw_read_source(const void *source, emp_draw_source_pixels_t *pixels)
 {
     lv_image_decoder_dsc_t decoder;
     if (lv_image_decoder_open(&decoder, source, NULL) != LV_RESULT_OK) {
+        emp_draw_unsupported("an image that the decoders of LVGL cannot read");
         return false;
     }
     const uint32_t width = decoder.header.w; /* 16 bits, thus the size below cannot be too large for 64 bits. */

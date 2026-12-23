@@ -38,16 +38,14 @@ static emp_gpu_pipeline_t *pipeline;
 
 emp_result_t emp_draw_lines_start(void)
 {
-    return emp_gpu_pipeline_create(
-        &(emp_gpu_pipeline_desc_t){
+    return emp_draw_pipeline_create(
+        (emp_gpu_pipeline_desc_t){
             .vertex = {line_vert, sizeof(line_vert)},
             .fragment = {line_frag, sizeof(line_frag)},
             .instance_size = sizeof(shape_t),
             .attributes = attributes,
             .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE,
             .blend = EMP_GPU_BLEND_ALPHA,
-            .target_format = EMP_GPU_TARGET_FORMAT,
         },
         &pipeline);
 }
@@ -140,36 +138,36 @@ static bool is_gap(const lv_point_precise_t *point)
     return point->x == LV_DRAW_LINE_POINT_NONE || point->y == LV_DRAW_LINE_POINT_NONE;
 }
 
-bool emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, const lv_area_t *clip)
+void emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, const lv_area_t *clip)
 {
     if (line->width <= 0) {
-        return true;
+        return;
     }
     if (line->points == NULL) {
         add_line(frame, line, &line->p1, &line->p2, clip);
-        return true;
+        return;
     }
     for (int32_t i = 1; i < line->point_cnt; i++) {
         if (!is_gap(&line->points[i - 1]) && !is_gap(&line->points[i])) {
             add_line(frame, line, &line->points[i - 1], &line->points[i], clip);
         }
     }
-    return true;
 }
 
 /* --- Arcs --- */
 
-bool emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip)
+void emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip)
 {
     static const float full_turn = 360.0f; /* degrees */
     static const float radians = 0.01745329252f;
     if (arc->img_src != NULL) {
-        return false;
+        emp_draw_unsupported("an arc that shows an image");
+        return;
     }
     const float start = (float)arc->start_angle;
     const float end = (float)arc->end_angle;
     if (start == end || arc->width <= 0) {
-        return true;
+        return;
     }
     float angle = fmodf(end - start, full_turn);
     angle += angle < 0.0f ? full_turn : 0.0f;
@@ -184,12 +182,11 @@ bool emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const l
         .color = emp_draw_plain_color(arc->color, arc->opa),
     };
     add_shape(frame, &shape, area, clip);
-    return true;
 }
 
 /* --- Triangles --- */
 
-bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip)
+void emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip)
 {
     point_t points[3];
     for (size_t i = 0; i < 3; i++) {
@@ -199,7 +196,7 @@ bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *tr
     const float turn = (points[1].x - points[0].x) * (points[2].y - points[0].y) -
                        (points[1].y - points[0].y) * (points[2].x - points[0].x);
     if (turn == 0.0f) {
-        return true; /* The corners are on one line. */
+        return; /* The corners are on one line. */
     }
     const size_t second = turn > 0.0f ? 1U : 2U;
     const size_t third = turn > 0.0f ? 2U : 1U;
@@ -211,8 +208,7 @@ bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *tr
     const lv_area_t bounds = area_around(points, 3, 0.0f);
     if (triangle->grad.dir != LV_GRAD_DIR_NONE &&
         !emp_draw_gradient(&triangle->grad, &bounds, triangle->opa, &shape.color)) {
-        return false;
+        return;
     }
     add_shape(frame, &shape, &bounds, clip);
-    return true;
 }

@@ -30,6 +30,8 @@ typedef struct vulkan_spy {
     /* The library writes these members. The numbers contain all windows since the start of the program. */
     unsigned int devices;         /* the calls of vkCreateDevice */
     unsigned int textures;        /* the images that a shader can read. The images of windows are not textures. */
+    unsigned int buffers;         /* the calls of vkCreateBuffer */
+    unsigned int open_buffers;    /* the buffers that exist now */
     unsigned int submissions;
     unsigned int presents;        /* the images that a window got */
     unsigned int swapchains;      /* the calls of vkCreateSwapchainKHR */

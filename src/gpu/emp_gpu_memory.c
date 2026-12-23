@@ -76,23 +76,39 @@ static emp_result_t fill_block(block_t *block)
     return result == EMP_OK ? emp_gpu_heap_create(block->size, granularity, &block->heap) : result;
 }
 
+/* Returns a free place. If there is none, a block without objects loses its place: it can have a different memory type. Returns
+ * BLOCKS_MAX if all blocks have objects. */
+static size_t find_place(void)
+{
+    size_t place = BLOCKS_MAX;
+    for (size_t i = 0; i < BLOCKS_MAX; i++) {
+        if (blocks[i].memory == VK_NULL_HANDLE) {
+            return i;
+        }
+        place = emp_gpu_heap_used(blocks[i].heap) == 0U ? i : place;
+    }
+    if (place < BLOCKS_MAX) {
+        destroy_block(&blocks[place]);
+    }
+    return place;
+}
+
 /* Makes a block for a minimum of size bytes and writes its index. */
 static emp_result_t make_block(uint32_t type, VkDeviceSize size, size_t *index)
 {
-    for (size_t i = 0; i < BLOCKS_MAX; i++) {
-        if (blocks[i].memory == VK_NULL_HANDLE) {
-            blocks[i] = (block_t){.type = type, .size = size > BLOCK_SIZE ? size : BLOCK_SIZE};
-            const emp_result_t result = fill_block(&blocks[i]);
-            if (result != EMP_OK) {
-                destroy_block(&blocks[i]);
-                return result;
-            }
-            *index = i;
-            return EMP_OK;
-        }
+    const size_t place = find_place();
+    if (place == BLOCKS_MAX) {
+        emp_log(EMP_LOG_ERROR, "The GPU memory is full: all %d blocks are in use.", (int)BLOCKS_MAX);
+        return EMP_ERROR_LIMIT_REACHED;
     }
-    emp_log(EMP_LOG_ERROR, "The GPU memory is full: all %d blocks are in use.", (int)BLOCKS_MAX);
-    return EMP_ERROR_LIMIT_REACHED;
+    blocks[place] = (block_t){.type = type, .size = size > BLOCK_SIZE ? size : BLOCK_SIZE};
+    const emp_result_t result = fill_block(&blocks[place]);
+    if (result != EMP_OK) {
+        destroy_block(&blocks[place]);
+        return result;
+    }
+    *index = place;
+    return EMP_OK;
 }
 
 static emp_result_t take_from(size_t index, const VkMemoryRequirements *requirements, emp_gpu_range_kind_t kind,

@@ -80,7 +80,7 @@ static entry_t *find_entry(const emp_glyph_key_t *key)
 {
     const uintptr_t font = (uintptr_t)key->font;
     size_t next = buckets[find_bucket(font, key->glyph, key->format)];
-    while (next != 0U) {
+    for (size_t i = 0; i < GLYPHS_MAX && next != 0U; i++) {
         entry_t *entry = &entries[next - 1U];
         if (entry->font == font && entry->glyph == key->glyph && entry->format == key->format) {
             return entry;

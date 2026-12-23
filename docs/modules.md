@@ -175,7 +175,7 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 | Blocks | 32 |
 | Ranges in one block | 1024 |
 | Textures | 1024. Small images must share a texture. |
-| Staging buffers in use | 64. Uploads up to 1 MB share a buffer, and a larger upload has its own. |
+| Staging buffers in use | 64. Uploads up to 1 MB share a buffer, and a larger upload has its own. A large buffer stays for the next 60 submissions, up to 128 MB together, thus a canvas that changes in each frame makes no new buffer. |
 | Images of a swapchain | 16 |
 | Changed areas of one image of a swapchain | 32. With more areas, the image gets all pixels. |
 

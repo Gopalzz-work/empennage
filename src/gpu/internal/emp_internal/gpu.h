@@ -154,7 +154,8 @@ typedef struct emp_gpu_target emp_gpu_target_t;
  * copy images to the window. The log contains the reason. */
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target);
 
-/* Waits for the frames of this target. Other targets continue. target can be NULL. */
+/* Waits for the frames of this target. If the target has a window, the function waits for all work of the GPU, also that of the
+ * other targets. target can be NULL. */
 void emp_gpu_target_destroy(emp_gpu_target_t *target);
 
 typedef struct emp_gpu_frame {

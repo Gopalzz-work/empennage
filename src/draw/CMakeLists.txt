@@ -13,6 +13,7 @@ emp_add_module(draw
     emp_draw_text.c
     emp_draw_texture_pool.c
     emp_draw_unit.c
+    emp_draw_unsupported.c
     emp_glyph_texture.c
     emp_vulkan_driver.c
   DEPENDS core platform gpu text

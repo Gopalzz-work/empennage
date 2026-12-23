@@ -90,6 +90,24 @@ static void check_repeated_loss(void)
               "the app continues if the system cannot make a surface");
 }
 
+/* The system never makes a new surface. */
+static void check_endless_loss(void)
+{
+    emp_test_run_window(SETTLE_TIME);
+    const unsigned int devices = app.spy->devices;
+    const unsigned int errors = emp_test_log_count(EMP_LOG_ERROR);
+    reset_app_fail(&app, "vkCreateSurface", VK_ERROR_OUT_OF_HOST_MEMORY, UINT32_MAX);
+    reset_app_fail(&app, "vkQueuePresentKHR", VK_ERROR_SURFACE_LOST_KHR, 1);
+    reset_app_change(&app.first);
+    emp_test_run_window(2000);
+    emp_check(app.spy->devices > devices, "Vulkan starts again if the system makes no surface");
+    /* The first frame has three tries, and each repair has one try. In 2 seconds, there are 7 repairs or fewer. */
+    emp_check(emp_test_log_count(EMP_LOG_ERROR) - errors <= 10U, "the number of tries and messages has a limit");
+    app.spy->failing_function = NULL;
+    emp_test_run_window(4000);
+    emp_check(reset_app_shows_windows(&app), "the app continues when the system makes a surface again");
+}
+
 int main(void)
 {
     if (!emp_test_has_monitor() || !reset_app_start(&app)) {
@@ -100,6 +118,9 @@ int main(void)
     }
     if (reset_app_start_again(&app)) {
         check_repeated_loss();
+    }
+    if (reset_app_start_again(&app)) {
+        check_endless_loss();
     }
     emp_test_stop_vulkan_app();
     return emp_check_exit_code();

@@ -50,16 +50,14 @@ emp_result_t emp_draw_blur_start(void)
         .instance_size = sizeof(step_t),
         .attributes = attributes,
         .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-        .push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE,
         .blend = EMP_GPU_BLEND_NONE,
-        .target_format = EMP_GPU_TARGET_FORMAT,
     };
-    const emp_result_t result = emp_gpu_pipeline_create(&desc, &blur_pipeline);
+    const emp_result_t result = emp_draw_pipeline_create(desc, &blur_pipeline);
     if (result != EMP_OK) {
         return result;
     }
     desc.fragment = (emp_gpu_shader_t){blur_mix_frag, sizeof(blur_mix_frag)};
-    return emp_gpu_pipeline_create(&desc, &mix_pipeline);
+    return emp_draw_pipeline_create(desc, &mix_pipeline);
 }
 
 void emp_draw_blur_stop(void)
@@ -149,13 +147,13 @@ static bool visible_area(const emp_draw_frame_t *frame, const lv_area_t *area, c
     return is_visible;
 }
 
-bool emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
+void emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
                    const lv_area_t *clip)
 {
     static const char users[2] = {0}; /* Their addresses identify the two textures. */
     VkRect2D visible;
     if (blur->blur_radius <= 0 || !visible_area(frame, area, clip, &visible)) {
-        return true;
+        return;
     }
     const float length = blur_length(blur);
     uint32_t block_size = 1;
@@ -187,5 +185,4 @@ bool emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, cons
     }
     emp_draw_return_texture(&users[0]);
     emp_draw_return_texture(&users[1]);
-    return true;
 }

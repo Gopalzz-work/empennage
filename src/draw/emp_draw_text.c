@@ -39,16 +39,14 @@ static bool image_failed; /* A glyph of the active frame has no image. */
 
 static emp_result_t create_pipeline(emp_gpu_shader_t fragment, emp_gpu_blend_t blend, emp_gpu_pipeline_t **pipeline)
 {
-    return emp_gpu_pipeline_create(
-        &(emp_gpu_pipeline_desc_t){
+    return emp_draw_pipeline_create(
+        (emp_gpu_pipeline_desc_t){
             .vertex = {glyph_vert, sizeof(glyph_vert)},
             .fragment = fragment,
             .instance_size = sizeof(glyph_item_t),
             .attributes = attributes,
             .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .push_constant_size = sizeof(float[2]),
             .blend = blend,
-            .target_format = EMP_GPU_TARGET_FORMAT,
         },
         pipeline);
 }
@@ -227,9 +225,7 @@ bool emp_draw_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph, cons
         .image = {(uint16_t)image->x, (uint16_t)image->y, (uint16_t)image->width, (uint16_t)image->height},
         .direction = {1.0f, 0.0f},
         .offset = {(float)-left, (float)-top},
-        /* The software renderer of LVGL uses the same limit for the opacity. */
-        .color = {glyph->color.red, glyph->color.green, glyph->color.blue,
-                  glyph->opa >= LV_OPA_MAX ? (uint8_t)LV_OPA_COVER : glyph->opa},
+        .color = {glyph->color.red, glyph->color.green, glyph->color.blue, emp_draw_opacity(glyph->opa)},
     };
     const int32_t rotation = glyph->rotation % FULL_ROTATION;
     const lv_area_t bounds = rotation != 0 ? write_rotation(&item, &box, &glyph->pivot, rotation) : box;

@@ -43,16 +43,14 @@ static emp_gpu_pipeline_t *pipeline;
 
 emp_result_t emp_draw_images_start(void)
 {
-    return emp_gpu_pipeline_create(
-        &(emp_gpu_pipeline_desc_t){
+    return emp_draw_pipeline_create(
+        (emp_gpu_pipeline_desc_t){
             .vertex = {image_vert, sizeof(image_vert)},
             .fragment = {image_frag, sizeof(image_frag)},
             .instance_size = sizeof(item_t),
             .attributes = attributes,
             .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE,
             .blend = EMP_GPU_BLEND_ALPHA,
-            .target_format = EMP_GPU_TARGET_FORMAT,
         },
         &pipeline);
 }
@@ -119,15 +117,27 @@ static void write_round_corners(item_t *item, const emp_draw_frame_t *frame, con
 
 static bool is_supported(const lv_draw_image_dsc_t *image)
 {
-    return image->blend_mode == LV_BLEND_MODE_NORMAL && image->skew_x == 0 && image->skew_y == 0 &&
-           image->colorkey == NULL && image->bitmap_mask_src == NULL;
+    const char *reason = NULL;
+    if (image->blend_mode != LV_BLEND_MODE_NORMAL) {
+        reason = "an image or a layer with a blend mode";
+    } else if (image->skew_x != 0 || image->skew_y != 0) {
+        reason = "an image or a layer with a skew";
+    } else if (image->colorkey != NULL) {
+        reason = "an image with a color key";
+    } else if (image->bitmap_mask_src != NULL) {
+        reason = "an image or a layer with a bitmap mask";
+    }
+    if (reason != NULL) {
+        emp_draw_unsupported(reason);
+    }
+    return reason == NULL;
 }
 
-bool emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, const lv_draw_image_dsc_t *image,
+void emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, const lv_draw_image_dsc_t *image,
                      const lv_area_t *area, const lv_area_t *clip)
 {
     if (!is_supported(image)) {
-        return false;
+        return;
     }
     item_t item = {
         .turn = {1.0f, 0.0f, 0.0f, 1.0f},
@@ -155,27 +165,16 @@ bool emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, c
     if (emp_draw_visible(&bounds, clip, item.area)) {
         emp_draw_add(frame, pipeline, pixels->texture, &item, sizeof(item));
     }
-    return true;
 }
 
-/* An app can change the pixels of a canvas and of a draw buffer without a message to LVGL. */
-static bool can_change(const lv_draw_image_dsc_t *image)
-{
-#if LV_USE_CANVAS
-    if (image->base.obj != NULL && lv_obj_check_type(image->base.obj, &lv_canvas_class)) {
-        return true;
-    }
-#endif
-    return lv_image_src_get_type(image->src) == LV_IMAGE_SRC_VARIABLE &&
-           (((const lv_image_dsc_t *)image->src)->header.flags & LV_IMAGE_FLAGS_MODIFIABLE) != 0U;
-}
-
-bool emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+void emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
                     const lv_area_t *clip)
 {
     if (!is_supported(image)) {
-        return false;
+        return;
     }
-    const emp_draw_pixels_t *pixels = emp_draw_find_image(frame, image->src, can_change(image));
-    return pixels != NULL && emp_draw_pixels(frame, pixels, image, area, clip);
+    const emp_draw_pixels_t *pixels = emp_draw_find_image(frame, image->src, emp_draw_can_change(image));
+    if (pixels != NULL) { /* The log contains the reason of a missing image. */
+        emp_draw_pixels(frame, pixels, image, area, clip);
+    }
 }

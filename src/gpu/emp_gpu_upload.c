@@ -12,7 +12,9 @@ enum {
     COMMANDS_COUNT = 2,         /* The CPU records one command buffer while the GPU uses the other one. */
     STAGINGS_MAX = 64,          /* the staging buffers that the GPU can use at the same time */
     STAGING_SIZE = 1024 * 1024, /* bytes. A larger upload gets its own staging buffer. */
-    STAGING_ALIGNMENT = 16      /* bytes. A copy needs a multiple of 4 and of the size of a pixel. */
+    STAGING_ALIGNMENT = 16,     /* bytes. A copy needs a multiple of 4 and of the size of a pixel. */
+    KEEP_SUBMISSIONS = 60,      /* A large buffer stays free for so many submissions. A canvas can need it in each frame. */
+    KEEP_SIZE_MAX = 128 * 1024 * 1024 /* bytes of all large buffers that are free */
 };
 
 /* A buffer that the CPU fills and the GPU copies to a texture. Many uploads share it. */
@@ -31,6 +33,17 @@ static VkCommandBuffer frame_commands; /* NULL: no frame is active. */
 static bool in_pass;
 static staging_t stagings[STAGINGS_MAX];
 
+static bool is_large(size_t size)
+{
+    return size > STAGING_SIZE;
+}
+
+static void destroy_staging(staging_t *staging)
+{
+    emp_gpu_buffer_destroy(&staging->buffer);
+    *staging = (staging_t){0};
+}
+
 /* --- Commands --- */
 
 emp_result_t emp_gpu_upload_start(void)
@@ -48,8 +61,7 @@ void emp_gpu_upload_stop(void)
         emp_gpu_commands_destroy(&own_commands[i]);
     }
     for (size_t i = 0; i < STAGINGS_MAX; i++) {
-        emp_gpu_buffer_destroy(&stagings[i].buffer);
-        stagings[i] = (staging_t){0};
+        destroy_staging(&stagings[i]);
     }
     current = 0;
     is_recording = false;
@@ -122,52 +134,82 @@ uint64_t emp_gpu_upload_submission(void)
 
 /* --- Staging buffers --- */
 
-/* A buffer is empty again after the GPU completed its copies. The buffer of one large upload does not stay. */
-static emp_result_t empty_stagings(void)
+/* A buffer is empty again after the GPU completed its copies. */
+emp_result_t emp_gpu_upload_release_unused(void)
 {
     uint64_t completed = 0;
     const emp_result_t result = emp_gpu_completed_submission(&completed);
     if (result != EMP_OK) {
         return result;
     }
+    size_t kept_size = 0;
     for (size_t i = 0; i < STAGINGS_MAX; i++) {
-        if (stagings[i].buffer.buffer != VK_NULL_HANDLE && stagings[i].submission <= completed) {
-            stagings[i].used = 0;
-            if (stagings[i].size > STAGING_SIZE) {
-                emp_gpu_buffer_destroy(&stagings[i].buffer);
-                stagings[i] = (staging_t){0};
+        staging_t *staging = &stagings[i];
+        if (staging->buffer.buffer == VK_NULL_HANDLE || staging->submission > completed) {
+            continue;
+        }
+        staging->used = 0;
+        if (is_large(staging->size)) {
+            kept_size += staging->size;
+            if (kept_size > KEEP_SIZE_MAX || completed - staging->submission >= KEEP_SUBMISSIONS) {
+                kept_size -= staging->size;
+                destroy_staging(staging);
             }
         }
     }
     return EMP_OK;
 }
 
+/* Returns the smallest buffer with size free bytes, or NULL. A small upload does not use a large buffer, because the next
+ * large upload then finds no free one. */
+static staging_t *find_space(size_t size)
+{
+    staging_t *found = NULL;
+    for (size_t i = 0; i < STAGINGS_MAX; i++) {
+        staging_t *staging = &stagings[i];
+        if (staging->buffer.buffer != VK_NULL_HANDLE && is_large(staging->size) == is_large(size) &&
+            size <= staging->size - staging->used && (found == NULL || staging->size < found->size)) {
+            found = staging;
+        }
+    }
+    return found;
+}
+
+/* Returns a place without a buffer. If there is none, a large buffer that is free loses its place. Returns NULL if the GPU
+ * uses all buffers. */
+static staging_t *find_place(void)
+{
+    staging_t *found = NULL;
+    for (size_t i = 0; i < STAGINGS_MAX; i++) {
+        if (stagings[i].buffer.buffer == VK_NULL_HANDLE) {
+            return &stagings[i];
+        }
+        found = is_large(stagings[i].size) && stagings[i].used == 0U ? &stagings[i] : found;
+    }
+    if (found != NULL) {
+        destroy_staging(found);
+    }
+    return found;
+}
+
 /* Finds a buffer with size free bytes, or makes one. Writes NULL if all places are in use. */
 static emp_result_t find_staging(size_t size, staging_t **staging)
 {
     *staging = NULL;
-    const emp_result_t emptied = empty_stagings();
-    if (emptied != EMP_OK) {
-        return emptied;
+    const emp_result_t released = emp_gpu_upload_release_unused();
+    if (released != EMP_OK) {
+        return released;
     }
-    staging_t *free_place = NULL;
-    for (size_t i = 0; i < STAGINGS_MAX; i++) {
-        if (stagings[i].buffer.buffer == VK_NULL_HANDLE) {
-            free_place = free_place == NULL ? &stagings[i] : free_place;
-        } else if (size <= stagings[i].size - stagings[i].used) {
-            *staging = &stagings[i];
-            return EMP_OK;
-        }
-    }
+    *staging = find_space(size);
+    staging_t *free_place = *staging == NULL ? find_place() : NULL;
     if (free_place == NULL) {
         return EMP_OK;
     }
-    free_place->size = size > STAGING_SIZE ? size : STAGING_SIZE;
+    free_place->size = is_large(size) ? size : STAGING_SIZE;
     const emp_result_t result =
         emp_gpu_buffer_create(free_place->size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, &free_place->buffer);
     if (result != EMP_OK) {
-        emp_gpu_buffer_destroy(&free_place->buffer);
-        *free_place = (staging_t){0};
+        destroy_staging(free_place);
         return result;
     }
     *staging = free_place;

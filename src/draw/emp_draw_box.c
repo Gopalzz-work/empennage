@@ -48,17 +48,15 @@ emp_result_t emp_draw_boxes_start(void)
         .instance_size = sizeof(shape_t),
         .attributes = attributes,
         .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-        .push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE,
         .blend = EMP_GPU_BLEND_ALPHA,
-        .target_format = EMP_GPU_TARGET_FORMAT,
     };
-    const emp_result_t result = emp_gpu_pipeline_create(&desc, &box_pipeline);
+    const emp_result_t result = emp_draw_pipeline_create(desc, &box_pipeline);
     if (result != EMP_OK) {
         return result;
     }
     desc.fragment = (emp_gpu_shader_t){mask_frag, sizeof(mask_frag)};
     desc.blend = EMP_GPU_BLEND_MASK;
-    return emp_gpu_pipeline_create(&desc, &mask_pipeline);
+    return emp_draw_pipeline_create(desc, &mask_pipeline);
 }
 
 void emp_draw_boxes_stop(void)
@@ -121,20 +119,19 @@ static void add_shape(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipelin
 
 /* --- Shapes --- */
 
-bool emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, const lv_area_t *area,
+void emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, const lv_area_t *area,
                    const lv_area_t *clip)
 {
     const edges_t edges = edges_of(area, 0.0f);
     shape_t shape = make_shape(&edges, fill->radius, fill->color, fill->opa);
     if (fill->grad.dir != LV_GRAD_DIR_NONE && !emp_draw_gradient(&fill->grad, area, fill->opa, &shape.color)) {
-        return false;
+        return;
     }
     add_shape(frame, box_pipeline, &shape, area, clip);
-    return true;
 }
 
 /* The hole is the area inside the border. On a side without a border, the hole goes past the corners of the box. */
-bool emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border, const lv_area_t *area,
+void emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border, const lv_area_t *area,
                      const lv_area_t *clip)
 {
     const edges_t edges = edges_of(area, 0.0f);
@@ -151,7 +148,6 @@ bool emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border
     write_box(shape.hole, &hole);
     shape.hole_radius = LV_MAX(shape.box_radius - width, 0.0f);
     add_shape(frame, box_pipeline, &shape, area, clip);
-    return true;
 }
 
 /* The software renderer of LVGL blurs a shadow with two box filters. A filter with an even number of pixels has no pixel
@@ -167,7 +163,7 @@ static float shadow_inset(int32_t width)
 /* LVGL defines the width of a shadow as the blur at the two sides of the edge together, and it does not change the
  * radius for the spread. The hole is the area below the widget, minus one pixel at each side. Thus the smooth edge of the
  * widget has the shadow behind it, and a widget with a transparent background does not show the shadow. */
-bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t *shadow, const lv_area_t *area,
+void emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t *shadow, const lv_area_t *area,
                          const lv_area_t *clip)
 {
     lv_area_t core = *area;
@@ -176,7 +172,7 @@ bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t
     const bool is_blurred = shadow->width >= SHADOW_WIDTH_MIN;
     const edges_t edges = edges_of(&core, is_blurred ? -shadow_inset(shadow->width) : 0.0f);
     if (edges.left >= edges.right || edges.top >= edges.bottom) {
-        return true; /* A negative spread can remove the shadow. */
+        return; /* A negative spread can remove the shadow. */
     }
     const edges_t hole = edges_of(area, -1.0f);
     shape_t shape = make_shape(&edges, shadow->radius, shadow->color, shadow->opa);
@@ -188,10 +184,9 @@ bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t
     const int32_t blur_pixels = (shadow->width + 1) / 2;
     lv_area_increase(&bounds, blur_pixels, blur_pixels);
     add_shape(frame, box_pipeline, &shape, &bounds, clip);
-    return true;
 }
 
-bool emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
+void emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
                    const lv_area_t *clip)
 {
     lv_area_t box = mask->area;
@@ -199,5 +194,4 @@ bool emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask,
     const edges_t edges = edges_of(&box, 0.0f);
     shape_t shape = make_shape(&edges, mask->radius, lv_color_black(), LV_OPA_COVER);
     add_shape(frame, mask_pipeline, &shape, mask->keep_outside != 0U ? &box : area, clip);
-    return true;
 }

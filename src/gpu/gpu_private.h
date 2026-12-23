@@ -320,6 +320,9 @@ emp_result_t emp_gpu_upload_commands(VkCommandBuffer *commands);
 /* Gives the work that was recorded without a frame to the GPU. Call it before the submission of a frame. */
 emp_result_t emp_gpu_upload_submit(void);
 
+/* Releases the large staging buffers that no upload used for some time. Call it at the start of each frame. */
+emp_result_t emp_gpu_upload_release_unused(void);
+
 /* As emp_gpu_upload_submit, then waits for the GPU. No frame is active. */
 emp_result_t emp_gpu_upload_finish(void);
 
