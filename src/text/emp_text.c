@@ -154,19 +154,39 @@ font_face_t *emp_text_face_of(const lv_font_t *font, uint32_t glyph, uint32_t *i
     return NULL;
 }
 
-static const void *get_image(lv_font_glyph_dsc_t *glyph, lv_draw_buf_t *buffer)
+static bool copy_image(const lv_font_glyph_dsc_t *glyph, uint8_t *pixels, size_t stride, size_t height)
 {
     emp_glyph_image_t image = {0};
-    if (buffer == NULL ||
-        emp_text_glyph_image(glyph->resolved_font, glyph->gid.index, EMP_GLYPH_GRAYSCALE, &image) != EMP_OK ||
-        image.width > buffer->header.stride || image.height > buffer->header.h) {
-        return NULL;
+    if (emp_text_glyph_image(glyph->resolved_font, glyph->gid.index, EMP_GLYPH_GRAYSCALE, &image) != EMP_OK ||
+        image.width > stride || image.height > height) {
+        return false;
     }
     for (size_t row = 0; row < image.height; row++) {
-        (void)memcpy(buffer->data + row * buffer->header.stride, image.pixels + row * image.stride, image.width);
+        (void)memcpy(pixels + row * stride, image.pixels + row * image.stride, image.width);
     }
-    return buffer;
+    return true;
 }
+
+#if LVGL_VERSION_MAJOR >= 10
+/* The next version of LVGL hides the content of a buffer. The CI job for the newest LVGL code uses this function. */
+static const void *get_image(lv_font_glyph_dsc_t *glyph, lv_draw_buf_t *buffer, const lv_draw_buf_interface_t *memory)
+{
+    (void)memory; /* LVGL made the buffer already. */
+    lv_draw_buf_mapping_t mapping;
+    if (buffer == NULL || lv_draw_buf_map(buffer, NULL, LV_DRAW_BUF_ACCESS_WRITE, &mapping) != LV_RESULT_OK) {
+        return NULL;
+    }
+    const size_t height = (size_t)lv_area_get_height(&mapping.area);
+    const bool copied = copy_image(glyph, mapping.data, mapping.stride, height);
+    lv_draw_buf_unmap(&mapping);
+    return copied ? buffer : NULL;
+}
+#else
+static const void *get_image(lv_font_glyph_dsc_t *glyph, lv_draw_buf_t *buffer)
+{
+    return buffer != NULL && copy_image(glyph, buffer->data, buffer->header.stride, buffer->header.h) ? buffer : NULL;
+}
+#endif
 
 /* --- Fonts --- */
 
