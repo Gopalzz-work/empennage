@@ -1,48 +1,76 @@
+/* Input for the selected window. The test uses logical pixels, and the platform module uses display pixels. */
+
+#include "test_app_private.h"
+
+#include <empennage/display.h>
 #include <empennage/testkit.h>
+
+#include <stddef.h>
+
+/* Sends an event with a position in logical pixels. */
+static emp_result_t send_at(emp_input_t input, float x, float y)
+{
+    const float scale = emp_display_scale(emp_test_display());
+    input.x = x * scale;
+    input.y = y * scale;
+    return emp_test_send(&input);
+}
 
 emp_result_t emp_test_mouse_move(float x, float y)
 {
-    (void)x;
-    (void)y;
-    return EMP_ERROR_NOT_SUPPORTED;
+    return send_at((emp_input_t){.kind = EMP_INPUT_MOUSE_MOVE}, x, y);
 }
 
 emp_result_t emp_test_mouse_button(bool pressed)
 {
-    (void)pressed;
-    return EMP_ERROR_NOT_SUPPORTED;
+    return emp_test_send(&(emp_input_t){.kind = EMP_INPUT_MOUSE_BUTTON, .pressed = pressed});
 }
 
 emp_result_t emp_test_mouse_wheel(float steps)
 {
-    (void)steps;
-    return EMP_ERROR_NOT_SUPPORTED;
+    return emp_test_send(&(emp_input_t){.kind = EMP_INPUT_MOUSE_WHEEL, .y = steps});
 }
 
 emp_result_t emp_test_click(lv_obj_t *widget)
 {
-    (void)widget;
-    return EMP_ERROR_NOT_SUPPORTED;
+    lv_display_t *display = emp_test_display();
+    if (widget == NULL || display == NULL || lv_obj_get_display(widget) != display) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    lv_obj_update_layout(widget);
+    lv_area_t area;
+    lv_obj_get_coords(widget, &area);
+    const int32_t x = area.x1 + lv_area_get_width(&area) / 2;
+    const int32_t y = area.y1 + lv_area_get_height(&area) / 2;
+    if (x < 0 || y < 0 || x >= lv_display_get_horizontal_resolution(display) ||
+        y >= lv_display_get_vertical_resolution(display)) {
+        return EMP_ERROR_INVALID_ARGUMENT; /* The mouse of a user cannot go there. */
+    }
+    emp_result_t result =
+        emp_test_send(&(emp_input_t){.kind = EMP_INPUT_MOUSE_MOVE, .x = (float)x, .y = (float)y});
+    if (result == EMP_OK) {
+        result = emp_test_mouse_button(true);
+    }
+    return result == EMP_OK ? emp_test_mouse_button(false) : result;
 }
 
 emp_result_t emp_test_touch(uint32_t finger, bool pressed, float x, float y)
 {
-    (void)finger;
-    (void)pressed;
-    (void)x;
-    (void)y;
-    return EMP_ERROR_NOT_SUPPORTED;
+    return send_at((emp_input_t){.kind = EMP_INPUT_TOUCH, .contact = finger, .pressed = pressed}, x, y);
 }
 
 emp_result_t emp_test_key(uint32_t key, uint32_t modifiers)
 {
-    (void)key;
-    (void)modifiers;
-    return EMP_ERROR_NOT_SUPPORTED;
+    emp_input_t input = {.kind = EMP_INPUT_KEY, .key = key, .modifiers = modifiers, .pressed = true};
+    const emp_result_t result = emp_test_send(&input);
+    if (result != EMP_OK) {
+        return result;
+    }
+    input.pressed = false;
+    return emp_test_send(&input);
 }
 
 emp_result_t emp_test_text(const char *text)
 {
-    (void)text;
-    return EMP_ERROR_NOT_SUPPORTED;
+    return emp_test_send(&(emp_input_t){.kind = EMP_INPUT_TEXT, .text = text});
 }
