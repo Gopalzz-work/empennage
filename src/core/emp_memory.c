@@ -1,25 +1,28 @@
+#include "memory_private.h"
+
 #include <emp_internal/memory.h>
 
 #include <mimalloc.h>
 
-/* Each thread counts its own blocks, thus the counter needs no lock. */
-static _Thread_local uint64_t allocation_count;
+/* Each thread counts its own blocks, thus the counters need no lock. */
+static _Thread_local uint64_t own_count;
+static _Thread_local uint64_t lvgl_count;
 
 void *emp_alloc(size_t size)
 {
-    allocation_count++;
+    own_count++;
     return mi_malloc(size);
 }
 
 void *emp_alloc_zeroed(size_t count, size_t size)
 {
-    allocation_count++;
+    own_count++;
     return mi_calloc(count, size);
 }
 
 void *emp_realloc(void *block, size_t size)
 {
-    allocation_count++;
+    own_count++;
     return mi_realloc(block, size);
 }
 
@@ -28,7 +31,24 @@ void emp_free(void *block)
     mi_free(block);
 }
 
+void *emp_alloc_for_lvgl(size_t size)
+{
+    lvgl_count++;
+    return mi_malloc(size);
+}
+
+void *emp_realloc_for_lvgl(void *block, size_t size)
+{
+    lvgl_count++;
+    return mi_realloc(block, size);
+}
+
 uint64_t emp_allocation_count(void)
 {
-    return allocation_count;
+    return own_count + lvgl_count;
+}
+
+uint64_t emp_own_allocation_count(void)
+{
+    return own_count;
 }

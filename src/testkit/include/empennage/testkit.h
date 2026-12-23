@@ -98,6 +98,10 @@ uint32_t emp_test_frame_count(void);
 /* Returns the number of memory allocations of the UI thread. Compare two values to check a steady frame. */
 uint64_t emp_test_allocation_count(void);
 
+/* As emp_test_allocation_count, but only the allocations of Empennage code, without those of LVGL. In a steady frame
+ * that draws, LVGL allocates memory for its draw tasks, and Empennage allocates nothing. */
+uint64_t emp_test_own_allocation_count(void);
+
 /* Acts as if the GPU driver had reset. Returns EMP_ERROR_NOT_SUPPORTED on the software renderer. */
 emp_result_t emp_test_reset_gpu(void);
 

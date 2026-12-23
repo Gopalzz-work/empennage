@@ -1,5 +1,7 @@
 /* The custom allocator of LVGL. LVGL calls these functions because lv_conf.h selects LV_STDLIB_CUSTOM. */
 
+#include "memory_private.h"
+
 #include <emp_internal/memory.h>
 
 #include <lvgl.h>
@@ -36,12 +38,12 @@ void lv_mem_remove_pool(lv_mem_pool_t pool)
 
 void *lv_malloc_core(size_t size)
 {
-    return emp_alloc(size);
+    return emp_alloc_for_lvgl(size);
 }
 
 void *lv_realloc_core(void *p, size_t new_size)
 {
-    return emp_realloc(p, new_size);
+    return emp_realloc_for_lvgl(p, new_size);
 }
 
 void lv_free_core(void *p)
