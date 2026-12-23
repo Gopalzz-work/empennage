@@ -1,0 +1,121 @@
+/* A user holds a key, or moves the mouse out of the window. The testkit has no function for this, thus the test sends the
+ * events itself. The SDL3 code sends the same events. */
+
+#include <emp_internal/input.h>
+#include <empennage/testkit.h>
+#include <lvgl.h>
+#include <string.h>
+
+static void count_click(lv_event_t *event)
+{
+    unsigned int *clicks = lv_event_get_user_data(event);
+    (*clicks)++;
+}
+
+static void send_key(emp_window_t *window, uint32_t key, bool pressed)
+{
+    const emp_input_t input = {.kind = EMP_INPUT_KEY, .key = key, .pressed = pressed};
+    emp_check(emp_window_input(window, &input) == EMP_OK, "the window accepts the key");
+}
+
+static lv_obj_t *make_button(emp_window_t *window, int32_t x, unsigned int *clicks)
+{
+    lv_obj_t *screen = emp_window_screen(window);
+    lv_obj_t *button = lv_button_create(screen);
+    lv_obj_set_pos(button, x, 0);
+    lv_obj_set_size(button, 100, 40);
+    lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(screen)), button);
+    emp_check(lv_obj_add_event_cb(button, count_click, LV_EVENT_CLICKED, clicks) != NULL,
+              "the button accepts a callback");
+    return button;
+}
+
+static void check_button(emp_window_t *window)
+{
+    unsigned int clicks[2] = {0};
+    lv_obj_t *first = make_button(window, 0, &clicks[0]);
+    lv_obj_t *second = make_button(window, 200, &clicks[1]);
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, true);
+    emp_check(lv_obj_has_state(first, LV_STATE_PRESSED) && clicks[0] == 0U, "the button waits for the release");
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(clicks[0] == 1U, "a held Enter key is one click");
+
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_NEXT, true);
+    send_key(window, LV_KEY_NEXT, false);
+    emp_check(lv_obj_has_state(second, LV_STATE_FOCUSED), "Tab moves the focus while the user holds Enter");
+    emp_check(!lv_obj_has_state(first, LV_STATE_PRESSED), "the pressed state of the first button ends");
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(clicks[0] == 1U && clicks[1] == 0U, "the release of Enter then clicks no button");
+    lv_obj_delete(first);
+    lv_obj_delete(second);
+}
+
+static void check_fast_text(emp_window_t *window)
+{
+    lv_obj_t *screen = emp_window_screen(window);
+    lv_obj_t *text_area = lv_textarea_create(screen);
+    lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(screen)), text_area);
+    send_key(window, LV_KEY_ENTER, true);
+    emp_check(emp_test_text("a") == EMP_OK, "the user types before the release of Enter");
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(strcmp(lv_textarea_get_text(text_area), "\na") == 0, "the text is not lost");
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(strcmp(lv_textarea_get_text(text_area), "\na\n\n") == 0, "a held Enter key makes more lines");
+    lv_obj_delete(text_area);
+}
+
+static void check_dialog_group(emp_window_t *window)
+{
+    unsigned int clicks[2] = {0};
+    lv_display_t *display = lv_obj_get_display(emp_window_screen(window));
+    lv_obj_t *behind = make_button(window, 0, &clicks[0]);
+    lv_group_t *old_group = emp_display_focus_group(display);
+    lv_group_t *group = lv_group_create();
+    emp_check(emp_display_set_focus_group(display, group) == EMP_OK, "a dialog replaces the focus group");
+    lv_obj_t *button = make_button(window, 200, &clicks[1]);
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && clicks[0] == 0U && clicks[1] == 1U,
+              "only the dialog receives the keys");
+    emp_check(emp_display_set_focus_group(display, old_group) == EMP_OK, "the dialog sets the old group again");
+    lv_group_delete(group);
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && clicks[0] == 1U, "the old group receives the keys again");
+    emp_check(emp_display_set_focus_group(NULL, old_group) == EMP_ERROR_INVALID_ARGUMENT, "a missing display is an error");
+    lv_obj_delete(button);
+    lv_obj_delete(behind);
+}
+
+static void check_leave(emp_window_t *window)
+{
+    unsigned int clicks = 0;
+    const emp_input_t leave = {.kind = EMP_INPUT_MOUSE_LEAVE};
+    lv_obj_t *button = make_button(window, 0, &clicks);
+    emp_check(emp_test_mouse_move(20, 20) == EMP_OK && lv_obj_has_state(button, LV_STATE_HOVERED),
+              "the mouse is above the button");
+    emp_check(emp_window_input(window, &leave) == EMP_OK && !lv_obj_has_state(button, LV_STATE_HOVERED),
+              "the hover state ends when the mouse leaves the window");
+    emp_check(emp_test_mouse_wheel(1) == EMP_OK, "the wheel has no effect without the mouse");
+
+    emp_check(emp_test_mouse_move(20, 20) == EMP_OK && emp_test_mouse_button(true) == EMP_OK, "the user presses");
+    emp_check(emp_window_input(window, &leave) == EMP_OK && lv_obj_has_state(button, LV_STATE_PRESSED),
+              "a press continues outside of the window");
+    emp_check(emp_test_mouse_button(false) == EMP_OK && clicks == 1U, "the release ends the press");
+    lv_obj_delete(button);
+}
+
+int main(void)
+{
+    emp_window_t *window = NULL;
+    emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
+    emp_check(emp_window_open(NULL, &window) == EMP_OK, "a window opens");
+    emp_check(emp_test_select_window(window) == EMP_OK, "the test selects the window");
+    check_button(window);
+    check_fast_text(window);
+    check_dialog_group(window);
+    check_leave(window);
+    emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+    return emp_check_exit_code();
+}
