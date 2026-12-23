@@ -79,7 +79,7 @@ Each of these tickets has its own file and one connection point:
 | --- | --- |
 | #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus add them as members to `emp_sheet_block_t`. The check of the values, the rule for `gap` and the rule for tracks are complete. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
-| #9 Themes | `emp_style_set_tokens` only copies the values. Then call `emp_sheet_fill` for each sheet (`emp_sheet_first` and `next`) and `lv_obj_report_style_change(NULL)` one time. |
+| #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
 | #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
 
@@ -95,7 +95,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
 | #7 Layout styles | `style/emp_style_layout.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
-| #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
+| #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
 | #19 First window | `platform`: a new file for SDL3 windows and events, `emp_platform.c`, `emp_software_driver.c` |
@@ -119,4 +119,5 @@ Notes for these tickets:
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. `emp_windowless.c` is one implementation. The SDL3 code is a second one in its own file, and `emp_platform_start` selects it. `emp_window.c` and `emp_input.c` work for both.
-- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.
+- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. `theme_contrast` checks the colors with the formula of WCAG 2.2. A new color token needs a pair in that test. `emp_theme_light` must set each value, because it completes all other themes. It uses `EMP_ZERO` for 0, thus a reader of `emp_theme_tokens` must handle `EMP_ZERO`.
+- **Window background (#9):** a new screen has the background of the LVGL theme, which does not follow the Empennage theme. Apply a style with `EMP_BACKGROUND` and `EMP_FOREGROUND` to the screen.
