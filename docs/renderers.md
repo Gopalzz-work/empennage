@@ -49,7 +49,6 @@ Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubu
 | Text | Always grayscale | Grayscale text has equal glyph images and positions. The difference is 3 from 255 or less. Subpixel text has equal positions. `docs/fonts.md` describes when the renderer uses it. |
 | Turned letters | It cuts the smooth edge at the end of a glyph image. | It draws the full edge. One edge pixel can have a large difference. The size and the position are equal. |
 | Gradients and transparent colors | It rounds each step down. | It rounds one time. The difference is 3 from 255 or less. |
-
 | Diagonal lines | It moves a line to full pixels. | The line is up to one half of a pixel to the side. |
 | Vertical lines with dashes | | A dash can start one pixel later. |
 | Transparent lines with round ends | The end and the line cover each other. This part is darker. | No part is darker. |
@@ -118,7 +117,7 @@ If a limit is reached, the image that the app did not use for the longest time l
 
 A layer has a texture with the size of its visible part. A blur needs two textures. The renderer keeps up to 64 of these textures for the next frame, and it releases a texture that no frame used for 600 frames. All windows share them. A blur always uses the pixels of its visible part only, as the software renderer does.
 
-LVGL 9.6.1 gives no corner radius to the blur of a backdrop. Thus the corners outside a widget with round corners are also blurred, with both renderers. A blur of the content of a widget obeys its round corners.
+LVGL 9.6.1 gives no corner radius to the blur of a backdrop. `emp_backdrop.c` in the style module adds it for the style field `backdrop_blur`, thus the blur obeys the round corners of the widget with both renderers. If an app uses the LVGL style `blur_backdrop` without `emp_style_apply`, the corners outside the widget are also blurred.
 
 ## The glyph texture
 

@@ -42,11 +42,31 @@ static void check_effects(void)
     emp_check_image("style_effects");
 }
 
+/* The blur has the round corners of the widget. The stripes beside them stay sharp. */
+static void check_glass(void)
+{
+    static const emp_style_t stripes[] = {{.bg = EMP_RED_500}, {.bg = EMP_WHITE}};
+    static const emp_style_t card = {.bg = EMP_WHITE, .bg.opacity = 20, .radius = EMP_RADIUS_3XL,
+                                     .backdrop_blur = EMP_BLUR_MD};
+    static const emp_style_t round = {.radius = EMP_RADIUS_FULL, .backdrop_blur = EMP_BLUR_XL};
+    static const emp_style_t hover = {.radius = EMP_RADIUS_3XL, .hover = {.backdrop_blur = EMP_BLUR_SM}};
+    lv_obj_t *screen = clear_screen();
+    for (int32_t i = 0; i < 40; i++) {
+        (void)add_box(screen, &stripes[i % 2], i * 8, 0, 8, 240);
+    }
+    (void)add_box(screen, &card, 10, 10, 140, 100);
+    (void)add_box(screen, &round, 180, 10, 100, 100);
+    lv_obj_t *box = add_box(screen, &hover, 10, 130, 140, 90);
+    lv_obj_add_state(box, LV_STATE_HOVERED);
+    emp_check_image("style_glass");
+}
+
 int main(void)
 {
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
     check_clip();
     check_effects();
+    check_glass();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }

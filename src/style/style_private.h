@@ -267,6 +267,10 @@ emp_result_t emp_layout_start(void);
  * children that have no cell. */
 emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet);
 
+/* If the sheet can blur the backdrop of the widget, the function adds an event to it. Before each blur, the event sets the
+ * corner radius. */
+emp_result_t emp_backdrop_watch(lv_obj_t *widget, const emp_sheet_t *sheet);
+
 /* Write the facts that the placement needs. columns and rows are lists of tracks in the form of LVGL. The placement gives
  * copies of them to LVGL. In column and row, the first one is 1, and 0 is not set. */
 void emp_grid_write_tracks(lv_style_t *style, const int32_t *columns, const int32_t *rows);

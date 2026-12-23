@@ -43,4 +43,3 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 - A frame on Vulkan can draw approximately 100,000 items. See [renderers.md](renderers.md#limits-of-a-frame).
 - While the user changes the size of one window, other Vulkan windows show fewer frames.
 - If the Vulkan renderer cannot repair itself after a driver reset, an app with open windows does not change to the software renderer. See [renderers.md](renderers.md#driver-reset).
-- A blur behind a widget with round corners also covers the area outside its corners.

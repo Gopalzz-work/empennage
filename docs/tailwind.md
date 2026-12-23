@@ -42,6 +42,8 @@ This page lists each field of `emp_style_t` with its utility of Tailwind CSS v4.
 
 All fields accept steps, `EMP_FULL` (`w-full`), `EMP_FRACTION(1, 2)` (`w-1/2`) and `EMP_FIT` (`w-fit`).
 
+**Limit:** LVGL has only whole percents, and `EMP_FRACTION` rounds down. `EMP_FRACTION(1, 3)` is 33 percent and `EMP_FRACTION(1, 6)` is 16 percent, thus six parts of 1/6 leave 4 percent free. For exact parts, use a grid with `cols`, or `grow`.
+
 | Field | Tailwind | Values |
 | --- | --- | --- |
 | `w` | `w-*` | A size |
@@ -94,7 +96,7 @@ A **color** is one of these:
 | `outline` | `outline-<n>` | Logical pixels |
 | `outline_offset` | `outline-offset-<n>` | Logical pixels, also negative |
 | `outline_color` | `outline-<color>` | A color |
-| `shadow` | `shadow-*` | `EMP_SHADOW_NONE`, `EMP_SHADOW_2XS`, `EMP_SHADOW_XS`, `EMP_SHADOW_SM`, `EMP_SHADOW_MD`, `EMP_SHADOW_LG`, `EMP_SHADOW_XL`, `EMP_SHADOW_2XL` |
+| `shadow` | `shadow-*` | `EMP_SHADOW_NONE`, `EMP_SHADOW_2XS`, `EMP_SHADOW_XS`, `EMP_SHADOW_SM`, `EMP_SHADOW_MD`, `EMP_SHADOW_LG`, `EMP_SHADOW_XL`, `EMP_SHADOW_2XL`. **Limit:** one layer. `shadow-sm` to `shadow-xl` have a second, smaller layer in Tailwind, and Empennage does not draw it. |
 | `shadow_color` | `shadow-<color>` | A color |
 | `opacity` | `opacity-<n>` | 0 to 100 percent |
 | `backdrop_blur` | `backdrop-blur-*` | `EMP_BLUR_NONE`, `EMP_BLUR_XS`, `EMP_BLUR_SM`, `EMP_BLUR_MD`, `EMP_BLUR_LG`, `EMP_BLUR_XL`, `EMP_BLUR_2XL`, `EMP_BLUR_3XL` |

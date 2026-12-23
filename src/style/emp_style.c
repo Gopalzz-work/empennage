@@ -191,7 +191,8 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
     if (new_sheet == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    if (styled->part == LV_PART_MAIN && emp_layout_watch(widget, new_sheet) != EMP_OK) {
+    if (styled->part == LV_PART_MAIN && (emp_layout_watch(widget, new_sheet) != EMP_OK ||
+                                         emp_backdrop_watch(widget, new_sheet) != EMP_OK)) {
         emp_sheet_release(new_sheet);
         return EMP_ERROR_OUT_OF_MEMORY;
     }
