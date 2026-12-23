@@ -7,6 +7,8 @@
 int main(void)
 {
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
+    emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+    emp_check(emp_test_start(NULL) == EMP_OK, "Vulkan starts again after a stop");
     emp_renderer_info_t info = {0};
     emp_check(emp_renderer_info(&info) == EMP_OK, "the app can ask for the renderer");
     emp_check(info.renderer == EMP_RENDERER_VULKAN, "Vulkan draws the UI");
