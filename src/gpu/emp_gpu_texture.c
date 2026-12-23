@@ -21,11 +21,6 @@ emp_result_t emp_gpu_texture_write(emp_gpu_texture_t *texture, VkRect2D area, co
     return EMP_ERROR_NOT_SUPPORTED;
 }
 
-uint32_t emp_gpu_allocation_count(void)
-{
-    return 0;
-}
-
 emp_result_t emp_gpu_texture_read(emp_gpu_texture_t *texture, void *pixels, size_t size)
 {
     (void)texture;

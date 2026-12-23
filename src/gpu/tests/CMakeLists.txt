@@ -1,2 +1,1 @@
-# The tests of the gpu module. Example:
-# emp_add_test(gpu_<subject> MODULE gpu SOURCES test_<subject>.c)
+emp_add_test(gpu_heap MODULE gpu SOURCES test_heap.c INTERNALS gpu LIBRARIES Vulkan::Headers)
