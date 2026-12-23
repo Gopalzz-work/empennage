@@ -75,15 +75,20 @@ Most tests use the windowless app. Only these tests of the platform module open 
 | `platform_event_loop` | An animation draws more than 40 frames in one second. An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
 | `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
+| `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
+| `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
+| `platform_vulkan_windows_vulkan` | Two windows show their own Vulkan images. A window closes, and the app stops, while the size changes. |
 
 What each system proves:
 
 | System | Proves | Does not prove |
 | --- | --- | --- |
-| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, monitors with different scales |
-| Windows CI jobs | All tests except `platform_x11_window` with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, the change of the size with the mouse, a change of the scale or the monitor |
+| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | Wayland, a window manager, monitors with different scales |
+| Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, the change of the size with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
+- **Vulkan windows:** the last three tests need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
