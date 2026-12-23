@@ -55,6 +55,13 @@ static const color_pair_t non_text_pairs[] = {
     {"input on background", EMP_INPUT, EMP_BACKGROUND},
     {"input on card", EMP_INPUT, EMP_CARD},
     {"input on popover", EMP_INPUT, EMP_POPOVER},
+    /* The area of a checkbox and a switch that are on */
+    {"primary on background", EMP_PRIMARY, EMP_BACKGROUND},
+    {"primary on card", EMP_PRIMARY, EMP_CARD},
+    {"primary on popover", EMP_PRIMARY, EMP_POPOVER},
+    /* The knob of a switch that is off */
+    {"muted_foreground on accent, hover", EMP_MUTED_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"muted_foreground on accent, pressed", EMP_MUTED_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
 };
 
 /* --- The formula of WCAG 2.2 --- */
