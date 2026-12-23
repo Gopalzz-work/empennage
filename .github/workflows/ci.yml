@@ -128,6 +128,45 @@ jobs:
       - run: cmake --build build/consumer --config Debug --parallel 4
       - run: ctest --test-dir build/consumer -C Debug --output-on-failure --no-tests=error
 
+  # Each example is a project of its own. It uses the code of this commit and not the code of the main branch.
+  examples:
+    name: Example ${{ matrix.example }} (${{ matrix.os }}, ${{ matrix.compiler }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello }
+          - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
+          - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello }
+          - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      # An app needs no shader tools. If a new image has one of them, this job proves nothing.
+      - name: No shader tools
+        shell: bash
+        run: |
+          test -z "${VULKAN_SDK:-}"
+          for tool in glslc glslang glslangValidator spirv-as spirv-opt dxc slangc; do
+            if command -v "$tool"; then echo "This computer has $tool."; exit 1; fi
+          done
+      - run: >
+          cmake -S examples/${{ matrix.example }} -B build/example -D CMAKE_BUILD_TYPE=Release
+          -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
+          ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
+      - run: cmake --build build/example --config Release --parallel 4
+      # The app must run until the system asks it to end. Its exit code must then be 0.
+      - if: runner.os == 'Linux'
+        name: Run the app
+        run: xvfb-run --auto-servernum bash .github/run-example.sh build/example/${{ matrix.app }}
+      - if: runner.os == 'Windows'
+        name: Run the app
+        shell: pwsh
+        run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
+
   newest-lvgl:
     name: Newest LVGL code (does not block a merge)
     runs-on: ubuntu-24.04
