@@ -3,6 +3,7 @@
 #ifndef EMP_WINDOW_PRIVATE_H
 #define EMP_WINDOW_PRIVATE_H
 
+#include <emp_internal/utf8.h>
 #include <empennage/display.h>
 #include <empennage/window.h>
 #include <lvgl.h>
@@ -32,7 +33,7 @@ typedef struct emp_keyboard {
     uint32_t key;            /* The key that the device reports to LVGL */
     bool pressed;
     bool enter_pressed;
-    lv_obj_t *enter_widget; /* The widget that received the Enter key. It can be deleted: compare only the pointer. */
+    lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
 } emp_keyboard_t;
 
 struct SDL_Window;
@@ -167,13 +168,6 @@ void emp_windows_end_callbacks(void);
 
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
-
-/* Reads one UTF-8 character and moves text behind it. Writes the key: the bytes of the character in one number, the first
- * byte in the lowest 8 bits. Returns the Unicode number. Returns 0 and moves one byte if the bytes are invalid. */
-uint32_t emp_next_character(const uint8_t **text, uint32_t *key);
-
-/* Also returns true for 0, thus for invalid bytes. Some numbers of control characters are values of lv_key_t. */
-bool emp_is_control_character(uint32_t character);
 
 /* Copies a text as emp_clipboard_text describes it: without invalid bytes, and with a line feed for each line end. The
  * text can come from a different program. */
