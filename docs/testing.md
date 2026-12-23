@@ -52,7 +52,7 @@ The Vulkan validation layers are on, and each of their messages is a failed chec
 - Each golden image belongs to one test. The name contains only `a-z`, `0-9` and `_`.
 - Keep the window small. A typical image has 320 x 240 pixels.
 - **Tolerance:** each color channel of each pixel can have a difference of 2 from 255. No pixel can have more. This value accepts different rounding, but not a visible change: `testkit_image_change` proves that one light gray pixel on white fails. Do not increase the tolerance to make a test pass.
-- The software renderer uses only integer calculations for most shapes. CI compares the same golden images on MSVC, GCC, Clang and the sanitizer builds.
+- CI compares the same golden images on MSVC, GCC, Clang and the sanitizer builds.
 
 ### Update golden images
 
@@ -64,7 +64,7 @@ cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --preset <preset> -L <module>
 
 - The testkit writes only the images that are missing or different. It prints `UPDATED` and the path for each one if you add `-V` to the command.
 - To update one image, use `-R <test>` in place of `-L <module>`.
-- Add `EMP_TEST_RENDERER=vulkan` for the images of the Vulkan renderer. They come from Mesa's software Vulkan driver, because all computers can run it.
+- Add `EMP_TEST_RENDERER=vulkan` for the images of the Vulkan renderer. They come from Mesa's software Vulkan driver, because CI uses it.
 - Then run the tests again without the variable.
 
 ### Review a changed image
