@@ -16,15 +16,20 @@
 #endif
 
 static vulkan_spy_t spy;
+static VkFence watch_fence; /* the fence of the last image of this window */
+static uint64_t watch_time; /* The system gives the next image to the window of spy.watch at this time. */
 
 static PFN_vkGetInstanceProcAddr real_instance_function;
 static PFN_vkGetDeviceProcAddr real_device_function;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR real_capabilities;
 static PFN_vkGetPhysicalDeviceSurfaceFormatsKHR real_formats;
 static PFN_vkGetPhysicalDeviceSurfacePresentModesKHR real_present_modes;
+static PFN_vkCreateDevice real_create_device;
+static PFN_vkCreateImage real_create_image;
 static PFN_vkCreateSwapchainKHR real_create_swapchain;
 static PFN_vkDestroySwapchainKHR real_destroy_swapchain;
 static PFN_vkAcquireNextImageKHR real_acquire;
+static PFN_vkWaitForFences real_wait_for_fences;
 static PFN_vkQueuePresentKHR real_present;
 static PFN_vkQueueSubmit2 real_submit;
 static PFN_vkCmdBlitImage real_blit;
@@ -47,6 +52,12 @@ static void wait_time(uint64_t nanoseconds)
     Sleep((DWORD)(nanoseconds / 1000000U));
 }
 
+/* Returns nanoseconds. */
+static uint64_t read_time(void)
+{
+    return (uint64_t)GetTickCount64() * 1000000U;
+}
+
 #else
 
 static PFN_vkGetInstanceProcAddr load_library(void)
@@ -67,6 +78,14 @@ static void wait_time(uint64_t nanoseconds)
         .tv_nsec = (long)(nanoseconds % 1000000000U),
     };
     (void)nanosleep(&time, NULL);
+}
+
+/* Returns nanoseconds. */
+static uint64_t read_time(void)
+{
+    struct timespec time = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &time);
+    return (uint64_t)time.tv_sec * 1000000000U + (uint64_t)time.tv_nsec;
 }
 
 #endif
@@ -131,6 +150,22 @@ static VKAPI_ATTR VkResult VKAPI_CALL get_present_modes(VkPhysicalDevice device,
     return result;
 }
 
+/* --- Device --- */
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_device(VkPhysicalDevice physical_device, const VkDeviceCreateInfo *info,
+                                                    const VkAllocationCallbacks *allocator, VkDevice *device)
+{
+    spy.devices++;
+    return real_create_device(physical_device, info, allocator, device);
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_image(VkDevice device, const VkImageCreateInfo *info,
+                                                   const VkAllocationCallbacks *allocator, VkImage *image)
+{
+    spy.textures += (info->usage & VK_IMAGE_USAGE_SAMPLED_BIT) != 0U ? 1U : 0U;
+    return real_create_image(device, info, allocator, image);
+}
+
 /* --- Swapchain --- */
 
 static VKAPI_ATTR VkResult VKAPI_CALL create_swapchain(VkDevice device, const VkSwapchainCreateInfoKHR *info,
@@ -140,6 +175,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_swapchain(VkDevice device, const Vk
     if (result == VK_SUCCESS) {
         spy.swapchains++;
         spy.open_swapchains++;
+        spy.newest_swapchain = *swapchain;
+        if (info->oldSwapchain != VK_NULL_HANDLE && info->oldSwapchain == spy.watch.swapchain) {
+            spy.watch.swapchain = *swapchain; /* The window has a new size. */
+        }
         spy.swapchain = *info;
         spy.swapchain.pNext = NULL;
         spy.swapchain.pQueueFamilyIndices = NULL;
@@ -154,10 +193,28 @@ static VKAPI_ATTR void VKAPI_CALL destroy_swapchain(VkDevice device, VkSwapchain
     real_destroy_swapchain(device, swapchain, allocator);
 }
 
+/* Waits for the next image of the slow window. Returns false if the time limit is shorter. */
+static bool wait_for_watch(uint64_t timeout)
+{
+    const uint64_t time = read_time();
+    if (spy.watch.period == 0U || time >= watch_time) {
+        return true;
+    }
+    const uint64_t rest = watch_time - time;
+    wait_time(rest < timeout ? rest : timeout);
+    return rest <= timeout;
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL acquire_image(VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout,
                                                     VkSemaphore semaphore, VkFence fence, uint32_t *index)
 {
     spy.wait_limit = timeout;
+    if (swapchain == spy.watch.swapchain) {
+        watch_fence = fence;
+        if (!spy.watch.is_late && !wait_for_watch(timeout)) {
+            return timeout > 0U ? VK_TIMEOUT : VK_NOT_READY;
+        }
+    }
     if (!use_fault(&spy.acquire)) {
         return real_acquire(device, swapchain, timeout, semaphore, fence, index);
     }
@@ -172,10 +229,24 @@ static VKAPI_ATTR VkResult VKAPI_CALL acquire_image(VkDevice device, VkSwapchain
     return result == VK_SUCCESS ? spy.acquire.result : result;
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL wait_for_fences(VkDevice device, uint32_t count, const VkFence *fences,
+                                                      VkBool32 wait_all, uint64_t timeout)
+{
+    const bool is_watched = spy.watch.is_late && count == 1U && fences[0] == watch_fence;
+    if (is_watched && !wait_for_watch(timeout)) {
+        return VK_TIMEOUT;
+    }
+    return real_wait_for_fences(device, count, fences, wait_all, timeout);
+}
+
 /* A present operation with the result "out of date" also waits for its semaphore, thus the real call is necessary. */
 static VKAPI_ATTR VkResult VKAPI_CALL present_image(VkQueue queue, const VkPresentInfoKHR *info)
 {
     const VkResult result = real_present(queue, info);
+    if (info->pSwapchains[0] == spy.watch.swapchain) {
+        spy.watch.presents += result >= VK_SUCCESS ? 1U : 0U;
+        watch_time = read_time() + (uint64_t)spy.watch.period * 1000000U;
+    }
     if (result < VK_SUCCESS) {
         return result;
     }
@@ -221,15 +292,18 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL get_device_function(VkDevice dev
 
 static const replacement_t instance_replacements[] = {
     {"vkGetDeviceProcAddr", (PFN_vkVoidFunction)get_device_function, &real_device_function},
+    {"vkCreateDevice", (PFN_vkVoidFunction)create_device, &real_create_device},
     {"vkGetPhysicalDeviceSurfaceCapabilitiesKHR", (PFN_vkVoidFunction)get_capabilities, &real_capabilities},
     {"vkGetPhysicalDeviceSurfaceFormatsKHR", (PFN_vkVoidFunction)get_formats, &real_formats},
     {"vkGetPhysicalDeviceSurfacePresentModesKHR", (PFN_vkVoidFunction)get_present_modes, &real_present_modes},
 };
 
 static const replacement_t device_replacements[] = {
+    {"vkCreateImage", (PFN_vkVoidFunction)create_image, &real_create_image},
     {"vkCreateSwapchainKHR", (PFN_vkVoidFunction)create_swapchain, &real_create_swapchain},
     {"vkDestroySwapchainKHR", (PFN_vkVoidFunction)destroy_swapchain, &real_destroy_swapchain},
     {"vkAcquireNextImageKHR", (PFN_vkVoidFunction)acquire_image, &real_acquire},
+    {"vkWaitForFences", (PFN_vkVoidFunction)wait_for_fences, &real_wait_for_fences},
     {"vkQueuePresentKHR", (PFN_vkVoidFunction)present_image, &real_present},
     {"vkQueueSubmit2", (PFN_vkVoidFunction)submit, &real_submit},
     {"vkCmdBlitImage", (PFN_vkVoidFunction)blit_image, &real_blit},

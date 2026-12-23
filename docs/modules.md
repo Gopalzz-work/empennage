@@ -159,7 +159,7 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 
 **Textures.** Between two functions, a texture with content is always ready for a fragment shader. A pass cannot change the state of a texture, thus `emp_gpu_bind` needs this. Each texture has its own descriptor set from the time of its creation, and a steady frame allocates none. A destroyed texture stays in a list until the GPU completed the last submission that can use it. `emp_gpu_frame_begin`, `emp_gpu_texture_create` and `emp_gpu_texture_destroy` look at this list. An app without a new frame thus keeps this memory until its next frame.
 
-**Windows.** `emp_gpu_window.c` has the surface and the swapchain of a window. The target keeps its own image, and `emp_gpu_frame_end` copies the changed areas to the image that the window shows next. Each image of the swapchain has the content of an older frame, thus it has its own list of areas. `emp_gpu_frame_end` gets the image of the window after the draw commands, thus a hidden window cannot stop the drawing. `emp_window_pixel_size` tells the module if the user can see the window. If the system gives no image, `emp_gpu_target_is_behind` returns true, and a timer in `draw/emp_vulkan_driver.c` calls `emp_gpu_target_show`.
+**Windows.** `emp_gpu_window.c` has the surface and the swapchain of a window. The target keeps its own image, and `emp_gpu_frame_end` copies the changed areas to the image that the window shows next. Each image of the swapchain has the content of an older frame, thus it has its own list of areas. `emp_gpu_frame_end` gets the image of the window after the draw commands, thus a hidden window cannot stop the drawing. `emp_window_pixel_size` tells the module if the user can see the window. A fence tells the module when the image is free. No submission waits for an image, because the other windows use the same queue. If the system gives no image, `emp_gpu_target_is_behind` returns true, and a timer in `draw/emp_vulkan_driver.c` calls `emp_gpu_target_show`.
 
 | Limit | Value |
 | --- | --- |
@@ -196,6 +196,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
 | #28 Subpixel text | The files of #27, `draw/shaders/glyph_subpixel.frag`, `text/emp_glyph.c` and `platform/emp_sdl_pixel_order.c` |
 | #29 Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
+| #30 More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
 | #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |

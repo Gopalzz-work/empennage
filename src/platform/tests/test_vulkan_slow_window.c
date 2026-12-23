@@ -1,0 +1,158 @@
+/* A slow, hidden or minimized window does not stop the other windows. The test counts the frames of a fast window beside it. */
+
+#include "real_window.h"
+#include "system_user.h"
+#include "vulkan_window.h"
+
+#include <empennage/empennage.h>
+#include <empennage/testkit.h>
+#include <lvgl.h>
+
+#include <SDL3/SDL.h>
+
+enum {
+    MEASURE_TIME = 1500, /* milliseconds */
+    SLOW_PERIOD = 80,    /* milliseconds. The app would wait for such a window if it was the only one. */
+    HIDDEN_PERIOD = 60 * 1000
+};
+
+/* --- Animation --- */
+
+/* Changes the window before each frame, thus the app draws as many frames as it can. */
+static void paint(lv_timer_t *timer)
+{
+    static unsigned int step;
+    test_window_t *window = lv_timer_get_user_data(timer);
+    emp_test_set_color(window, (int)(step % TEST_BOX_COUNT), step * 0x010305U & 0xFFFFFFU);
+    step++;
+}
+
+typedef struct rates {
+    float fast; /* frames in one second */
+    float slow;
+} rates_t;
+
+/* Animates both windows. slow can be NULL. */
+static rates_t measure(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, const char *name)
+{
+    lv_timer_t *fast_timer = lv_timer_create(paint, 1, fast);
+    lv_timer_t *slow_timer = slow != NULL ? lv_timer_create(paint, 1, slow) : NULL;
+    emp_test_run_window(200); /* The first frames fill the swapchains. */
+    const unsigned int presents = spy->presents;
+    const unsigned int slow_presents = spy->watch.presents;
+    const uint64_t start_time = SDL_GetTicks();
+    emp_test_run_window(MEASURE_TIME);
+    const float seconds = (float)(SDL_GetTicks() - start_time) / 1000.0F;
+    const unsigned int slow_frames = spy->watch.presents - slow_presents;
+    const rates_t rates = {
+        .fast = (float)(spy->presents - presents - slow_frames) / seconds,
+        .slow = (float)slow_frames / seconds,
+    };
+    lv_timer_delete(fast_timer);
+    if (slow_timer != NULL) {
+        lv_timer_delete(slow_timer);
+    }
+    SDL_Log("%s: %.1f frames in one second, and %.1f in the slow window", name, (double)rates.fast, (double)rates.slow);
+    return rates;
+}
+
+/* --- Checks --- */
+
+/* As a user who moves the edge of the window all the time */
+static void change_size(lv_timer_t *timer)
+{
+    static int step;
+    const test_window_t *window = lv_timer_get_user_data(timer);
+    emp_check(emp_window_set_size(window->window, 320 + step % 40, 240 + step % 30) == EMP_OK, "the size changes");
+    step++;
+}
+
+/* is_late: the driver returns an image before it is free. */
+static void check_slow(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float enough, bool is_late)
+{
+    spy->watch.is_late = is_late;
+    spy->watch.period = SLOW_PERIOD;
+    rates_t rates = measure(spy, fast, slow, is_late ? "Beside a slow window with late images" : "Beside a slow window");
+    emp_check(rates.fast >= enough, "a slow window does not stop the other window");
+    emp_check(rates.slow >= 1000.0F / (float)SLOW_PERIOD * 0.6F, "the slow window also shows new images");
+    emp_check(emp_test_shows(slow), "the slow window shows its last change");
+
+    spy->watch.period = HIDDEN_PERIOD;
+    rates = measure(spy, fast, slow, is_late ? "Beside a hidden window with late images" : "Beside a hidden window");
+    emp_check(rates.fast >= enough, "a window that gets no image does not stop the other window");
+    emp_check(rates.slow == 0.0F, "the system gives no image to the hidden window");
+    spy->watch.period = 0;
+    emp_check(emp_test_shows(slow), "the hidden window shows its last change when it is visible again");
+}
+
+/* A new swapchain needs much time in the driver, thus the other window can lose frames. It must not stop. */
+static void check_changing_size(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float alone)
+{
+    lv_timer_t *timer = lv_timer_create(change_size, 30, slow);
+    const unsigned int swapchains = spy->swapchains;
+    const rates_t rates = measure(spy, fast, slow, "Beside a window that changes its size");
+    lv_timer_delete(timer);
+    SDL_Log("The window got %u new swapchains.", spy->swapchains - swapchains);
+    emp_check(rates.fast >= alone * 0.25F, "a window that changes its size does not stop the other window");
+    emp_check(emp_test_shows(slow), "the window shows its last change after the changes of the size");
+}
+
+static void check_rates(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow)
+{
+    const float alone = measure(spy, fast, NULL, "The fast window alone").fast;
+    emp_check(alone > 20.0F, "the fast window shows an animation");
+    const float enough = alone * 0.8F; /* Other programs use the computer too. */
+    rates_t rates = measure(spy, fast, slow, "Two windows with the same speed");
+    emp_check(rates.fast >= enough && rates.slow >= enough, "two windows have the frame rate of one window");
+    check_slow(spy, fast, slow, enough, false);
+    check_slow(spy, fast, slow, enough, true);
+    check_changing_size(spy, fast, slow, alone);
+
+    system_user_minimize(slow->system_window);
+    rates = measure(spy, fast, slow, "Beside a minimized window");
+    emp_check(rates.fast >= enough, "a minimized window does not stop the other window");
+    system_user_restore(slow->system_window);
+    emp_check(emp_test_shows(slow) && emp_test_shows(fast), "both windows show their last change");
+}
+
+/* The driver never says that the image is free. The app does not wait for it without an end. */
+static void check_one_hidden(vulkan_spy_t *spy, test_window_t *window)
+{
+    spy->watch.is_late = true;
+    spy->watch.period = HIDDEN_PERIOD;
+    const uint64_t start_time = SDL_GetTicks();
+    for (int i = 0; i < 20; i++) {
+        emp_test_set_color(window, 0, 0x0B0D0FU * (uint32_t)(i + 1));
+        emp_test_run_window(20);
+    }
+    emp_check(emp_window_close(window->window) == EMP_OK, "the hidden window closes");
+    emp_check(SDL_GetTicks() - start_time < 2000U, "the app does not wait for a window that gets no image");
+}
+
+int main(void)
+{
+    if (!emp_test_has_monitor()) {
+        return emp_check_exit_code();
+    }
+    vulkan_spy_t *spy = emp_test_start_vulkan_app();
+    if (spy == NULL) {
+        return emp_check_exit_code();
+    }
+    test_window_t fast;
+    test_window_t slow;
+    emp_test_open_window(&fast, "Empennage fast", EMP_PRESENT_VSYNC);
+    emp_check(fast.window != NULL && emp_test_shows(&fast), "the first window shows the widgets");
+    emp_test_open_window(&slow, "Empennage slow", EMP_PRESENT_VSYNC);
+    if (fast.window == NULL || slow.window == NULL) {
+        return emp_check_exit_code();
+    }
+    emp_check(SDL_SetWindowPosition(fast.system_window, 100, 100) && SDL_SetWindowPosition(slow.system_window, 600, 100),
+              "the windows are side by side");
+    emp_check(emp_test_shows(&fast) && emp_test_shows(&slow), "the windows show the widgets");
+    spy->watch.swapchain = spy->newest_swapchain; /* It belongs to the second window. */
+    check_rates(spy, &fast, &slow);
+    emp_check(emp_window_close(fast.window) == EMP_OK, "the fast window closes");
+    check_one_hidden(spy, &slow);
+    emp_test_stop_vulkan_app();
+    return emp_check_exit_code();
+}

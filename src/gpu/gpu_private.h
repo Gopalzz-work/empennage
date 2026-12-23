@@ -105,6 +105,10 @@ typedef struct emp_gpu_functions {
     PFN_vkGetSwapchainImagesKHR GetSwapchainImagesKHR;
     PFN_vkAcquireNextImageKHR AcquireNextImageKHR;
     PFN_vkQueuePresentKHR QueuePresentKHR;
+    PFN_vkCreateFence CreateFence;
+    PFN_vkDestroyFence DestroyFence;
+    PFN_vkWaitForFences WaitForFences;
+    PFN_vkResetFences ResetFences;
 } emp_gpu_functions_t;
 
 extern emp_gpu_functions_t emp_vk;
@@ -158,14 +162,9 @@ void emp_gpu_commands_destroy(emp_gpu_commands_t *commands);
 /* Waits for the last submission of these commands, then starts to record. */
 emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands);
 
-/* The semaphores of a frame that a window shows. VK_NULL_HANDLE: none */
-typedef struct emp_gpu_semaphores {
-    VkSemaphore wait;   /* The copy to the image of the window waits for it. */
-    VkSemaphore signal; /* The window waits for it. */
-} emp_gpu_semaphores_t;
-
-/* Ends the recording and gives the commands to the GPU. */
-emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores);
+/* Ends the recording and gives the commands to the GPU. A window that shows the result waits for the semaphore drawn.
+ * VK_NULL_HANDLE: no window shows it. */
+emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, VkSemaphore drawn);
 
 /* Waits until the GPU completed the last submission of these commands. */
 emp_result_t emp_gpu_commands_wait(const emp_gpu_commands_t *commands);
@@ -276,12 +275,12 @@ void emp_gpu_window_add_areas(emp_gpu_window_t *window, const VkRect2D *changed,
 
 /* Gets the next image of the window, and makes a new swapchain if necessary. acquired is false if the window shows no image
  * now. After true, the caller calls emp_gpu_window_copy, submits the commands and calls emp_gpu_window_present. If it
- * cannot do this, it calls emp_gpu_window_lose_image. frame is less than EMP_GPU_FRAMES_IN_FLIGHT, and the GPU completed the
- * last submission with this number. */
-emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool *acquired);
+ * cannot do this, it calls emp_gpu_window_lose_image. If the app has one window, this function waits up to 100 ms for the
+ * image. With more windows it waits 2 ms or less, because the other windows would also wait. */
+emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, bool *acquired);
 
-/* Records the copy of all areas that the image does not have yet. Returns the semaphores for the submission. */
-emp_gpu_semaphores_t emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuffer commands, emp_gpu_image_t *source);
+/* Records the copy of all areas that the image does not have yet. Returns the semaphore for the submission. */
+VkSemaphore emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuffer commands, emp_gpu_image_t *source);
 
 emp_result_t emp_gpu_window_present(emp_gpu_window_t *window);
 

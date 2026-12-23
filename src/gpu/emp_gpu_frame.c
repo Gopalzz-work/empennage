@@ -150,10 +150,10 @@ static emp_result_t submit_frame(emp_gpu_target_t *target, bool has_window_image
     emp_gpu_commands_t *commands = &target->frames[target->current].commands;
     target->current = (target->current + 1U) % EMP_GPU_FRAMES_IN_FLIGHT;
     if (!has_window_image) {
-        return emp_gpu_commands_submit(commands, (emp_gpu_semaphores_t){0});
+        return emp_gpu_commands_submit(commands, VK_NULL_HANDLE);
     }
-    const emp_gpu_semaphores_t semaphores = emp_gpu_window_copy(target->window, commands->buffer, &target->image);
-    const emp_result_t result = emp_gpu_commands_submit(commands, semaphores);
+    const VkSemaphore drawn = emp_gpu_window_copy(target->window, commands->buffer, &target->image);
+    const emp_result_t result = emp_gpu_commands_submit(commands, drawn);
     if (result != EMP_OK) {
         emp_gpu_window_lose_image(target->window);
         return result;
@@ -171,7 +171,7 @@ emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, 
     emp_result_t window_result = EMP_OK;
     if (target->window != NULL) {
         emp_gpu_window_add_areas(target->window, changed, changed_count);
-        window_result = emp_gpu_window_acquire(target->window, target->current, &has_window_image);
+        window_result = emp_gpu_window_acquire(target->window, &has_window_image);
     }
     /* After an error of the window, the image of the target must still get the changes. */
     const emp_result_t result = submit_frame(target, has_window_image);
@@ -191,10 +191,7 @@ emp_result_t emp_gpu_target_show(emp_gpu_target_t *target)
     }
     emp_gpu_commands_t *commands = &target->frames[target->current].commands;
     bool has_window_image = false;
-    emp_result_t result = emp_gpu_commands_wait(commands); /* The GPU then does not use the semaphore of this frame. */
-    if (result == EMP_OK) {
-        result = emp_gpu_window_acquire(target->window, target->current, &has_window_image);
-    }
+    emp_result_t result = emp_gpu_window_acquire(target->window, &has_window_image);
     if (result != EMP_OK || !has_window_image) {
         return result;
     }
