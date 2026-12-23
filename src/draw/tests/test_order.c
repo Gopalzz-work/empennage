@@ -28,7 +28,7 @@ static void draw_rounded_box(lv_layer_t *layer, const lv_area_t *area, int32_t i
     lv_draw_rect_dsc_init(&box);
     box.bg_color = color_of(index);
     box.radius = 10;
-    box.bg_opa = LV_OPA_60;
+    box.bg_opa = LV_OPA_80;
     lv_draw_rect(layer, &box, area);
 }
 
@@ -126,7 +126,7 @@ static void draw_image(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     lv_draw_image_dsc_init(&image);
     image.src = &data.image;
     image.recolor = color_of(index);
-    image.recolor_opa = LV_OPA_50;
+    image.recolor_opa = LV_OPA_30;
     lv_draw_image(layer, &image, &(lv_area_t){area->x1, area->y1, area->x1 + IMAGE_WIDTH - 1, area->y1 + IMAGE_HEIGHT - 1});
 }
 
@@ -140,7 +140,7 @@ static void draw_layer(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     lv_draw_image_dsc_t image;
     lv_draw_image_dsc_init(&image);
     image.src = child;
-    image.opa = LV_OPA_50;
+    image.opa = LV_OPA_80;
     lv_draw_layer(layer, &image, area);
 }
 
