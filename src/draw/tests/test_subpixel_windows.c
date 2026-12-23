@@ -117,6 +117,22 @@ static void check_two_orders(emp_window_t *first, emp_window_t *second, const fr
     emp_check(is_equal(&frame, &rgb), "the first window has subpixel text again");
 }
 
+/* The renderer makes its subpixel images again, and each window keeps the order of its monitor. */
+static void check_reset(emp_window_t *first, emp_window_t *second)
+{
+    static frame_t old_frames[2];
+    static frame_t frame;
+    set_order(second, EMP_SUBPIXEL_BGR);
+    read_frame(first, &old_frames[0]);
+    read_frame(second, &old_frames[1]);
+    emp_check(!is_equal(&old_frames[0], &old_frames[1]), "the windows have different orders");
+    emp_check(emp_test_reset_gpu() == EMP_OK && emp_test_run(30) == EMP_OK, "the app runs after a driver reset");
+    read_frame(first, &frame);
+    emp_check(is_equal(&frame, &old_frames[0]), "a reset does not change the first window");
+    read_frame(second, &frame);
+    emp_check(is_equal(&frame, &old_frames[1]), "a reset does not change the second window");
+}
+
 static int largest_difference(const frame_t *a, const frame_t *b)
 {
     int result = 0;
@@ -230,6 +246,9 @@ int main(void)
     read_frame(second, &frame);
     emp_check(is_grayscale(&grayscale) && is_equal(&grayscale, &frame), "at the start, the order is not known");
     check_two_orders(first, second, &grayscale);
+    if (can_have_colors) {
+        check_reset(first, second);
+    }
     check_steady_frames(first);
     check_small_changes(first);
     check_transparent_screen(first);

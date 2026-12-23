@@ -1,5 +1,6 @@
 /* The driver resets while the windows are idle, minimized, hidden or new, or while the user moves an edge. */
 
+#include "cpu_time.h"
 #include "real_window.h"
 #include "reset_app.h"
 #include "system_user.h"
@@ -10,9 +11,23 @@
 
 #include <SDL3/SDL.h>
 
-enum { CHECK_TIME = 2000 /* milliseconds. An idle app asks the GPU after this time if it still works. */ };
+enum {
+    CHECK_TIME = 2000,      /* milliseconds. An idle app asks the GPU after this time if it still works. */
+    IDLE_TIME = 2200,       /* milliseconds. It contains one check. */
+    IDLE_CPU_TIME_MAX = 50, /* milliseconds. Windows counts in units of 16 ms. */
+    FAILING_TIME = 2000,    /* milliseconds */
+    FAILING_CPU_TIME_MAX = FAILING_TIME / 2 /* Each try starts Vulkan with its validation layers. */
+};
 
 static reset_app_t app;
+
+/* Runs the app and returns the CPU time in milliseconds. */
+static uint64_t run_cpu_time(uint32_t milliseconds)
+{
+    const uint64_t start_time = emp_test_cpu_time();
+    emp_test_run_window(milliseconds);
+    return emp_test_cpu_time() - start_time;
+}
 
 /* --- Idle and minimized windows --- */
 
@@ -21,7 +36,9 @@ static void check_idle(void)
     emp_test_run_window(SETTLE_TIME);
     const unsigned int devices = app.spy->devices;
     const unsigned int submissions = app.spy->submissions;
-    emp_test_run_window(CHECK_TIME + 200);
+    const uint64_t cpu_time = run_cpu_time(IDLE_TIME);
+    SDL_Log("The idle app used %u ms of CPU time in %d ms.", (unsigned int)cpu_time, (int)IDLE_TIME);
+    emp_check(cpu_time <= IDLE_CPU_TIME_MAX, "an idle app uses almost no CPU time");
     emp_check(app.spy->submissions == submissions, "an idle app submits nothing, also if it asks the GPU");
     reset_app_fail(&app, "vkGetSemaphoreCounterValue", VK_ERROR_DEVICE_LOST, 1);
     emp_test_run_window(CHECK_TIME);
@@ -117,7 +134,9 @@ static void check_close(void)
     reset_app_fail(&app, "vkCreateDevice", VK_ERROR_DEVICE_LOST, UINT32_MAX);
     app.spy->submit = (vulkan_spy_fault_t){VK_ERROR_DEVICE_LOST, 1};
     reset_app_change(&app.first);
-    emp_test_run_window(500);
+    const uint64_t cpu_time = run_cpu_time(FAILING_TIME);
+    SDL_Log("The app used %u ms of CPU time in %d ms.", (unsigned int)cpu_time, (int)FAILING_TIME);
+    emp_check(cpu_time <= FAILING_CPU_TIME_MAX, "the tries do not use all CPU time");
     emp_check(app.spy->open_devices == 0U, "Vulkan does not run");
     SDL_Event event = {
         .window = {.type = SDL_EVENT_WINDOW_CLOSE_REQUESTED, .windowID = SDL_GetWindowID(app.first.system_window)}};
