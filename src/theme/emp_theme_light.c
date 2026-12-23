@@ -1,6 +1,8 @@
+#include <empennage/style.h>
 #include <empennage/theme.h>
 
-/* The lengths are the values of Tailwind CSS v4.3. LVGL draws one shadow for each widget, thus a Tailwind shadow with
+/* Each value is set, because all themes use this theme for their missing values. EMP_ZERO is 0.
+ * The lengths are the values of Tailwind CSS v4.3. LVGL draws one shadow for each widget, thus a Tailwind shadow with
  * two layers has only its first layer here. */
 const emp_theme_t emp_theme_light = {
     .name = "light",
@@ -47,13 +49,13 @@ const emp_theme_t emp_theme_light = {
             .xl9 = {.size = 128, .line_height = 128},
         },
         .shadow = {
-            .xs2 = {.offset_y = 1, .opacity = 5},
-            .xs = {.offset_y = 1, .blur = 2, .opacity = 5},
-            .sm = {.offset_y = 1, .blur = 3, .opacity = 10},
-            .md = {.offset_y = 4, .blur = 6, .spread = -1, .opacity = 10},
-            .lg = {.offset_y = 10, .blur = 15, .spread = -3, .opacity = 10},
-            .xl = {.offset_y = 20, .blur = 25, .spread = -5, .opacity = 10},
-            .xl2 = {.offset_y = 25, .blur = 50, .spread = -12, .opacity = 25},
+            .xs2 = {.offset_x = EMP_ZERO, .offset_y = 1, .blur = EMP_ZERO, .spread = EMP_ZERO, .opacity = 5},
+            .xs = {.offset_x = EMP_ZERO, .offset_y = 1, .blur = 2, .spread = EMP_ZERO, .opacity = 5},
+            .sm = {.offset_x = EMP_ZERO, .offset_y = 1, .blur = 3, .spread = EMP_ZERO, .opacity = 10},
+            .md = {.offset_x = EMP_ZERO, .offset_y = 4, .blur = 6, .spread = -1, .opacity = 10},
+            .lg = {.offset_x = EMP_ZERO, .offset_y = 10, .blur = 15, .spread = -3, .opacity = 10},
+            .xl = {.offset_x = EMP_ZERO, .offset_y = 20, .blur = 25, .spread = -5, .opacity = 10},
+            .xl2 = {.offset_x = EMP_ZERO, .offset_y = 25, .blur = 50, .spread = -12, .opacity = 25},
         },
         /* Inter is the only family in the library. An app that needs other families adds them and sets them in its
          * theme. */
