@@ -158,7 +158,8 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 }
 ```
 
-A get function returns 0 if `emp_component_data` returns NULL.
+- A get function returns 0 if `emp_component_data` returns NULL.
+- A text of the app can be a part of the old text of the component, for example `emp_text_input_text(input) + 1`. Copy it before you release or change the old text. `emp_component_set_text` and `emp_accessibility_set` do this. `lv_label_set_text` does not.
 
 ## 7. Write the tests
 

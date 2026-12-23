@@ -184,6 +184,9 @@ static void check_text(void)
                   emp_button_set_text(button, emp_accessibility_name(button)) == EMP_OK &&
                   strcmp(emp_accessibility_name(button), "Back") == 0,
               "the new text can be the old one");
+    emp_check(emp_button_set_text(button, text_of(button) + 1) == EMP_OK && strcmp(text_of(button), "ack") == 0 &&
+                  strcmp(emp_accessibility_name(button), "ack") == 0,
+              "the new text can be a part of the old one");
     lv_obj_clean(button);
     emp_check(emp_button_set_text(button, "New") == EMP_OK && strcmp(text_of(button), "New") == 0,
               "the app can delete the children of a button");

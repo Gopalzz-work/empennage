@@ -45,7 +45,7 @@ static emp_result_t make_label(lv_obj_t *widget, emp_component_t *component)
 
 static emp_result_t set_label(lv_obj_t *widget, emp_component_t *component, const char *text)
 {
-    if (text == NULL || text[0] == '\0') {
+    if (text[0] == '\0') {
         lv_obj_delete(component->label); /* The label can be NULL. */
         return EMP_OK;
     }
@@ -59,6 +59,16 @@ static emp_result_t set_label(lv_obj_t *widget, emp_component_t *component, cons
 
 emp_result_t emp_component_set_text(lv_obj_t *widget, emp_component_t *component, const char *text)
 {
-    const emp_result_t result = set_label(widget, component, text);
-    return result == EMP_OK ? emp_accessibility_follow_text(widget, text) : result;
+    /* The app can give a part of the old text or of the old name. LVGL releases the old text before it copies the new
+     * one. */
+    char *copy = emp_component_copy_text(text);
+    if (copy == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    emp_result_t result = set_label(widget, component, copy);
+    if (result == EMP_OK) {
+        result = emp_accessibility_follow_text(widget, copy);
+    }
+    emp_free(copy);
+    return result;
 }
