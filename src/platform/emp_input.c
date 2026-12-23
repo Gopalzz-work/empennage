@@ -104,7 +104,9 @@ static void touch(emp_pointer_t *pointer, const emp_input_t *input)
         }
         pointer->has_finger = true;
         pointer->finger = input->contact;
-        /* LVGL removes the hover state later only if the pointer was above the widget before the press. */
+        /* LVGL removes the hover state later only if the pointer moved above the widget before the press. The mouse can
+         * be at the same position already. */
+        send_pointer(pointer, (float)OUTSIDE, (float)OUTSIDE, false);
         send_pointer(pointer, input->x, input->y, false);
     }
     send_pointer(pointer, input->x, input->y, input->pressed);
@@ -113,6 +115,18 @@ static void touch(emp_pointer_t *pointer, const emp_input_t *input)
         send_pointer(pointer, (float)OUTSIDE, (float)OUTSIDE, false);
         pointer->has_finger = false;
     }
+}
+
+/* Ends a touch without a click. */
+static void cancel_touch(emp_pointer_t *pointer, uint64_t finger)
+{
+    if (!pointer->has_finger || pointer->finger != finger) {
+        (void)track_other_finger(pointer, finger, false); /* The function only forgets the finger. */
+        return;
+    }
+    lv_indev_wait_release(pointer->device); /* LVGL then sends LV_EVENT_PRESS_LOST at the release. */
+    send_pointer(pointer, (float)OUTSIDE, (float)OUTSIDE, false);
+    pointer->has_finger = false;
 }
 
 /* --- Mouse wheel --- */
@@ -308,6 +322,9 @@ static emp_result_t handle_input(emp_window_t *window, const emp_input_t *input)
         return EMP_OK;
     case EMP_INPUT_TOUCH:
         touch(&window->pointer, input);
+        return EMP_OK;
+    case EMP_INPUT_TOUCH_CANCEL:
+        cancel_touch(&window->pointer, input->contact);
         return EMP_OK;
     case EMP_INPUT_KEY:
         handle_key(&window->keyboard, input);
