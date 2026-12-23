@@ -39,6 +39,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - After the last start function, `emp_start` opens the message queue with `emp_platform_accept_messages`. A failed start handles no messages, thus `emp_post` must not accept one before this point.
 - If a start function returns an error, `emp_start` stops the modules that run already and returns the error. A start function that fails releases its own objects.
 - `emp_stop` first closes the message queue, then handles the accepted messages, then closes all windows. No widget then exists, and the modules stop in the opposite order.
+- A callback runs inside LVGL, SDL3 or a window of the platform module, thus `emp_stop` cannot stop them there. `emp_platform_stop_later` keeps the stop function, and the last `emp_windows_end_callbacks` calls it. The step of the event loop and `emp_window_input` do not use LVGL or a window after this call. `emp_run` and `emp_test_run` then end.
 - A module changes only its own start and stop function. The table changes only for a new module.
 - The devtools and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
 
@@ -50,7 +51,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user. A typed character is a number with the UTF-8 bytes of the character, because `lv_textarea` of LVGL reads the key in that form.
 
-**Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. While the user moves the edge of a window on Windows, SDL3 does not return to `emp_platform_step`, thus the messages wait until the user releases the mouse button.
+**Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. `wake` uses `SDL_PeepEvents` and not `SDL_PushEvent`. `SDL_PushEvent` calls the event watches and holds a lock during these calls. A thread in `emp_post` would then wait for a message handler in `draw_live_size`, and a handler that waits for this thread would block the app.
+
+**Drag of a window.** While the user moves a window or its edge on Windows, Windows runs its own event loop, and SDL3 does not return to `emp_platform_step`. SDL3 then sends `SDL_EVENT_WINDOW_EXPOSED` with `data1 == 1` from a timer, each 10 ms or more. The event watch `draw_live_size` handles the messages and the timers and draws the windows. It runs inside the window function of SDL3, thus it must not close a window or stop SDL3. It calls `emp_windows_leave_callbacks`, which leaves this work for the end of the step. If a callback closes a window, stops the app or calls `emp_quit`, `emp_sdl_end_drag` sends `WM_CANCELMODE`. The loop of Windows then ends, and the step continues.
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
@@ -137,10 +140,11 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #15 has `emp_overlay.c`. `docs/components.md` shows how to add a component. |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #15 also has `emp_overlay.c`. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
+| #44 Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |

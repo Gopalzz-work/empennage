@@ -9,9 +9,11 @@
 #include <emp_internal/theme.h>
 #include <emp_internal/vulkan_driver.h>
 
+#include <stdbool.h>
 #include <stddef.h>
 
 static const emp_render_driver_t *render_driver;
+static bool stops; /* emp_stop stops the modules now. */
 
 static emp_result_t start_driver(const emp_render_driver_t *driver, const emp_config_t *config)
 {
@@ -105,13 +107,20 @@ emp_result_t emp_start(const emp_config_t *config)
     return EMP_OK;
 }
 
+static void stop_app(void)
+{
+    stops = true;
+    emp_platform_close_windows();
+    stop_modules(MODULE_COUNT);
+    stops = false;
+}
+
 emp_result_t emp_stop(void)
 {
     const emp_result_t result = emp_check_ui_call();
-    if (result != EMP_OK) {
-        return result;
+    /* While the app stops, message handlers and the callbacks of deleted widgets run. They can also call emp_stop. */
+    if (result == EMP_OK && !stops && !emp_platform_stop_later(stop_app)) {
+        stop_app();
     }
-    emp_platform_close_windows();
-    stop_modules(MODULE_COUNT);
-    return EMP_OK;
+    return result;
 }

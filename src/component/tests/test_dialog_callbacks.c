@@ -259,6 +259,30 @@ static void check_close(void)
     emp_check(app.calls == 1U, "the other window works");
 }
 
+/* --- Stop --- */
+
+static bool stop_app(lv_obj_t *dialog, uint32_t index, void *user_data)
+{
+    app_t *app = user_data;
+    (void)index;
+    app->calls++;
+    emp_check(emp_stop() == EMP_OK && emp_accessibility_role(dialog) == EMP_ROLE_DIALOG,
+              "the callback stops the app, and the dialog is still valid");
+    return app->result;
+}
+
+static void check_stop(input_t input, bool result)
+{
+    app_t app = {.result = result};
+    emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts again");
+    lv_obj_t *button = emp_button_create(emp_test_screen(), &(emp_button_desc_t){.text = "Behind"});
+    press(LV_KEY_NEXT, 0);
+    (void)open_dialog(button, "First", NULL, &app);
+    lv_obj_t *second = open_dialog(emp_test_screen(), "Second", stop_app, &app);
+    select_with(second, input);
+    emp_check(app.calls == 1U && emp_test_stop() == EMP_OK, "the app stops after the callback");
+}
+
 int main(void)
 {
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
@@ -278,5 +302,9 @@ int main(void)
     lv_obj_clean(emp_test_screen());
     open_two(&app);
     emp_check(emp_test_stop() == EMP_OK, "the app stops while two dialogs are open");
+    for (int input = 0; input < INPUT_COUNT; input++) {
+        check_stop((input_t)input, true);
+        check_stop((input_t)input, false);
+    }
     return emp_check_exit_code();
 }

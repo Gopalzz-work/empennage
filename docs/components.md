@@ -13,6 +13,7 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
 | `emp_accessibility.c` | Role and name |
+| `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
 | `component_private.h` | Also has the sizes: `EMP_CONTROL_SM`, `EMP_CONTROL_MD`, `EMP_CONTROL_LG`, `EMP_TARGET_MIN` |
 
 ## 1. Describe the component
@@ -112,7 +113,7 @@ lv_obj_t *emp_chip_create(lv_obj_t *parent, const emp_chip_desc_t *desc)
 If the component has more than one widget:
 
 - LVGL gives the hover state and the pressed state only to the top clickable widget at the mouse. Call `lv_obj_set_clickable(child, false)` for each child, if the component itself reacts. A label is not clickable already.
-- To show the states of the component also in its children, for example in the box of a checkbox, call `lv_obj_set_state_trickle(widget, true)`. The children then have the same states, and their own styles can use them.
+- To show the states of the component also in its children, for example in the box of a checkbox, call `lv_obj_set_state_trickle(widget, true)`. The children then have the same states, and their own styles can use them. This reaches only the direct children: call it also for a child that has children with states.
 - Call `lv_obj_remove_style_all(child)` before you apply a style.
 - An app can delete children with `lv_obj_clean`. If the data keeps a pointer to a child, set it to NULL in an `LV_EVENT_DELETE` callback of the child. `emp_component_text.c` shows how.
 
@@ -145,7 +146,7 @@ Space is a character without a release (`empennage/key.h`). SDL3 repeats a key w
 | Arrow keys, Page Up, Page Down, Home, End | Use each repeat. | Slider, list of a select, table |
 | Backspace, Delete, characters | Use each repeat. | Text input |
 
-`emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`.
+`emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`, or ignore the events of the keypad device as `emp_toggle.c` does.
 
 The place of a component in the widget tree selects its Tab order. A component in a dialog joins the Tab order of the dialog, and all others join the Tab order of the window, also while a dialog is open. A widget that is not a component, for example an LVGL button, joins it with `emp_focus_join` of `component.h`. If `lv_obj_set_parent` moves a widget to a different window or dialog, it stays in the old Tab order. This is not supported.
 
