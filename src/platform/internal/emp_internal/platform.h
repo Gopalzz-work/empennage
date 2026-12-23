@@ -31,8 +31,12 @@ typedef void (*emp_display_setup_fn_t)(lv_display_t *display);
  * know the theme module, thus emp_start connects them. */
 void emp_platform_set_display_setup(emp_display_setup_fn_t setup);
 
-/* Handles the waiting messages, then closes all windows. It also deletes the displays that the app made with LVGL.
- * After this call no widget exists. emp_stop calls it before it stops the other modules. */
+/* Opens the queue of emp_post. emp_start calls it last, because a failed start does not handle messages.
+ * emp_platform_close_windows closes the queue. */
+void emp_platform_accept_messages(void);
+
+/* Closes the queue of emp_post, handles all accepted messages, then closes all windows. It also deletes the displays
+ * that the app made with LVGL. After this call no widget exists. emp_stop calls it before it stops the other modules. */
 void emp_platform_close_windows(void);
 
 /* Stops SDL3. */

@@ -1,3 +1,4 @@
+#include "post_private.h"
 #include "window_private.h"
 
 #include <emp_internal/core.h>
@@ -44,6 +45,9 @@ const emp_render_driver_t *emp_platform_renderer(void)
 
 void emp_platform_close_windows(void)
 {
+    emp_windows_begin_callbacks(); /* A handler can close a window. */
+    emp_messages_finish();
+    emp_windows_end_callbacks();
     emp_windows_close_all();
     /* Each round deletes one display, thus the loop ends. */
     for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(NULL)) {
@@ -68,7 +72,8 @@ emp_result_t emp_platform_step(uint32_t max_wait_ms)
         return EMP_ERROR_NOT_SUPPORTED;
     }
     emp_windows_begin_callbacks();
-    const emp_result_t result = window_system->handle_events(max_wait_ms);
+    const emp_result_t result = window_system->handle_events(emp_messages_waiting() ? 0U : max_wait_ms);
+    emp_messages_handle();
     (void)lv_timer_handler(); /* It returns the time until the next timer. */
     if (window_system->draw != NULL) {
         window_system->draw();
