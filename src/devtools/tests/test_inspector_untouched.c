@@ -155,7 +155,8 @@ static void check_unchanged(const snapshot_t *before, uint32_t events, const cha
 static void check_nothing_changes(void)
 {
     make_app();
-    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK, "the keyboard moves the focus");
+    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && emp_test_key(LV_KEY_NEXT, 0) == EMP_OK,
+              "the keyboard moves the focus to the second button");
     move_to(app.button);
     emp_check(emp_test_run(500) == EMP_OK && lv_obj_has_state(app.button, LV_STATE_HOVERED) &&
                   lv_obj_has_state(app.other, LV_STATE_FOCUS_KEY),
@@ -248,8 +249,15 @@ static void check_keys(void)
     emp_check(emp_test_text("a") == EMP_OK && app.keys == 1U, "the app gets the other keys");
     emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && lv_group_get_focused(focus_group()) == app.other,
               "the keyboard still moves the focus");
-    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && !is_open() && emp_inspector_start(0) == EMP_OK,
-              "the key closes the inspector");
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && !is_open(), "the key closes the inspector");
+
+    const lv_state_t states = lv_obj_get_state(app.other);
+    emp_check(emp_inspector_start(LV_KEY_NEXT) == EMP_OK && emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && is_open() &&
+                  emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && !is_open(),
+              "Tab opens and closes the inspector");
+    emp_check(lv_group_get_focused(focus_group()) == app.other && lv_obj_get_state(app.other) == states &&
+                  emp_inspector_start(0) == EMP_OK,
+              "a key of the inspector does not move the focus");
     clean_app();
 }
 

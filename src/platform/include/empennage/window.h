@@ -50,6 +50,14 @@ emp_result_t emp_window_close(emp_window_t *window);
  * Returns NULL if the window is not valid, or if the caller is not the UI thread. */
 lv_obj_t *emp_window_screen(const emp_window_t *window);
 
+/* Returns the LVGL group that receives the keys of the window now. Tab goes through its widgets in the order of
+ * lv_group_add_obj. While a dialog is open, this is the group of the dialog, also for a widget behind the dialog. Thus
+ * emp_focus_join in component.h is the usual way to add a plain LVGL widget.
+ * Empennage owns the group: do not delete it, do not remove all its widgets at one time, and do not set its focus callback.
+ * lv_group_get_focused returns a hidden object of Empennage while no widget has the focus.
+ * Returns NULL if the window is not valid, or if the caller is not the UI thread. */
+lv_group_t *emp_window_focus_group(const emp_window_t *window);
+
 /* Changes the size in logical pixels. The display then gets LV_EVENT_RESOLUTION_CHANGED. */
 emp_result_t emp_window_set_size(emp_window_t *window, int32_t width, int32_t height);
 

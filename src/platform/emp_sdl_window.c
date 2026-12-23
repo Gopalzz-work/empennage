@@ -1,5 +1,6 @@
 /* The windows and the events of the operating system, through SDL3. */
 
+#include "focus_private.h"
 #include "post_private.h"
 #include "window_private.h"
 
@@ -354,6 +355,7 @@ static emp_result_t handle_events(uint32_t max_wait_ms)
     bool has_event = SDL_WaitEventTimeout(&event, wait_time(max_wait_ms));
     for (int count = 1; has_event; count++) {
         handle_event(&event);
+        emp_focus_end_callbacks(); /* The next event can hide or delete the widget that got the focus now. */
         has_event = count < EVENTS_PER_STEP_MAX && SDL_PollEvent(&event);
     }
     return EMP_OK;

@@ -74,6 +74,24 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
 
+`emp_focus.c` makes the focus start and move as in a web browser. In LVGL 9.6.1 a group always gives the focus to one of its widgets, also if the user did not select it. Thus each focus group has one more object: a disabled screen that no display shows. It has the focus while no widget has it.
+
+| Case | Result |
+| --- | --- |
+| New window or new dialog | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
+| A click, or `lv_group_focus_obj` | The widget has the focus, and Tab continues from there. |
+| The widget with the focus is deleted or hidden, or a parent is hidden, or a different screen is active | No widget has the focus, and no widget gets a key. Tab continues from the old place. |
+| The widget with the focus is disabled | It keeps the focus and gets no key. Tab continues from there. |
+| A different group is active, for example the group of a dialog | The old widget shows no focus. It gets the focus and its ring back when the old group returns. |
+
+- An app gets the group with `emp_window_focus_group`. A dialog makes its own group with `emp_focus_group_create`, and `emp_display_set_focus_group` accepts only such a group.
+- `lv_group_get_focused` returns the extra object while no widget has the focus, and `lv_group_get_obj_count` counts it. Do not use the focus callback of the group.
+- When the app hides a widget, LVGL first gives the focus to the next widget, and `emp_focus.c` takes it away immediately. The next widget thus gets `LV_EVENT_FOCUSED` and then `LV_EVENT_DEFOCUSED`.
+- If the app removes the focused widget from its group with `lv_group_remove_obj`, LVGL gives the focus to the previous widget.
+- `emp_focus_group_delete` can run in a callback for the focus. LVGL still reads the group after such a callback, thus the platform module releases the group after the current event.
+
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
@@ -162,10 +180,11 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
+| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #15 also has `emp_overlay.c`. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c`, `post_private.h` |
+| #43 Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
 | #44 Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |

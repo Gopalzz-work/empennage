@@ -50,8 +50,6 @@ static const emp_style_t colors = {
 static void check_mouse(void)
 {
     lv_obj_t *widget = add_widget(&colors);
-    lv_group_add_obj(keyboard_group(), add_widget(&colors)); /* The first widget in the group gets the focus. */
-    lv_obj_move_foreground(widget);
     lv_group_add_obj(keyboard_group(), widget);
     emp_check(background(widget) == 1U, "a widget without a state uses the base block");
     emp_check(emp_test_mouse_move(60, 60) == EMP_OK && background(widget) == 2U, "the mouse selects the hover block");
@@ -70,7 +68,8 @@ static void check_keyboard(void)
     lv_obj_t *second = add_widget(&colors);
     lv_group_add_obj(keyboard_group(), first);
     lv_group_add_obj(keyboard_group(), second);
-    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK, "the user presses Tab");
+    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && emp_test_key(LV_KEY_NEXT, 0) == EMP_OK,
+              "the user presses Tab two times");
     emp_check(background(first) == 1U && background(second) == 3U, "the keyboard selects the focus block");
     emp_check(emp_test_mouse_move(60, 60) == EMP_OK && lv_obj_has_state(second, LV_STATE_HOVERED) &&
                   background(second) == 3U,

@@ -10,6 +10,7 @@ emp_add_module(component
     emp_component_text.c
     emp_dialog.c
     emp_label.c
+    emp_overlay.c
     emp_select.c
     emp_slider.c
     emp_slider_range.c

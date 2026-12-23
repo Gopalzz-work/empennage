@@ -112,6 +112,7 @@ static void check_keys(void)
 {
     app_t app = {0};
     lv_obj_t *toggle = add(emp_test_screen(), count_change, &app);
+    lv_group_focus_obj(toggle);
     emp_check(emp_test_hold_text(" ", 10) == EMP_OK && app.changes == 1U && app.on,
               "a held Space key changes the value one time");
     emp_check(emp_test_text(" ") == EMP_OK && app.changes == 2U, "the next press of Space changes the value again");
@@ -147,6 +148,8 @@ static void check_focus(void)
     lv_obj_t *first = add(emp_test_screen(), count_change, &app);
     lv_obj_t *second = add(emp_test_screen(), count_change, &app);
     lv_obj_set_pos(second, 0, 60);
+    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && lv_obj_has_state(first, LV_STATE_FOCUSED),
+              "the first Tab goes to the first component");
     emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && emp_test_run(1000) == EMP_OK &&
                   lv_obj_has_state(second, LV_STATE_FOCUSED) &&
                   lv_obj_get_style_outline_width(second, LV_PART_MAIN) == 2 &&
@@ -190,7 +193,7 @@ static void check_callback(input_t input)
     static const emp_style_t box_style = {.w = 40, .h = 20};
     app_t app = {0};
     lv_obj_t *screen = emp_test_screen();
-    (void)add(screen, delete_toggle, &app);
+    lv_group_focus_obj(add(screen, delete_toggle, &app));
     change_with(input);
     emp_check(app.changes == 1U && lv_obj_get_child_count(screen) == 0U, "the callback can delete the component");
 
@@ -198,12 +201,13 @@ static void check_callback(input_t input)
     lv_obj_t *box = lv_obj_create(screen);
     lv_obj_remove_style_all(box);
     emp_check(emp_style_apply(box, &box_style) == EMP_OK, "the box accepts the style");
-    (void)add(box, delete_parent, &app);
+    lv_group_focus_obj(add(box, delete_parent, &app));
     change_with(input);
     emp_check(app.changes == 1U && lv_obj_get_child_count(screen) == 0U, "the callback can delete the parent");
 
     app.changes = 0;
     lv_obj_t *toggle = add(screen, refuse_change, &app);
+    lv_group_focus_obj(toggle);
     change_with(input);
     emp_check(app.changes == 1U && !api->is_on(toggle) && lv_obj_has_state(toggle, LV_STATE_DISABLED),
               "the callback can refuse the value and disable the component");
@@ -216,7 +220,7 @@ static void check_close(input_t input)
     emp_check(emp_window_open(&(emp_window_desc_t){.width = 200, .height = 100}, &app.window) == EMP_OK &&
                   emp_test_select_window(app.window) == EMP_OK,
               "a second window opens");
-    (void)add(emp_test_screen(), close_window, &app);
+    lv_group_focus_obj(add(emp_test_screen(), close_window, &app));
     change_with(input);
     emp_check(app.changes == 1U && emp_window_screen(app.window) == NULL, "the callback can close the window");
     emp_check(emp_test_select_window(NULL) == EMP_OK, "the test uses the first window again");

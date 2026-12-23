@@ -65,6 +65,11 @@ emp_role_t emp_accessibility_role(const lv_obj_t *widget);
  * widget. */
 const char *emp_accessibility_name(const lv_obj_t *widget);
 
+/* Puts a widget that is not a component of Empennage, for example an LVGL button, at the end of the Tab order of its
+ * window or its dialog. The components do this themselves. If lv_obj_set_parent then moves the widget to a different
+ * window or dialog, it stays in the old Tab order: this is not supported. */
+emp_result_t emp_focus_join(lv_obj_t *widget);
+
 #ifdef __cplusplus
 }
 #endif

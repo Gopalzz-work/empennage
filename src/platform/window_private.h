@@ -34,6 +34,8 @@ typedef struct emp_keyboard {
     bool pressed;
     bool enter_pressed;
     lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
+    lv_obj_t *cancel_widget; /* receives LV_EVENT_CANCEL after Escape, or NULL */
+    uint32_t cancel_changes; /* counts the changes of cancel_widget */
 } emp_keyboard_t;
 
 struct SDL_Window;
@@ -185,6 +187,9 @@ emp_result_t emp_window_set_pixel_order(emp_window_t *window, emp_subpixel_t ord
 void emp_windows_begin_callbacks(void);
 void emp_windows_end_callbacks(void);
 
+/* Returns true between these two calls. */
+bool emp_windows_run_callbacks(void);
+
 /* Use it in place of emp_windows_end_callbacks in a function that SDL3 calls. SDL3 then still uses its window and its
  * event queue, thus the closed windows and a stop wait for the next emp_windows_end_callbacks. */
 void emp_windows_leave_callbacks(void);
@@ -208,5 +213,8 @@ emp_result_t emp_copy_clipboard_text(const char *text, char *buffer, size_t size
 /* Makes and deletes the input devices and the focus group of a window. The display exists during both calls. */
 emp_result_t emp_window_input_start(emp_window_t *window);
 void emp_window_input_stop(emp_window_t *window);
+
+/* The keys of the window go to this group. The comment of emp_display_set_focus_group describes the focus. */
+void emp_window_use_focus_group(emp_window_t *window, lv_group_t *group);
 
 #endif

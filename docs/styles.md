@@ -92,7 +92,7 @@ With reduced motion, each change is immediate. `emp_motion_set` selects it, or f
 
 ## States
 
-- `focus` is `:focus-visible` of CSS. A mouse click on a button does not show it.
+- `focus` is `:focus-visible` of CSS. A mouse click on a button does not show it. In a new window, no widget has the focus until the user presses Tab, clicks a widget, or the app calls `lv_group_focus_obj`.
 - LVGL gives the hover state and the pressed state only to the top clickable widget at the pointer. In CSS, the parents also get them. A label is not clickable, thus a button with a label works as in CSS. For other children, call `lv_obj_set_clickable(child, false)`.
 - A child without its own text fields inherits the text of the state of its parent. A child that sets a font field, such as `weight`, inherits the other font fields only from the base and width blocks of its parent.
 

@@ -1,4 +1,5 @@
 #include "post_private.h"
+#include "focus_private.h"
 #include "window_private.h"
 
 #include <emp_internal/core.h>
@@ -64,6 +65,7 @@ void emp_platform_close_windows(void)
     for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(NULL)) {
         lv_display_delete(display);
     }
+    emp_focus_end_callbacks();
 }
 
 void emp_platform_stop(void)
