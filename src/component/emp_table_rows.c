@@ -6,6 +6,7 @@
 
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/style.h>
 
 #include <string.h>
 
@@ -151,10 +152,8 @@ static emp_result_t set_up_row(emp_table_t *table, lv_obj_t *row)
             return EMP_ERROR_OUT_OF_MEMORY;
         }
     }
-    emp_result_t result = emp_style_apply(row, &row_style);
-    if (result == EMP_OK) {
-        result = emp_style_apply(row, &emp_table_line_sizes[table->size]);
-    }
+    const emp_style_t *const styles[] = {&row_style, &emp_table_line_sizes[table->size]};
+    const emp_result_t result = emp_style_apply_list(row, styles, 2);
     return result == EMP_OK ? add_mark(row) : result;
 }
 

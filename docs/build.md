@@ -60,13 +60,14 @@ cmake -P tools/shaders/compile.cmake
 | --- | --- |
 | `EMP_BUILD_TESTS` | Build the testkit and the tests |
 | `EMP_BUILD_EXAMPLES` | Build the examples |
+| `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
 | `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
 
-The first four options are on in this repo and off when an app adds Empennage.
+The first five options are on in this repo and off when an app adds Empennage.
 
 The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
 
@@ -171,7 +172,9 @@ emp_add_compile_error_test(style_color_in_number
   SOURCE compile_error/color_in_number.c)
 ```
 
-Tests of the build are in `tests/`, and examples are in `examples/`. `examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector. `tests/headers` compiles each public and internal header alone, as a part of each build.
+Tests of the build are in `tests/`, examples are in `examples/`, and the benchmark is in `benchmarks/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
+
+`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector.
 
 ## CI
 

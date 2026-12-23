@@ -129,7 +129,7 @@ static bool have_equal_states(const emp_sheet_t *first, const emp_sheet_t *secon
 
 /* Puts the LVGL styles of the new sheet in the place of the old ones. Thus an LVGL style that the app added later stays
  * stronger. */
-static void replace_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_sheet, emp_sheet_t *new_sheet)
+static void exchange_styles(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_sheet, emp_sheet_t *new_sheet)
 {
     if (old_sheet != NULL && have_equal_states(old_sheet, new_sheet) && has_sheet(widget, part, old_sheet)) {
         for (size_t i = 0; i < new_sheet->block_count; i++) {
@@ -144,6 +144,17 @@ static void replace_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_she
     for (size_t i = 0; i < new_sheet->block_count; i++) {
         lv_obj_add_style(widget, &new_sheet->blocks[i].style, selector_of(part, &new_sheet->blocks[i]));
     }
+}
+
+/* LVGL refreshes the widget and its children for each LVGL style. A button has 16 of them, and one refresh after the last
+ * one gives the same result. LVGL has one switch for all widgets, and it turns the refresh on for each new widget. Thus an
+ * app cannot keep it off, and this function does not need the old value. */
+static void replace_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_sheet, emp_sheet_t *new_sheet)
+{
+    lv_obj_enable_style_refresh(false);
+    exchange_styles(widget, part, old_sheet, new_sheet);
+    lv_obj_enable_style_refresh(true);
+    lv_obj_refresh_style(widget, part, LV_STYLE_PROP_ANY);
 }
 
 /* --- Inherited text fields --- */
@@ -198,13 +209,16 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
     return EMP_OK;
 }
 
+/* The caller refreshes the widget, or LVGL deletes it. */
 static void remove_part(lv_obj_t *widget, styled_part_t *styled)
 {
     /* LVGL can change the state of a widget while it deletes the widget. */
     (void)lv_obj_remove_event_cb_with_user_data(widget, change_state, styled);
     emp_transition_stop(widget, styled->part);
     if (styled->sheet != NULL) {
+        lv_obj_enable_style_refresh(false);
         remove_sheet(widget, styled->part, styled->sheet);
+        lv_obj_enable_style_refresh(true);
         emp_sheet_release(styled->sheet);
     }
     emp_free(styled);
@@ -279,8 +293,10 @@ static void delete_widget(lv_event_t *event)
 /* Takes the last style from a part. It becomes a plain LVGL part again. */
 static void clear_part(lv_obj_t *widget, styled_part_t *styled)
 {
+    const lv_part_t part = styled->part;
     (void)lv_obj_remove_event_cb_with_user_data(widget, delete_widget, styled);
     remove_part(widget, styled);
+    lv_obj_refresh_style(widget, part, LV_STYLE_PROP_ANY);
 }
 
 /* Gives a part of a widget the styles in the key. The key has a minimum of one style. */
@@ -316,14 +332,14 @@ static void update_children(lv_obj_t *widget, emp_text_values_t old_text)
 
 /* --- Public functions --- */
 
-static emp_result_t check_arguments(const lv_obj_t *widget, lv_part_t part, const emp_style_t *style)
+static emp_result_t check_part(const lv_obj_t *widget, lv_part_t part)
 {
     const emp_result_t result = emp_check_ui_call();
     if (result != EMP_OK) {
         return result;
     }
-    if (widget == NULL || style == NULL) {
-        emp_log(EMP_LOG_ERROR, "A style function needs a widget and a style, not NULL.");
+    if (widget == NULL) {
+        emp_log(EMP_LOG_ERROR, "A style function needs a widget, not NULL.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     if (part == LV_PART_ANY || ((uint32_t)part & ~(uint32_t)LV_PART_ANY) != 0U) {
@@ -333,25 +349,43 @@ static emp_result_t check_arguments(const lv_obj_t *widget, lv_part_t part, cons
     return EMP_OK;
 }
 
-/* Copies all styles except this one. */
-static void copy_other_styles(emp_sheet_key_t *key, const emp_sheet_key_t *old_key, const emp_shared_style_t *style)
+static emp_result_t check_style(const emp_style_t *style)
 {
-    for (size_t i = 0; i < old_key->style_count; i++) {
-        if (old_key->styles[i] != style) {
-            key->styles[key->style_count] = old_key->styles[i];
-            key->style_count++;
-        }
+    if (style == NULL) {
+        emp_log(EMP_LOG_ERROR, "A style function needs a style, not NULL.");
+        return EMP_ERROR_INVALID_ARGUMENT;
     }
+    return EMP_OK;
 }
 
-emp_result_t emp_style_apply(lv_obj_t *widget, const emp_style_t *style)
+/* The styles that a part gets */
+typedef struct new_styles {
+    emp_sheet_key_t key;
+    emp_shared_style_t *added[EMP_STYLES_MAX]; /* The styles in the key that the part does not have yet. This list is
+                                                * their user until a sheet has the key. */
+    size_t added_count;
+} new_styles_t;
+
+/* Returns false if the key does not have the style. */
+static bool move_to_end(emp_sheet_key_t *key, emp_shared_style_t *shared)
 {
-    return emp_style_apply_part(widget, LV_PART_MAIN, style);
+    size_t place = 0;
+    while (place < key->style_count && key->styles[place] != shared) {
+        place++;
+    }
+    if (place == key->style_count) {
+        return false;
+    }
+    for (; place + 1U < key->style_count; place++) {
+        key->styles[place] = key->styles[place + 1U];
+    }
+    key->styles[place] = shared;
+    return true;
 }
 
-emp_result_t emp_style_apply_part(lv_obj_t *widget, lv_part_t part, const emp_style_t *style)
+static emp_result_t add_style(new_styles_t *list, const emp_style_t *style)
 {
-    emp_result_t result = check_arguments(widget, part, style);
+    emp_result_t result = check_style(style);
     if (result == EMP_OK) {
         result = emp_style_check(style);
     }
@@ -362,24 +396,61 @@ emp_result_t emp_style_apply_part(lv_obj_t *widget, lv_part_t part, const emp_st
     if (shared == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    const styled_part_t *styled = find_part(widget, part);
-    emp_sheet_key_t key = {0};
-    if (styled != NULL) {
-        copy_other_styles(&key, &styled->sheet->key, shared);
+    if (move_to_end(&list->key, shared)) {
+        emp_shared_style_release(shared); /* The old sheet or the list is a user already. */
+        return EMP_OK;
     }
-    if (key.style_count < EMP_STYLES_MAX) {
-        key.styles[key.style_count] = shared;
-        key.style_count++;
-        const emp_text_values_t old_text = find_text(widget);
-        result = set_part(widget, part, &key);
-        update_children(widget, old_text);
-    } else {
+    if (list->key.style_count == EMP_STYLES_MAX) {
         emp_log(EMP_LOG_ERROR, "The widget has %d styles already, thus it cannot get the style \"%s\".",
                 (int)EMP_STYLES_MAX, style->name != NULL ? style->name : "without a name");
-        result = EMP_ERROR_LIMIT_REACHED;
+        emp_shared_style_release(shared);
+        return EMP_ERROR_LIMIT_REACHED;
     }
-    emp_shared_style_release(shared); /* The sheet is a user now. */
+    list->key.styles[list->key.style_count] = shared;
+    list->key.style_count++;
+    list->added[list->added_count] = shared;
+    list->added_count++;
+    return EMP_OK;
+}
+
+static emp_result_t apply_to_part(lv_obj_t *widget, lv_part_t part, const emp_style_t *const *styles, size_t count)
+{
+    emp_result_t result = check_part(widget, part);
+    if (result != EMP_OK || count == 0U) {
+        return result;
+    }
+    const styled_part_t *styled = find_part(widget, part);
+    new_styles_t list = {0};
+    if (styled != NULL) {
+        list.key = styled->sheet->key;
+    }
+    for (size_t i = 0; i < count && result == EMP_OK; i++) {
+        result = add_style(&list, styles[i]);
+    }
+    if (result == EMP_OK) {
+        const emp_text_values_t old_text = find_text(widget);
+        result = set_part(widget, part, &list.key);
+        update_children(widget, old_text);
+    }
+    for (size_t i = 0; i < list.added_count; i++) {
+        emp_shared_style_release(list.added[i]); /* The sheet is a user now. */
+    }
     return result;
+}
+
+emp_result_t emp_style_apply(lv_obj_t *widget, const emp_style_t *style)
+{
+    return apply_to_part(widget, LV_PART_MAIN, &style, 1);
+}
+
+emp_result_t emp_style_apply_part(lv_obj_t *widget, lv_part_t part, const emp_style_t *style)
+{
+    return apply_to_part(widget, part, &style, 1);
+}
+
+emp_result_t emp_style_apply_list(lv_obj_t *widget, const emp_style_t *const *styles, size_t count)
+{
+    return apply_to_part(widget, LV_PART_MAIN, styles, count);
 }
 
 /* Removes the style from one part. Returns EMP_ERROR_INVALID_ARGUMENT if the part does not have it. */
@@ -405,7 +476,10 @@ static emp_result_t remove_from_part(lv_obj_t *widget, styled_part_t *styled, co
 
 emp_result_t emp_style_remove(lv_obj_t *widget, const emp_style_t *style)
 {
-    emp_result_t result = check_arguments(widget, LV_PART_MAIN, style);
+    emp_result_t result = check_part(widget, LV_PART_MAIN);
+    if (result == EMP_OK) {
+        result = check_style(style);
+    }
     if (result != EMP_OK) {
         return result;
     }

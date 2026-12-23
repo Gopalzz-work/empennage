@@ -21,6 +21,15 @@ void emp_style_stop(void);
  * values. Each value must be set. Only the theme module calls it. */
 emp_result_t emp_style_set_tokens(const emp_tokens_t *tokens);
 
+/* Applies the styles in this order. The final styles, their order and the result are the same as with one call of
+ * emp_style_apply for each style, but the widget changes only one time. A component uses it for its own styles.
+ * - If the widget already has a style of the list, or if the list has it two times, the last place counts.
+ * - A count of 0 changes nothing and returns EMP_OK. styles can then be NULL.
+ * - The first style with an error gives the result: EMP_ERROR_INVALID_ARGUMENT for NULL or a wrong value, and
+ *   EMP_ERROR_LIMIT_REACHED if the widget then has more than EMP_STYLES_MAX styles. After an error, the widget does not
+ *   have the earlier styles of the list either. */
+emp_result_t emp_style_apply_list(lv_obj_t *widget, const emp_style_t *const *styles, size_t count);
+
 typedef enum emp_style_block {
     EMP_BLOCK_BASE,
     EMP_BLOCK_SM,

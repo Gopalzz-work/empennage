@@ -7,6 +7,7 @@
 
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/style.h>
 #include <empennage/tabs.h>
 
 /* An app can delete each widget, for example with lv_obj_clean. The pointer is then NULL. */
@@ -370,15 +371,6 @@ static emp_result_t add_part(lv_obj_t *parent, tabs_t *tabs, lv_obj_t **place)
     return EMP_OK;
 }
 
-static emp_result_t apply_styles(lv_obj_t *widget, const emp_style_t *const *styles, size_t count)
-{
-    emp_result_t result = EMP_OK;
-    for (size_t i = 0; i < count && result == EMP_OK; i++) {
-        result = emp_style_apply(widget, styles[i]);
-    }
-    return result;
-}
-
 static emp_result_t add_list(tabs_t *tabs)
 {
     emp_result_t result = add_part(tabs->widget, tabs, &tabs->list);
@@ -422,7 +414,7 @@ static emp_result_t add_button(tabs_t *tabs, uint32_t index, const char *text, e
     lv_obj_t *button = tabs->tabs[index].button;
     lv_obj_set_clickable(button, true);
     lv_obj_set_click_focusable(button, false);
-    result = apply_styles(button, styles, index == tabs->selected ? 4 : 3);
+    result = emp_style_apply_list(button, styles, index == tabs->selected ? 4 : 3);
     if (result == EMP_OK) {
         result = add_label(button, text);
     }

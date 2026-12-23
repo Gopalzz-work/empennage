@@ -2,6 +2,8 @@
 
 #include "toggle_private.h"
 
+#include <emp_internal/style.h>
+
 /* --- Styles --- */
 
 static const emp_style_t row_style = {
@@ -101,8 +103,8 @@ static emp_result_t add_mark(lv_obj_t *box, const emp_indicator_t *look, const e
     if (look->mark_text != NULL) {
         lv_label_set_text_static(mark, look->mark_text);
     }
-    const emp_result_t result = emp_style_apply(mark, look->mark);
-    return result == EMP_OK && size_style != NULL ? emp_style_apply(mark, size_style) : result;
+    const emp_style_t *const styles[] = {look->mark, size_style};
+    return emp_style_apply_list(mark, styles, size_style != NULL ? 2 : 1);
 }
 
 /* indicator is the member of the data. */
@@ -116,10 +118,8 @@ static emp_result_t add_indicator(lv_obj_t *widget, lv_obj_t **indicator, const 
     *indicator = box;
     make_plain(box);
     lv_obj_set_state_trickle(box, true); /* The mark also shows the states. */
-    emp_result_t result = emp_style_apply(box, look->box);
-    if (result == EMP_OK) {
-        result = emp_style_apply(box, &sizes->box_sizes[size]);
-    }
+    const emp_style_t *const styles[] = {look->box, &sizes->box_sizes[size]};
+    emp_result_t result = emp_style_apply_list(box, styles, 2);
     if (result == EMP_OK && look->mark != NULL) {
         result = add_mark(box, look, sizes->mark_sizes != NULL ? &sizes->mark_sizes[size] : NULL);
     }
