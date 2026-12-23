@@ -85,6 +85,19 @@ LVGL 10 has no event after a layout. With this version, the placement runs at th
 
 A local LVGL style is stronger than a sheet. For this reason, the sheet writes `col_start` and `row_start` also into an LVGL property of Empennage, and the placement reads that one. A second property remembers the cell that the placement wrote. If the cell of a child is different, the app wrote it, and the placement does not change it. If the container is not a grid after a style change, the event removes the cells.
 
+**Transitions.** `emp_write_motion` writes the time and the ease of each block into the sheet. After a new state, `emp_transition.c` compares the old and the new values of 44 LVGL properties. For the time of the change, the widget gets one more LVGL style with the values of the moment, the **overlay**. One LVGL timer changes the overlays each 10 ms. At the end, the widget loses its overlay, and without a transition the timer is paused. The memory for a transition stays in a list for the next one.
+
+LVGL has style transitions (`lv_style_transition_dsc_t`), but they are not sufficient. These facts are from the source of LVGL 9.6.1:
+
+- LVGL mixes the raw values. The color of no background is white, thus a dark background that appears would be too light in the middle. A shadow that appears would be too dark, because its default opacity is 100 percent.
+- LVGL also mixes numbers that are not lengths, such as `LV_SIZE_CONTENT` or the default of the largest width.
+- If the new block has no transition, a transition that runs continues to the old value.
+- After a new theme, a transition continues to the color of the old theme.
+- One state change can start 32 transitions for the full widget. `EMP_TRANSITION_ALL` has more properties.
+- Each property of each change needs new memory.
+
+The old values can come from the LVGL theme, a parent or the app, but LVGL reads values only for the current state. Thus `emp_transition.c` disables the new blocks for a moment and reads the values then. `lv_obj_get_style_prop` also accepts more states in its part argument, because LVGL joins the part and the state with OR. If a later LVGL version changes this, the tests `style_transitions` fail.
+
 Each of these tickets has its own file and one connection point:
 
 | Ticket | Connection point |
@@ -92,7 +105,7 @@ Each of these tickets has its own file and one connection point:
 | #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
-| #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
+| #10 Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
 | #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
@@ -110,7 +123,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
-| #10 Transitions | `style/emp_motion.c` and a new file |
+| #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
@@ -134,6 +147,7 @@ Notes for these tickets:
 - **Display scale and touch (#20):** a new window gets the scale of its monitor, but `emp_sdl_window.c` ignores `SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED`. SDL3 changes touch events into mouse events now. After the ticket sends touch events, it must ignore the mouse events of `SDL_TOUCH_MOUSEID`.
 - **Messages (#21):** `wake` of `emp_window_system_t` is the only way to wake the event loop from a different thread. `emp_platform_step` must handle the messages after `handle_events` and before the LVGL timers.
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
+- **Transitions (#29):** the timer of the transitions has a period of 10 ms. If a window draws more than 100 frames in one second, change `TICK_TIME` in `style/emp_transition.c`.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period is `LV_DEF_REFR_PERIOD`, 33 ms by default.
 - **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
 - **Draw unit (#24):** the unit takes each draw task, but it draws only a fill without a radius and without a gradient. `emp_draw_box.c` collects boxes and draws them with one command. A second pipeline must call `emp_draw_boxes_flush` first, so that the order of overlapping items does not change. `emp_draw_unit.c` is the only file that includes a private LVGL header. After version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). A draw unit there has one function for each shape, with a layer, a clip area, a descriptor and an area. Thus the CI job for the newest LVGL code cannot compile this file. Give the functions of the shapes the same arguments, so that a later version changes only this file.
