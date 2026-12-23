@@ -29,6 +29,16 @@ bool emp_window_is_open(const emp_window_t *window)
     return false;
 }
 
+bool emp_windows_any_open(void)
+{
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        if (windows[i].display != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /* The app cannot use a window after it closed the window. */
 static emp_result_t check_window(const emp_window_t *window)
 {

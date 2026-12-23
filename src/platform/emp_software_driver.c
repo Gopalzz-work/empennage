@@ -1,6 +1,8 @@
 /* The LVGL software renderer. LVGL draws the changed areas into one image of the full display (direct mode), thus the
  * image always contains the complete last frame. */
 
+#include "window_private.h"
+
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <emp_internal/render_driver.h>
@@ -19,9 +21,12 @@ static void stop(void)
 /* The image of one display. LVGL has its own description of the image, but later versions of LVGL hide it. */
 typedef struct display_image {
     lv_display_t *display; /* NULL: this place is free. */
+    emp_window_t *window;  /* NULL in windowless mode */
     uint8_t *pixels;       /* 4 bytes for each pixel, without padding between the rows */
     uint32_t width;
     uint32_t height;
+    int32_t first_row; /* The rows that LVGL changed in the current frame. If there are none, first_row > last_row. */
+    int32_t last_row;
 } display_image_t;
 
 static display_image_t images[EMP_WINDOWS_MAX];
@@ -67,18 +72,30 @@ static void change_size(lv_event_t *event)
     }
 }
 
+static void forget_rows(display_image_t *image)
+{
+    image->first_row = INT32_MAX;
+    image->last_row = -1;
+}
+
+/* LVGL calls it for each changed area of a frame. */
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
-    (void)area;
     (void)pixels;
+    display_image_t *image = find_image(display);
+    if (image->window != NULL) {
+        image->first_row = area->y1 < image->first_row ? area->y1 : image->first_row;
+        image->last_row = area->y2 > image->last_row ? area->y2 : image->last_row;
+        if (lv_display_flush_is_last(display)) {
+            emp_sdl_show_rows(image->window, image->pixels, (int32_t)image->width, image->first_row, image->last_row);
+            forget_rows(image);
+        }
+    }
     lv_display_flush_ready(display);
 }
 
 static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
 {
-    if (window != NULL) {
-        return EMP_ERROR_NOT_SUPPORTED;
-    }
     display_image_t *image = find_image(NULL);
     if (image == NULL) {
         return EMP_ERROR_LIMIT_REACHED;
@@ -89,6 +106,8 @@ static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     image->display = display;
+    image->window = window;
+    forget_rows(image);
     const emp_result_t result = make_pixels(image);
     if (result != EMP_OK) {
         *image = (display_image_t){0};
