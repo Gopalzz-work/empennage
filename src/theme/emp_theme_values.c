@@ -51,7 +51,8 @@ typedef struct number_group {
     float maximum;
 } number_group_t;
 
-#define LENGTH_MAX 10000.0f /* logical pixels */
+#define LENGTH_MAX 10000.0f    /* logical pixels */
+#define TEXT_SIZE_MAX 1024.0f /* the limit of emp_text_font */
 #define TEXT_GROUP(member) \
     "text.", text_names, "." #member, TEXT_COUNT, \
     offsetof(emp_tokens_t, text) + offsetof(emp_text_metrics_t, member), sizeof(emp_text_metrics_t)
@@ -62,7 +63,7 @@ typedef struct number_group {
 static const number_group_t groups[] = {
     {"spacing", spacing_names, "", 1, offsetof(emp_tokens_t, spacing), sizeof(float), 0, LENGTH_MAX},
     {"radius.", radius_names, "", RADIUS_COUNT, offsetof(emp_tokens_t, radius), sizeof(float), 0, LENGTH_MAX},
-    {TEXT_GROUP(size), 1, LENGTH_MAX},
+    {TEXT_GROUP(size), 1, TEXT_SIZE_MAX},
     {TEXT_GROUP(line_height), 0, LENGTH_MAX},
     {SHADOW_GROUP(offset_x), -LENGTH_MAX, LENGTH_MAX},
     {SHADOW_GROUP(offset_y), -LENGTH_MAX, LENGTH_MAX},

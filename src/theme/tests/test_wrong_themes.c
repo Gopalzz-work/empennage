@@ -70,7 +70,7 @@ static void check_numbers(void)
         {{.tokens.spacing = -4}, "in spacing. It must be a number from 0 to 10000."},
         {{.tokens.radius.md = -1}, "radius.md"},
         {{.tokens.radius.xl4 = 10001}, "radius.xl4"},
-        {{.tokens.text.base.size = EMP_ZERO}, "text.base.size. It must be a number from 1 to 10000."},
+        {{.tokens.text.base.size = EMP_ZERO}, "text.base.size. It must be a number from 1 to 1024."},
         {{.tokens.text.xl9.line_height = -1}, "text.xl9.line_height"},
         {{.tokens.shadow.xs2.offset_x = -10001}, "shadow.xs2.offset_x. It must be a number from -10000 to 10000."},
         {{.tokens.shadow.xl2.blur = -1}, "shadow.xl2.blur"},
