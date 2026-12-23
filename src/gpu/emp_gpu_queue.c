@@ -51,6 +51,18 @@ emp_result_t emp_gpu_wait(void)
     return wait_for(last_submission);
 }
 
+uint64_t emp_gpu_last_submission(void)
+{
+    return last_submission;
+}
+
+emp_result_t emp_gpu_completed_submission(uint64_t *submission)
+{
+    *submission = 0;
+    return emp_gpu_check(emp_vk.GetSemaphoreCounterValue(emp_gpu_device()->device, completed, submission),
+                         "vkGetSemaphoreCounterValue");
+}
+
 /* --- Commands --- */
 
 emp_result_t emp_gpu_commands_create(emp_gpu_commands_t *commands)
