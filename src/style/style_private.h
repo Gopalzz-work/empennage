@@ -1,0 +1,160 @@
+/* The parts of the style module that its sources share. docs/modules.md describes how they work together. */
+
+#ifndef EMP_STYLE_PRIVATE_H
+#define EMP_STYLE_PRIVATE_H
+
+#include <emp_internal/style.h>
+#include <empennage/limits.h>
+#include <empennage/style.h>
+#include <empennage/tokens.h>
+#include <lvgl.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+enum {
+    EMP_STYLE_BLOCK_COUNT = EMP_BLOCK_DISABLED + 1,
+    EMP_SHEET_BLOCKS_MAX = 16 /* each combination of hover, focus, pressed and disabled */
+};
+
+/* --- emp_palette.c --- */
+
+/* Writes 0xRRGGBB. Returns false if color is not a palette color. */
+bool emp_palette_find(uint32_t color, uint32_t *rgb);
+
+/* --- emp_style_tokens.c: the values of the design tokens. Lengths are in logical pixels. --- */
+
+/* A token that is not set or not valid has the value 0. */
+float emp_token_spacing(void);
+float emp_token_radius(emp_radius_t radius); /* not for EMP_RADIUS_FULL */
+float emp_token_blur(emp_blur_t blur);
+float emp_token_leading(emp_leading_t leading);    /* a factor of the font size */
+float emp_token_tracking(emp_tracking_t tracking); /* a factor of the font size */
+emp_text_metrics_t emp_token_text_size(emp_text_size_t text_size);
+emp_shadow_values_t emp_token_shadow(emp_shadow_t shadow);
+const char *emp_token_font(emp_font_t font);
+lv_color32_t emp_token_color(emp_color_t color);
+
+/* Changes EMP_ZERO into 0. */
+float emp_number(float value);
+
+/* --- emp_style_fields.c: the table of all fields --- */
+
+/* Returns EMP_ERROR_INVALID_ARGUMENT if a field has a wrong value, and names the field in the log. */
+emp_result_t emp_style_check(const emp_style_t *style);
+
+/* Copies the fields that are set. All other bytes are 0, thus memcmp can compare two copies. */
+void emp_style_copy(emp_style_t *copy, const emp_style_t *style);
+
+const emp_style_values_t *emp_style_get_block(const emp_style_t *style, emp_style_block_t block);
+
+/* Writes the fields of a later block over the values. A field for more than one side also replaces the fields for one
+ * side. */
+void emp_style_replace(emp_style_values_t *values, const emp_style_values_t *later);
+
+/* For debug builds: the table contains each field of emp_style_values_t. */
+void emp_style_check_table(void);
+
+/* --- emp_style_shared.c: one copy of all equal styles --- */
+
+typedef struct emp_shared_style {
+    struct emp_shared_style *next;
+    size_t user_count;
+    uint32_t hash;
+    emp_style_t style; /* made by emp_style_copy */
+} emp_shared_style_t;
+
+/* Returns the shared copy of the style. The caller becomes a user and must release it. Returns NULL if there is no
+ * memory. */
+emp_shared_style_t *emp_shared_style_get(const emp_style_t *style);
+void emp_shared_style_release(emp_shared_style_t *shared);
+
+/* Compares the values, but not the names. copy comes from emp_style_copy. */
+bool emp_shared_style_has_values(const emp_shared_style_t *shared, const emp_style_t *copy);
+
+/* --- emp_style_sheet.c: the LVGL styles for a list of styles --- */
+
+/* The text fields that a widget inherits. A value of 0 is not set. LVGL has one property for the font, but a child can
+ * set only the weight and inherit the size. Thus Empennage joins these fields itself. */
+typedef struct emp_text_values {
+    emp_font_t font;
+    emp_weight_t weight;
+    emp_text_size_t text_size;
+    emp_leading_t leading;
+    emp_tracking_t tracking;
+} emp_text_values_t;
+
+/* All facts that change the LVGL styles. Widgets with equal keys share one sheet. */
+typedef struct emp_sheet_key {
+    emp_shared_style_t *styles[EMP_STYLES_MAX]; /* A later style is stronger. */
+    size_t style_count;
+    float scale; /* display pixels for one logical pixel */
+    uint32_t width_blocks; /* the value of emp_style_width_blocks */
+    bool is_main_part;
+    emp_text_values_t inherited;
+} emp_sheet_key_t;
+
+/* The final values for one combination of states */
+typedef struct emp_sheet_block {
+    lv_state_t states;
+    lv_style_t style;
+} emp_sheet_block_t;
+
+typedef struct emp_sheet {
+    struct emp_sheet *next;
+    size_t user_count;
+    emp_sheet_key_t key;
+    emp_text_values_t text; /* what the children inherit */
+    size_t block_count;
+    emp_sheet_block_t *blocks;
+} emp_sheet_t;
+
+/* Returns the sheet for the key. The caller becomes a user and must release it. The sheet becomes a user of the styles
+ * in the key. Returns NULL if there is no memory. */
+emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key);
+void emp_sheet_release(emp_sheet_t *sheet);
+
+/* Calculates the values of the sheet again, for example with new design tokens. The LVGL styles keep their
+ * addresses. */
+void emp_sheet_fill(emp_sheet_t *sheet);
+
+/* Returns the first sheet. The member next of each sheet gives the others. */
+emp_sheet_t *emp_sheet_first(void);
+
+/* --- emp_style_blocks.c: which blocks of the styles apply --- */
+
+/* Returns the number of width blocks that apply to the window of this display: 0, or 1 (sm) to 3 (sm, md and lg). */
+uint32_t emp_style_width_blocks(const lv_display_t *display);
+
+/* Writes the combinations of states that need their own values, and returns their number. LV_STATE_DEFAULT is the first
+ * one. If a combination is not in the list, LVGL uses the combination in the list that has the highest number and
+ * contains no other state. */
+size_t emp_style_state_list(const emp_sheet_key_t *key, lv_state_t states[EMP_SHEET_BLOCKS_MAX]);
+
+/* Joins the blocks of all styles in the key for one combination of states. */
+void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_values_t *values);
+
+/* --- Writers: each one writes the LVGL properties of its fields --- */
+
+/* emp_style_space.c: padding and margin */
+void emp_write_space(const emp_sheet_key_t *key, const emp_style_values_t *values, lv_style_t *style);
+
+/* emp_style_look.c: background, border, outline and effects */
+void emp_write_look(const emp_sheet_key_t *key, const emp_style_values_t *values, lv_style_t *style);
+
+/* emp_style_text.c: text */
+void emp_write_text(const emp_sheet_key_t *key, const emp_style_values_t *values, lv_style_t *style);
+
+/* Returns the text fields that the children of a widget with these values inherit. */
+emp_text_values_t emp_text_join(emp_text_values_t inherited, const emp_style_values_t *values);
+bool emp_text_equal(emp_text_values_t first, emp_text_values_t second);
+
+/* emp_style_layout.c: flex, grid, place and size. It receives the block, because LVGL does not copy the arrays of a
+ * grid: they must be members of the block. */
+void emp_write_layout(const emp_sheet_key_t *key, const emp_style_values_t *values, emp_sheet_block_t *block);
+
+/* Change a length into display pixels. EMP_ZERO gives 0. */
+int32_t emp_pixels(const emp_sheet_key_t *key, float logical_pixels);
+int32_t emp_steps(const emp_sheet_key_t *key, float steps);
+
+#endif

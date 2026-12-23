@@ -22,4 +22,8 @@ void emp_free(void *block);
  * A test compares two values to find allocations in a steady frame. */
 uint64_t emp_allocation_count(void);
 
+/* As emp_allocation_count, but without the blocks that LVGL allocates. A block that LVGL allocates because Empennage
+ * calls an lv_ function is a block of LVGL. */
+uint64_t emp_own_allocation_count(void);
+
 #endif

@@ -43,12 +43,26 @@ static void check_allocation_count(void)
     emp_check(emp_allocation_count() == before + 1U, "the release of a block is not an allocation");
 }
 
+static void check_own_allocation_count(void)
+{
+    const uint64_t all = emp_allocation_count();
+    const uint64_t own = emp_own_allocation_count();
+    lv_free(lv_realloc(lv_malloc(64), 128));
+    emp_check(emp_own_allocation_count() == own, "the count of Empennage does not include LVGL");
+
+    emp_free(emp_realloc(emp_alloc(64), 128));
+    emp_free(emp_alloc_zeroed(2, 64));
+    emp_check(emp_own_allocation_count() == own + 3U, "the count of Empennage includes its new blocks and size changes");
+    emp_check(emp_allocation_count() == all + 5U, "the count of all allocations includes both");
+}
+
 int main(void)
 {
     emp_check(emp_start(NULL) == EMP_OK, "the start succeeds");
     check_lvgl_memory();
     check_app_memory();
     check_allocation_count();
+    check_own_allocation_count();
     emp_check(emp_stop() == EMP_OK, "the stop succeeds");
     return emp_check_exit_code();
 }
