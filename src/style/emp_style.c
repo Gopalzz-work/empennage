@@ -71,17 +71,22 @@ static styled_part_t *add_part(lv_obj_t *widget, lv_part_t part)
 
 /* --- The LVGL styles of a widget --- */
 
+static lv_style_selector_t selector_of(lv_part_t part, const emp_sheet_block_t *block)
+{
+    return (lv_style_selector_t)part | (lv_style_selector_t)block->states;
+}
+
 static void remove_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *sheet)
 {
     for (size_t i = 0; i < sheet->block_count; i++) {
-        lv_obj_remove_style(widget, &sheet->blocks[i].style, (lv_style_selector_t)part | sheet->blocks[i].states);
+        lv_obj_remove_style(widget, &sheet->blocks[i].style, selector_of(part, &sheet->blocks[i]));
     }
 }
 
 static bool has_sheet(lv_obj_t *widget, lv_part_t part, const emp_sheet_t *sheet)
 {
     for (size_t i = 0; i < sheet->block_count; i++) {
-        const lv_style_selector_t selector = (lv_style_selector_t)part | sheet->blocks[i].states;
+        const lv_style_selector_t selector = selector_of(part, &sheet->blocks[i]);
         if (!lv_obj_get_style_enabled(widget, &sheet->blocks[i].style, selector)) {
             return false;
         }
@@ -105,7 +110,7 @@ static void replace_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_she
     if (old_sheet != NULL && have_equal_states(old_sheet, new_sheet) && has_sheet(widget, part, old_sheet)) {
         for (size_t i = 0; i < new_sheet->block_count; i++) {
             (void)lv_obj_replace_style(widget, &old_sheet->blocks[i].style, &new_sheet->blocks[i].style,
-                                       (lv_style_selector_t)part | new_sheet->blocks[i].states);
+                                       selector_of(part, &new_sheet->blocks[i]));
         }
         return;
     }
@@ -113,7 +118,7 @@ static void replace_sheet(lv_obj_t *widget, lv_part_t part, emp_sheet_t *old_she
         remove_sheet(widget, part, old_sheet);
     }
     for (size_t i = 0; i < new_sheet->block_count; i++) {
-        lv_obj_add_style(widget, &new_sheet->blocks[i].style, (lv_style_selector_t)part | new_sheet->blocks[i].states);
+        lv_obj_add_style(widget, &new_sheet->blocks[i].style, selector_of(part, &new_sheet->blocks[i]));
     }
 }
 

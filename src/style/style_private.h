@@ -106,7 +106,7 @@ typedef struct emp_sheet {
     emp_sheet_key_t key;
     emp_text_values_t text; /* what the children inherit */
     size_t block_count;
-    emp_sheet_block_t blocks[]; /* block_count blocks */
+    emp_sheet_block_t *blocks;
 } emp_sheet_t;
 
 /* Returns the sheet for the key. The caller becomes a user and must release it. The sheet becomes a user of the styles

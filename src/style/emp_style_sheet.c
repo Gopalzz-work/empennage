@@ -68,8 +68,13 @@ emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key)
     lv_state_t states[EMP_SHEET_BLOCKS_MAX];
     const size_t block_count = emp_style_state_list(key, states);
     emp_assert(block_count > 0U && block_count <= EMP_SHEET_BLOCKS_MAX, "A sheet has 1 to 16 blocks.");
-    emp_sheet_t *sheet = emp_alloc_zeroed(1, offsetof(emp_sheet_t, blocks) + block_count * sizeof(emp_sheet_block_t));
+    emp_sheet_t *sheet = emp_alloc_zeroed(1, sizeof(*sheet));
     if (sheet == NULL) {
+        return NULL;
+    }
+    sheet->blocks = emp_alloc_zeroed(block_count, sizeof(*sheet->blocks));
+    if (sheet->blocks == NULL) {
+        emp_free(sheet);
         return NULL;
     }
     sheet->next = first_sheet;
@@ -107,5 +112,6 @@ void emp_sheet_release(emp_sheet_t *sheet)
     for (size_t i = 0; i < sheet->key.style_count; i++) {
         emp_shared_style_release(sheet->key.styles[i]);
     }
+    emp_free(sheet->blocks);
     emp_free(sheet);
 }
