@@ -57,6 +57,18 @@ emp_result_t emp_start(const emp_config_t *config);
 
 /* Handles the messages that emp_post accepted, closes all windows, and stops Empennage and LVGL. This deletes all
  * widgets. The app can then start Empennage again.
+ *
+ * In a callback of a widget or a timer, in a message handler and in on_close, emp_stop returns EMP_OK, but the stop starts
+ * later: the event loop first completes its current step, and more callbacks can run in this step. Until the stop starts:
+ * - all widgets and windows are valid
+ * - emp_post accepts messages, and the stop handles them
+ * - emp_window_open returns EMP_ERROR_NOT_STARTED, and emp_start returns EMP_ERROR_ALREADY_STARTED
+ * - one more emp_stop returns EMP_OK and has no effect. This is also true while the stop runs.
+ * After the stop, emp_run returns EMP_OK. The app must then start Empennage again before it uses Empennage or LVGL.
+ *
+ * Do not call emp_stop in a callback that the app causes itself outside of the event loop, for example with
+ * lv_obj_send_event or lv_timer_handler in main. The stop then starts immediately, and LVGL still uses the widget.
+ *
  * Returns EMP_ERROR_NOT_STARTED if Empennage does not run. */
 emp_result_t emp_stop(void);
 
