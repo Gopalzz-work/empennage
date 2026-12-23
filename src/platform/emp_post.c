@@ -122,7 +122,7 @@ emp_result_t emp_post(emp_message_fn_t fn, void *data)
     const emp_result_t result = add_message(&message, &wake);
     unlock_queue();
     if (wake != NULL) {
-        wake(); /* SDL3 can call functions of the app here, and they can call emp_post. Thus the lock is free. */
+        wake(); /* It can wait for the event queue of SDL3. The UI thread must not wait for this lock then. */
         end_wake();
     }
     return result;

@@ -64,6 +64,18 @@ void emp_platform_stop(void)
     window_system = NULL;
 }
 
+bool emp_platform_stop_later(void (*stop)(void))
+{
+    const bool waits = emp_windows_stop_later(stop);
+    quit_requested = quit_requested || waits; /* After the stop, emp_run must not look at the windows. */
+    return waits;
+}
+
+bool emp_platform_step_must_end(void)
+{
+    return (runs && quit_requested) || emp_windows_end_waits();
+}
+
 emp_result_t emp_platform_step(uint32_t max_wait_ms)
 {
     const emp_result_t check = emp_check_ui_call();
@@ -80,7 +92,7 @@ emp_result_t emp_platform_step(uint32_t max_wait_ms)
     if (window_system->draw != NULL) {
         window_system->draw();
     }
-    emp_windows_end_callbacks();
+    emp_windows_end_callbacks(); /* It can stop the app. */
     return result;
 }
 
@@ -119,10 +131,14 @@ emp_result_t emp_quit(void)
 
 emp_result_t emp_renderer_info(emp_renderer_info_t *info)
 {
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
     if (info == NULL) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    if (render_driver == NULL) {
+    if (render_driver == NULL) { /* The log function of the app can call this function during emp_start. */
         return EMP_ERROR_NOT_STARTED;
     }
     render_driver->get_info(info);

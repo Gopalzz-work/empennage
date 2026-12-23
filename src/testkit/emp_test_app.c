@@ -227,7 +227,7 @@ static emp_result_t run_frame(void)
 
 emp_result_t emp_test_run(uint32_t milliseconds)
 {
-    if (!started) {
+    if (!started || !lv_is_initialized()) { /* A callback can stop the app. */
         return EMP_ERROR_NOT_STARTED;
     }
     uint32_t rest = milliseconds;
@@ -237,7 +237,7 @@ emp_result_t emp_test_run(uint32_t milliseconds)
         now += time_step;
         rest -= time_step;
         result = run_frame();
-    } while (rest > 0U && result == EMP_OK);
+    } while (rest > 0U && result == EMP_OK && lv_is_initialized());
     return result;
 }
 
