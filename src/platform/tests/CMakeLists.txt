@@ -106,13 +106,13 @@ if(WIN32 OR X11_FOUND)
   elseif(UNIX)
     target_compile_definitions(vulkan_spy PRIVATE _POSIX_C_SOURCE=200809L) # The library waits with nanosleep.
   endif()
-  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows)
+  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_components)
     emp_add_test(platform_${name}
       WINDOW
       VULKAN_ONLY
       MODULE platform
       SOURCES test_${name}.c vulkan_window.c real_window.c system_user_$<IF:$<BOOL:${WIN32}>,win32,x11>.c
-      INTERNALS platform
+      INTERNALS core platform
       LIBRARIES SDL3::SDL3 Vulkan::Headers $<$<BOOL:${X11_FOUND}>:X11::X11>)
     add_dependencies(test_platform_${name} vulkan_spy)
     if(EMP_TEST_VULKAN)
