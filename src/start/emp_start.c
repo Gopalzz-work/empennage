@@ -48,6 +48,21 @@ static void stop_renderer(void)
     render_driver = NULL;
 }
 
+static emp_result_t start_theme(const emp_config_t *config)
+{
+    const emp_result_t result = emp_theme_start(config);
+    if (result == EMP_OK) {
+        emp_platform_set_display_setup(emp_theme_setup_display);
+    }
+    return result;
+}
+
+static void stop_theme(void)
+{
+    emp_platform_set_display_setup(NULL);
+    emp_theme_stop();
+}
+
 typedef struct module {
     const char *name;
     emp_result_t (*start)(const emp_config_t *config);
@@ -61,7 +76,7 @@ static const module_t modules[] = {
     {"text", emp_text_start, emp_text_stop},
     {"renderer", start_renderer, stop_renderer},
     {"style", emp_style_start, emp_style_stop},
-    {"theme", emp_theme_start, emp_theme_stop},
+    {"theme", start_theme, stop_theme},
 };
 
 enum { MODULE_COUNT = sizeof(modules) / sizeof(modules[0]) };
