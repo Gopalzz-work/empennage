@@ -78,7 +78,7 @@ static bool is_inside_character(char byte)
 static size_t count_characters(const char *text, size_t length)
 {
     size_t count = 0;
-    for (size_t i = 0; i < length; i++) {
+    for (size_t i = 0; i < length && text[i] != '\0'; i++) {
         count += is_inside_character(text[i]) ? 0U : 1U;
     }
     return count;
@@ -151,6 +151,9 @@ void emp_content_selection(const emp_content_t *content, size_t *start, size_t *
 
 size_t emp_content_next(const emp_content_t *content, size_t position)
 {
+    if (content->block == NULL) {
+        return 0;
+    }
     const char *text = emp_content_text(content);
     size_t next = position;
     if (next < content->length) {
@@ -164,6 +167,9 @@ size_t emp_content_next(const emp_content_t *content, size_t position)
 
 size_t emp_content_previous(const emp_content_t *content, size_t position)
 {
+    if (content->block == NULL) {
+        return 0;
+    }
     const char *text = emp_content_text(content);
     size_t previous = position;
     if (previous > 0U) {

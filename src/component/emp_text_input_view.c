@@ -226,7 +226,7 @@ void emp_text_view_refresh(text_input_t *input)
         lv_timer_reset(input->blink);
     }
     if (input->view != NULL) {
-        lv_obj_invalidate(input->view);
+        (void)lv_obj_invalidate(input->view); /* It fails only if the view is not visible. */
     }
 }
 
