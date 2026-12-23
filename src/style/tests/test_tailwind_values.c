@@ -77,7 +77,8 @@ static void check_space(void)
 static void check_radii(void)
 {
     static const emp_radius_t radii[] = {EMP_RADIUS_NONE, EMP_RADIUS_XS,  EMP_RADIUS_SM,  EMP_RADIUS_MD,  EMP_RADIUS_LG,
-                                         EMP_RADIUS_XL,   EMP_RADIUS_2XL, EMP_RADIUS_3XL, EMP_RADIUS_4XL, EMP_RADIUS_FULL};
+                                         EMP_RADIUS_XL,   EMP_RADIUS_2XL, EMP_RADIUS_3XL, EMP_RADIUS_4XL,
+                                         EMP_RADIUS_FULL};
     static const int32_t expected[] = {0, 2, 4, 6, 8, 12, 16, 24, 32, LV_RADIUS_CIRCLE};
     bool all_equal = true;
     for (size_t i = 0; i < sizeof(radii) / sizeof(radii[0]); i++) {
@@ -119,7 +120,8 @@ static void check_shadows(void)
 
     const lv_obj_t *widget = add_widget(&(emp_style_t){.shadow = EMP_SHADOW_NONE});
     emp_check(lv_obj_get_style_shadow_width(widget, LV_PART_MAIN) == 0, "shadow-none removes the shadow");
-    widget = add_widget(&(emp_style_t){.shadow = EMP_SHADOW_LG, .shadow_color = EMP_BLUE_500, .shadow_color.opacity = 50});
+    static const emp_style_t blue = {.shadow = EMP_SHADOW_LG, .shadow_color = EMP_BLUE_500, .shadow_color.opacity = 50};
+    widget = add_widget(&blue);
     emp_check(lv_obj_get_style_shadow_opa(widget, LV_PART_MAIN) == 128, "a shadow color replaces the opacity also");
 }
 

@@ -8,8 +8,8 @@
 #include <stdio.h>
 #include <string.h>
 
-/* A plain number in a token field. MSVC accepts it without a warning, thus this test uses it there. GCC and Clang report
- * it. The braces have the same result and give no warning. */
+/* A plain number in a token field. MSVC accepts it without a warning, thus this test uses it there. GCC and Clang
+ * report it. The braces have the same result and give no warning. */
 #if defined(_MSC_VER) && !defined(__clang__)
 #define PLAIN(member, number) number
 #else
@@ -116,8 +116,6 @@ static void check_case(lv_obj_t *widget, const wrong_case_t *wrong)
     emp_check(lv_obj_get_style_pad_top(widget, LV_PART_MAIN) == old_pad, "the widget does not change");
 }
 
-#define CHECK_ALL(widget, cases) check_all(widget, cases, sizeof(cases) / sizeof((cases)[0]))
-
 static void check_all(lv_obj_t *widget, const wrong_case_t *cases, size_t count)
 {
     for (size_t i = 0; i < count; i++) {
@@ -131,12 +129,12 @@ int main(void)
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     lv_obj_t *widget = lv_obj_create(emp_test_screen());
     emp_check(emp_style_apply(widget, &(emp_style_t){.pad = 3}) == EMP_OK, "a correct style is not an error");
-    CHECK_ALL(widget, plain_numbers);
-    CHECK_ALL(widget, other_tokens);
-    CHECK_ALL(widget, colors);
-    CHECK_ALL(widget, numbers);
-    CHECK_ALL(widget, keywords);
-    CHECK_ALL(widget, blocks);
+    check_all(widget, plain_numbers, sizeof(plain_numbers) / sizeof(plain_numbers[0]));
+    check_all(widget, other_tokens, sizeof(other_tokens) / sizeof(other_tokens[0]));
+    check_all(widget, colors, sizeof(colors) / sizeof(colors[0]));
+    check_all(widget, numbers, sizeof(numbers) / sizeof(numbers[0]));
+    check_all(widget, keywords, sizeof(keywords) / sizeof(keywords[0]));
+    check_all(widget, blocks, sizeof(blocks) / sizeof(blocks[0]));
     check_case(widget, &(wrong_case_t){"pad", {.pad = NAN}});
     check_case(widget, &(wrong_case_t){"margin", {.margin = INFINITY}});
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

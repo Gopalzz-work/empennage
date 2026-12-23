@@ -114,7 +114,8 @@ typedef struct emp_sheet {
 emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key);
 void emp_sheet_release(emp_sheet_t *sheet);
 
-/* Calculates the values of the sheet again, for example with new design tokens. The LVGL styles keep their addresses. */
+/* Calculates the values of the sheet again, for example with new design tokens. The LVGL styles keep their
+ * addresses. */
 void emp_sheet_fill(emp_sheet_t *sheet);
 
 /* Returns the first sheet. The member next of each sheet gives the others. */

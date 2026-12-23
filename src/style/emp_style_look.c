@@ -21,8 +21,8 @@ static int32_t line_width(const emp_sheet_key_t *key, float logical_pixels)
 
 /* --- Background --- */
 
-/* LVGL mixes the colors and the opacities separately. A transparent end thus gets the color of the other end, as in CSS.
- * Otherwise the middle of the gradient is too dark. */
+/* LVGL mixes the colors and the opacities separately. A transparent end thus gets the color of the other end, as in
+ * CSS. Otherwise the middle of the gradient is too dark. */
 static void write_gradient(const emp_style_values_t *values, lv_style_t *style)
 {
     const lv_color32_t none = {0};
@@ -118,8 +118,8 @@ static void write_shadow(const emp_sheet_key_t *key, const emp_style_values_t *v
         return;
     }
     const emp_shadow_values_t shadow = emp_token_shadow(values->shadow);
-    /* The blur of CSS goes outside and inside by its full length, and the width of LVGL is the sum. LVGL draws no shadow
-     * with a width of 0. A width of 1 is a shadow without blur. */
+    /* The blur of CSS goes outside and inside by its full length, and the width of LVGL is the sum. LVGL draws no
+     * shadow with a width of 0. A width of 1 is a shadow without blur. */
     lv_style_set_shadow_width(style, LV_MAX(2 * emp_pixels(key, shadow.blur), 1));
     lv_style_set_shadow_offset_x(style, emp_pixels(key, shadow.offset_x));
     lv_style_set_shadow_offset_y(style, emp_pixels(key, shadow.offset_y));
@@ -140,7 +140,8 @@ static void write_opacity(const emp_sheet_key_t *key, const emp_style_values_t *
         return;
     }
     if (key->is_main_part) {
-        /* LVGL draws the widget and its children into one image first, as CSS does. Overlapping children stay correct. */
+        /* LVGL draws the widget and its children into one image first, as CSS does. Overlapping children stay
+         * correct. */
         lv_style_set_opa_layered(style, opacity_of(values->opacity));
     } else {
         lv_style_set_opa(style, opacity_of(values->opacity));

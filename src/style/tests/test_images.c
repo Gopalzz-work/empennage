@@ -39,8 +39,6 @@ static void add_boxes(const emp_style_t *styles, size_t count, int32_t columns, 
     }
 }
 
-#define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
-
 static void check_background(void)
 {
     static const emp_style_t styles[] = {
@@ -57,7 +55,7 @@ static void check_background(void)
         {.gradient = EMP_GRADIENT_NONE, .bg = EMP_GREEN_600, .from = EMP_RED_500},
     };
     (void)clear_screen();
-    add_boxes(styles, COUNT_OF(styles), 4, 64, 60, 12);
+    add_boxes(styles, sizeof(styles) / sizeof(styles[0]), 4, 64, 60, 12);
     emp_check_image("style_background");
 }
 
@@ -71,7 +69,7 @@ static void check_space(void)
     };
     static const emp_style_t children[] = {{.bg = EMP_BLUE_300}, {.bg = EMP_BLUE_500, .margin_l = 3, .margin_t = 2}};
     lv_obj_t *screen = clear_screen();
-    for (size_t i = 0; i < COUNT_OF(parents); i++) {
+    for (size_t i = 0; i < sizeof(parents) / sizeof(parents[0]); i++) {
         const int32_t y = 12 + (int32_t)i * 56;
         lv_obj_t *parent = add_box(screen, &parents[i], 12, y, 200, 48);
         lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_ROW);
@@ -96,7 +94,7 @@ static void check_lines(void)
          .border_color = EMP_RING, .radius = EMP_RADIUS_FULL},
     };
     (void)clear_screen();
-    add_boxes(styles, COUNT_OF(styles), 3, 80, 52, 18);
+    add_boxes(styles, sizeof(styles) / sizeof(styles[0]), 3, 80, 52, 18);
     emp_check_image("style_lines");
 }
 
@@ -113,8 +111,8 @@ static void check_shape(void)
                                         {.bg = EMP_WHITE, .radius = EMP_RADIUS_2XL, .clip = EMP_CLIP_ROUNDED}};
     static const emp_style_t bar = {.bg = EMP_ZINC_800};
     lv_obj_t *screen = clear_screen();
-    add_boxes(styles, COUNT_OF(styles), 4, 65, 48, 12);
-    for (size_t i = 0; i < COUNT_OF(clips); i++) {
+    add_boxes(styles, sizeof(styles) / sizeof(styles[0]), 4, 65, 48, 12);
+    for (size_t i = 0; i < sizeof(clips) / sizeof(clips[0]); i++) {
         lv_obj_t *box = add_box(screen, &clips[i], 166 + (int32_t)i * 77, 132, 65, 96);
         (void)add_box(box, &bar, 0, 0, 65, 24);
     }
@@ -136,7 +134,7 @@ static void check_shadow(void)
         {.bg = EMP_WHITE, .shadow = EMP_SHADOW_NONE},
     };
     (void)clear_screen();
-    add_boxes(styles, COUNT_OF(styles), 3, 72, 44, 26);
+    add_boxes(styles, sizeof(styles) / sizeof(styles[0]), 3, 72, 44, 26);
     emp_check_image("style_shadow");
 }
 
@@ -149,7 +147,7 @@ static void check_effects(void)
                                         {.bg = EMP_WHITE, .bg.opacity = 20, .backdrop_blur = EMP_BLUR_SM},
                                         {.bg = EMP_WHITE, .bg.opacity = 20, .backdrop_blur = EMP_BLUR_XL}};
     lv_obj_t *screen = clear_screen();
-    for (size_t i = 0; i < COUNT_OF(groups); i++) {
+    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
         lv_obj_t *group = add_box(screen, &groups[i], 12 + (int32_t)i * 100, 12, 88, 80);
         (void)add_box(group, &child, 8, 8, 48, 40);
         (void)add_box(group, &stripes[0], 32, 28, 48, 40);
@@ -157,7 +155,7 @@ static void check_effects(void)
     for (int32_t i = 0; i < 20; i++) {
         (void)add_box(screen, &stripes[i % 2], i * 16, 104, 16, 136);
     }
-    for (size_t i = 0; i < COUNT_OF(glass); i++) {
+    for (size_t i = 0; i < sizeof(glass) / sizeof(glass[0]); i++) {
         (void)add_box(screen, &glass[i], 12 + (int32_t)i * 100, 128, 88, 88);
     }
     emp_check_image("style_effects");
@@ -184,7 +182,7 @@ static void check_text(void)
         {.decoration = EMP_LINE_THROUGH, .text_color = EMP_DANGER, .text_color.opacity = 50, .font = EMP_FONT_MONO},
     };
     lv_obj_t *box = add_box(clear_screen(), &card, 8, 8, 304, 224);
-    for (size_t i = 0; i < COUNT_OF(styles); i++) {
+    for (size_t i = 0; i < sizeof(styles) / sizeof(styles[0]); i++) {
         add_text(box, "Save the file\nand close it", &styles[i], 8 + (int32_t)(i % 2) * 148, 8 + (int32_t)(i / 2) * 72);
     }
     emp_check_image("style_text");
