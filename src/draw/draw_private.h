@@ -24,9 +24,10 @@ typedef struct emp_draw_frame {
     bool in_pass;
 } emp_draw_frame_t;
 
-/* Returns the frame of the display. Its active pass draws into the area, which LVGL refreshes now. Starts the frame and
- * the pass if necessary. Returns NULL after an error: the frame then shows nothing new. */
-emp_draw_frame_t *emp_draw_frame(lv_display_t *display, const lv_area_t *area);
+/* Returns the frame of the display. Its active pass draws into the layer: into the image of the display, or into the
+ * texture of a child layer. Starts the frame and the pass if necessary. Returns NULL after an error: the frame then shows
+ * nothing new. */
+emp_draw_frame_t *emp_draw_frame(const lv_layer_t *layer);
 
 /* Changes an area of LVGL, which contains its last row and column, to an area of Vulkan. */
 VkRect2D emp_draw_area(const lv_area_t *area);
@@ -106,6 +107,11 @@ bool emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border
 bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t *shadow, const lv_area_t *area,
                          const lv_area_t *clip);
 
+/* Makes the pixels outside a rounded box transparent. The area in the descriptor is a position on the display. LVGL calls
+ * it only for a layer. */
+bool emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
+                   const lv_area_t *clip);
+
 /* --- Lines, arcs and triangles, in emp_draw_line.c --- */
 
 emp_result_t emp_draw_lines_start(void);
@@ -158,6 +164,40 @@ void emp_draw_forget_image(const void *source);
 void emp_draw_image_store_end(void);
 
 void emp_draw_image_store_stop(void);
+
+/* --- Textures to draw into, in emp_draw_texture_pool.c --- */
+
+typedef struct emp_draw_pool_texture {
+    emp_gpu_texture_t *texture;
+    uint32_t width;
+    uint32_t height;
+    const void *user;    /* NULL: the texture is free. */
+    uint32_t last_frame; /* the last frame that used the texture */
+} emp_draw_pool_texture_t;
+
+/* Gives a texture with this size or a larger size to the user. The address of an object identifies the user. The texture
+ * contains old pixels, thus the first pass clears it. Returns NULL if the GPU has no space. */
+const emp_draw_pool_texture_t *emp_draw_take_texture(const void *user, uint32_t width, uint32_t height);
+
+/* Returns NULL if the user has no texture. */
+const emp_draw_pool_texture_t *emp_draw_find_texture(const void *user);
+
+/* The items that already use the texture stay correct. A user without a texture is permitted. */
+void emp_draw_return_texture(const void *user);
+
+/* Call it at the end of each frame. It destroys textures that nobody used for a long time. */
+void emp_draw_texture_pool_end(void);
+
+void emp_draw_texture_pool_stop(void);
+
+/* --- Layers, in emp_draw_layer.c --- */
+
+/* Writes the texture of a child layer, and if the layer is new. Returns false if the GPU has no space. */
+bool emp_draw_layer_surface(const lv_layer_t *layer, emp_draw_surface_t *surface, bool *is_new);
+
+/* Draws a completed layer into its parent layer. The source in the descriptor is the layer. */
+bool emp_draw_layer(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
+                    const lv_area_t *clip);
 
 /* --- Image sources, in emp_draw_image_source.c --- */
 

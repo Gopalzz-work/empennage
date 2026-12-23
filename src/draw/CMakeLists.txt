@@ -6,7 +6,9 @@ emp_add_module(draw
     emp_draw_image.c
     emp_draw_image_source.c
     emp_draw_image_store.c
+    emp_draw_layer.c
     emp_draw_line.c
+    emp_draw_texture_pool.c
     emp_draw_unit.c
     emp_vulkan_driver.c
   DEPENDS core platform gpu text
