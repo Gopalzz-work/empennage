@@ -2,10 +2,12 @@
 
 The inspector shows the box, the styles and the final values of a widget while the app runs. It is a part of the library `empennage::devtools`:
 
+<!-- code: in a function -->
 ```c
-#include <empennage/devtools.h>
-
-emp_result_t result = emp_inspector_start(0); /* after emp_start. 0 is the F12 key. */
+/* Include <empennage/devtools.h>, and call this after emp_start. 0 is the F12 key. */
+if (emp_inspector_start(0) != EMP_OK) {
+    /* The app continues without the inspector. */
+}
 ```
 
 ## Use

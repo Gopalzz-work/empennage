@@ -5,4 +5,5 @@ emp_add_test(dependencies
   SOURCES test_dependencies.c
   LIBRARIES SDL3::SDL3 Freetype::Freetype mimalloc-static Vulkan::Headers)
 
+add_subdirectory(docs)
 add_subdirectory(headers)

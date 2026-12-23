@@ -132,7 +132,7 @@ static void check_names(void)
 
 static void check_style_order(void)
 {
-    /* docs/components.md has this example: a color in all states. */
+    /* docs/using-components.md has this example: a color in all states. */
     static const emp_style_t base_only = {.bg = EMP_GREEN_600};
     static const emp_style_t all_states = {
         .bg = EMP_GREEN_600,

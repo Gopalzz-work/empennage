@@ -91,9 +91,23 @@ To replace one dependency only, use `FETCHCONTENT_SOURCE_DIR_<NAME>`. The names 
 
 ## Use Empennage in an app
 
+An app adds the source code of Empennage as a folder, or CMake downloads it with FetchContent. The [README](../README.md#add-empennage-to-an-app) shows FetchContent. This is the way with a folder:
+
+<!-- code: part of examples/subdirectory/CMakeLists.txt -->
 ```cmake
-add_subdirectory(empennage)
-target_link_libraries(my_app PRIVATE empennage::empennage)
+# In your app, this can be a git submodule, for example third_party/empennage.
+set(EMPENNAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "Folder with the source code of Empennage")
+add_subdirectory("${EMPENNAGE_DIR}" empennage)
+
+add_executable(counter main.c)
+set_target_properties(counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_link_libraries(counter PRIVATE empennage::empennage)
+```
+
+The folders `examples/fetch_content` and `examples/subdirectory` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
+
+```sh
+cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
 ```
 
 The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
@@ -178,4 +192,4 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.

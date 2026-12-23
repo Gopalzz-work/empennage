@@ -16,6 +16,7 @@ FreeType has its own license. It asks you to name the FreeType project in the do
 
 ## Add a font
 
+<!-- code: in a function -->
 ```c
 const emp_font_desc_t font = {.family = "Brand", .path = "fonts/Brand.ttf"};
 if (emp_font_add(&font) != EMP_OK) {

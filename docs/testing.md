@@ -4,18 +4,21 @@ A test is a program with a windowless app. It creates widgets with the public AP
 
 ## Write a test
 
-`src/testkit/tests/test_button_click.c` is a full example. It clicks a button of LVGL:
+`src/testkit/tests/test_button_click.c` is a full example. It starts the app with `emp_test_start`, makes a button of LVGL, and then clicks it:
 
+<!-- code: part of src/testkit/tests/test_button_click.c -->
 ```c
-emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
-lv_obj_t *button = lv_button_create(emp_test_screen());
-...
-emp_check(emp_test_run(100) == EMP_OK, "the app runs");
-emp_check(emp_test_click(button) == EMP_OK, "the test clicks the button");
-emp_check(app.clicks == 1U, "the callback of the button runs one time");
-emp_check_image("button_clicked");
-emp_check(emp_test_stop() == EMP_OK, "the test app stops");
-return emp_check_exit_code();
+    emp_check(emp_test_run(100) == EMP_OK, "the app runs");
+    emp_check(lv_obj_get_x(button) == 100 && lv_obj_get_y(button) == 100, "the button is in the center");
+
+    emp_check(emp_test_click(button) == EMP_OK, "the test clicks the button");
+    emp_check(app.clicks == 1U, "the callback of the button runs one time");
+
+    emp_check(emp_test_run(100) == EMP_OK, "the app runs after the click");
+    emp_check_image("button_clicked");
+
+    emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+    return emp_check_exit_code();
 ```
 
 - **Time** moves only in `emp_test_run`. Each frame is 10 ms or less, and each frame draws the changes.
@@ -62,7 +65,7 @@ ctest --preset linux-gcc-debug -R gpu_device_report -V
 
 A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`.
 
-These tests are about a reset of the GPU driver and other errors of Vulkan:
+### Tests of errors and a driver reset
 
 | Test | What it proves |
 | --- | --- |
@@ -198,6 +201,19 @@ A job with a failed test uploads its images as the artifact `test-images-<preset
 ```sh
 gh run download <run> -n test-images-<preset>
 ```
+
+## Code in the docs
+
+A build with tests compiles each block of C code in the README and in `docs/*.md`, with the same warnings as the code of Empennage. `tests/docs` has the script. A comment directly before a block tells how:
+
+| Comment | Meaning |
+| --- | --- |
+| None | The block is a part of a source file. All blocks of one page are in the same file. |
+| `<!-- code: in a function -->` | The block is a part of a function. `parent` is a widget. |
+| `<!-- code: with` and more lines before `-->` | The lines are C code that the block needs, but the reader does not see. |
+| `<!-- code: part of <file> -->` | The block is equal to a part of this file. This is also possible for other languages. |
+
+The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links.
 
 ## Use the testkit in an app
 

@@ -1,5 +1,7 @@
 # Add a component
 
+This page is for a developer of Empennage. [using-components.md](using-components.md) describes how an app uses the components.
+
 `emp_button.c` is the pattern for all components. A new component copies its structure and calls the shared parts. Do not write the shared parts again.
 
 Read `empennage/component.h` first: it has the rules that each app sees. `src/component/component_private.h` has the shared parts, and its comments are the contract.
@@ -21,6 +23,22 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 
 ## 1. Describe the component
 
+<!-- code: with
+#include "component_private.h"
+
+typedef struct emp_chip_desc {
+    const char *text;
+    emp_size_t size;
+    bool disabled;
+    void (*on_click)(lv_obj_t *chip, void *user_data);
+    const emp_style_t *style;
+    const char *accessible_name;
+    void *user_data;
+} emp_chip_desc_t;
+
+lv_obj_t *emp_chip_create(lv_obj_t *parent, const emp_chip_desc_t *desc);
+emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text);
+-->
 ```c
 typedef struct chip {
     emp_component_t component; /* always the first member */
@@ -76,6 +94,16 @@ static const emp_style_t base_style = {
 
 ## 3. Write the create function
 
+<!-- code: with
+static const emp_style_t size_styles[EMP_SIZE_COUNT] = {[EMP_SIZE_SM] = {.pad_x = 2}, [EMP_SIZE_LG] = {.pad_x = 4}};
+static void click(lv_event_t *event);
+
+static emp_result_t check(const lv_obj_t *parent, const emp_chip_desc_t *desc)
+{
+    const emp_result_t result = emp_component_check(&chip_type, parent);
+    return result == EMP_OK ? emp_component_check_enum(&chip_type, "size", (uint32_t)desc->size, EMP_SIZE_COUNT) : result;
+}
+-->
 ```c
 static emp_result_t set_up(lv_obj_t *widget, const emp_chip_desc_t *desc)
 {
@@ -232,28 +260,3 @@ The table is different from the other components, because it must show many rows
 - **Place:** before each frame, the list compares its place with the place of the select, the window and the display scale. Thus it follows a container that scrolls. It is below the select. If it does not fit there and there is more space above, it is above. If both sides have space for less than three rows, it covers the select.
 - **Font:** the list copies the font fields of the select before each frame.
 - **Choice:** the select gets a choice of the user in `LV_EVENT_READY` with two callbacks. The first one changes the value and closes the list. The second one calls the app. The focus returns while the list closes, and the app can delete the select there. LVGL then does not call the second callback.
-
-## Change the color of a component in an app
-
-The order of the blocks comes before the order of the styles. The hover block of a component is thus stronger than the base block of your style. A style that sets only `.bg` changes the button only while the mouse is not above it:
-
-```c
-static const emp_style_t wrong = {.bg = EMP_GREEN_700}; /* The button is blue below the mouse. */
-```
-
-Set the color in each block that the component uses:
-
-```c
-static const emp_style_t go_button = {
-    .bg = EMP_GREEN_700, .text_color = EMP_WHITE,
-    .hover = {.bg = EMP_GREEN_700, .bg.mix = 15},
-    .pressed = {.bg = EMP_GREEN_700, .bg.mix = 30},
-    .disabled = {.bg = EMP_GREEN_700, .bg.opacity = 50},
-};
-
-lv_obj_t *button = emp_button_create(parent, &(emp_button_desc_t){.text = "Go", .style = &go_button});
-```
-
-- The variants `EMP_BUTTON_OUTLINE` and `EMP_BUTTON_GHOST` also set `text_color` in `hover`, `pressed` and `disabled`, and the variant `EMP_BUTTON_SECONDARY` in `disabled`.
-- To change the color of all buttons, change the token in the theme: `.tokens.color.primary = EMP_GREEN_700`. All states then follow, because they use `mix`.
-- To make a component smaller than 24 by 24 logical pixels, your style must also replace `min_w` and `min_h`.
