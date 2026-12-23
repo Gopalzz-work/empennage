@@ -13,6 +13,40 @@ The names and values of a style follow Tailwind CSS v4. `src/style/include/empen
 | `backdrop_blur` | LVGL uses the value as the strength of a fast filter. The result is not equal to a Gaussian blur, and it can be different at the left and the right side. |
 | `from`, `to` | LVGL mixes sRGB values. Tailwind mixes in the OKLab color space, thus the middle of a gradient can have a different color. |
 
+## Layout
+
+A size includes the padding and the border, as `box-sizing: border-box` in Tailwind. A reverse row starts at the right, and a reverse column starts at the bottom, as in CSS.
+
+| Fields | Difference |
+| --- | --- |
+| `w`, `h` | Without a value, a widget has the default size of its LVGL class. It does not fill its parent. Use `EMP_FULL` or `EMP_FIT`. |
+| `w`, `h` and their limits | LVGL has only whole percents. Empennage rounds `EMP_FRACTION` down, thus the parts of a row always fit: 1/3 is 33 percent and 1/6 is 16 percent. For exact thirds, use a grid or `grow`. |
+| `w`, `h` and their limits | `EMP_FULL` and `EMP_FRACTION` include the margin. In CSS, the margin is outside, and the widget is wider than its parent. |
+| `items` | The default is `EMP_START`. The default in Tailwind is stretch, which LVGL does not have for flex. Use `EMP_FULL` for the size of the children. In a grid, `items` has no effect. Use `self` for each child. |
+| `content` | The default in Tailwind makes the lines of a wrapped flex higher until they fill the container. LVGL keeps the lines together. With `.items = EMP_CENTER`, the result is equal to CSS. |
+| `grow` | It works as `flex-1` of Tailwind: the size of the content does not count, but the minimum size does. Values are whole numbers from 1 to 255. LVGL rounds the size to display pixels. |
+| `grow` | LVGL does not subtract the margin of a child that grows. The children are then wider than the row. Use `gap` in place of the margin. |
+| flex | The children never become smaller (`shrink`). Use `grow` or a maximum size for a child that must fit. |
+| `justify` | If the children are wider than the container, `EMP_BETWEEN`, `EMP_AROUND` and `EMP_EVENLY` put them on top of each other. CSS starts at the first edge. |
+| `justify` | A single child of a reverse row with `EMP_BETWEEN` is at the left. In CSS, it is at the right. |
+| `flow` | A reverse row or column cannot wrap. |
+
+### Grid
+
+A child without `col_start` and `row_start` gets the next free cell, in the row order of CSS (`grid-auto-flow: row`). A child with only one of the two values also follows the rules of CSS. A grid without `cols` has one column. A grid adds rows for the children that need them, and an added row is as high as its children.
+
+| Fields | Difference |
+| --- | --- |
+| `justify_self`, `self` | The default is `EMP_START`. In CSS, a child without a size fills its cell. Use `EMP_STRETCH`. |
+| `w`, `h` of a child | `EMP_FULL` and `EMP_FRACTION` are parts of the grid, not of the cell. Use `EMP_STRETCH` to fill the cell. |
+| `cols`, `rows`, `EMP_FR` | A grid with the size `EMP_FIT` has no free space to share. Each track is then as large as its own content. In CSS, equal tracks stay equal. |
+| `EMP_FR` | The number of shares is a whole number from 1 to 99. |
+| `EMP_FIT` in a track | In LVGL 9, only children that cover one track count for its size. The track does not grow to fill the container. |
+| `col_start`, `col_span` | A grid does not add columns. A child outside the last column moves into it, and a span ends at the last column. If a child has only `row_start` and its row has no free cell, the child covers the last columns of the row. |
+| rows | A grid can have 128 rows. All other children go into the last row, and the log has a warning. |
+
+A cell of `lv_obj_set_grid_cell` is stronger than the style. The other children do not use this cell.
+
 ## States
 
 - `focus` is `:focus-visible` of CSS. A mouse click on a button does not show it.

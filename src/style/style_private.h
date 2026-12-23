@@ -98,6 +98,8 @@ typedef struct emp_sheet_key {
 typedef struct emp_sheet_block {
     lv_state_t states;
     lv_style_t style;
+    int32_t columns[EMP_TRACKS_MAX + 1]; /* The style has pointers to these lists of tracks. */
+    int32_t rows[EMP_TRACKS_MAX + 1];
 } emp_sheet_block_t;
 
 typedef struct emp_sheet {
@@ -159,6 +161,19 @@ bool emp_text_equal(emp_text_values_t first, emp_text_values_t second);
 /* emp_style_layout.c: flex, grid, place and size. It receives the block, because LVGL does not copy the arrays of a
  * grid: they must be members of the block. */
 void emp_write_layout(const emp_sheet_key_t *key, const emp_style_values_t *values, emp_sheet_block_t *block);
+
+/* --- emp_grid_place.c: the cells for the children of a grid --- */
+
+emp_result_t emp_layout_start(void);
+
+/* If the sheet can make the widget a grid, the function adds an event to it. After each layout, the event places the
+ * children that have no cell. */
+emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet);
+
+/* Write the facts that the placement needs. rows is the list of tracks for LVGL. In column and row, the first one is 1,
+ * and 0 is not set. */
+void emp_grid_write_rows(lv_style_t *style, const int32_t *rows);
+void emp_grid_write_start(lv_style_t *style, int32_t column, int32_t row);
 
 /* Change a length into display pixels. EMP_ZERO gives 0. */
 int32_t emp_pixels(const emp_sheet_key_t *key, float logical_pixels);
