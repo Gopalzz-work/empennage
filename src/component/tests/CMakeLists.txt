@@ -33,3 +33,4 @@ emp_add_test(component_select MODULE component SOURCES test_select.c select_app.
 emp_add_test(component_select_input MODULE component SOURCES test_select_input.c select_app.c dialog_tools.c)
 emp_add_test(component_select_place MODULE component SOURCES test_select_place.c select_app.c)
 emp_add_test(component_select_callbacks MODULE component SOURCES test_select_callbacks.c select_app.c)
+emp_add_test(component_select_images MODULE component SOURCES test_select_images.c select_app.c state_table.c)
