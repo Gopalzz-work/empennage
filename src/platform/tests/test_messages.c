@@ -17,6 +17,7 @@ enum {
     MESSAGES_PER_SENDER = 3000, /* Together more than the queue can hold */
     STOP_ROUNDS = 25,
     FAILURES_MAX = 30000, /* A sender waits for one millisecond after each one. Only an error reaches the limit. */
+    SLOW_WAKE_TIME = 50,  /* milliseconds */
     TIME_LIMIT = 30000    /* milliseconds. Only an error reaches it. */
 };
 
@@ -232,6 +233,52 @@ static void check_stop_round(void)
     }
 }
 
+/* --- A thread that wakes the event loop during emp_stop --- */
+
+static SDL_AtomicInt wake_started;
+static SDL_AtomicInt wake_ended;
+
+/* SDL3 calls this function on the thread that wakes the event loop, in the middle of the wake. */
+static bool SDLCALL slow_down_wake(void *user_data, SDL_Event *event)
+{
+    (void)user_data;
+    (void)event;
+    if (SDL_GetCurrentThreadID() != ui_thread) {
+        (void)SDL_SetAtomicInt(&wake_started, 1);
+        for (int i = 0; i < SLOW_WAKE_TIME; i++) {
+            emp_test_thread_sleep();
+        }
+        (void)SDL_SetAtomicInt(&wake_ended, 1);
+    }
+    return true;
+}
+
+static void check_wake_ended(void *data)
+{
+    count_message(data);
+    emp_check(SDL_GetAtomicInt(&wake_ended) == 1, "emp_stop waits until no thread uses SDL3");
+}
+
+static void send_one(void *data)
+{
+    (void)emp_post(check_wake_ended, data); /* The number of handled messages shows if this is an error. */
+}
+
+static void check_stop_during_wake(void)
+{
+    unsigned int count = 0;
+    emp_check(emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE}) == EMP_OK, "the app starts");
+    emp_check(SDL_AddEventWatch(slow_down_wake, NULL), "SDL3 accepts the function");
+    emp_test_thread_t thread;
+    emp_test_thread_start(&thread, send_one, &count);
+    for (int i = 0; i < FAILURES_MAX && SDL_GetAtomicInt(&wake_started) == 0; i++) {
+        emp_test_thread_sleep();
+    }
+    emp_check(emp_stop() == EMP_OK && count == 1U, "emp_stop handles the message");
+    emp_test_thread_join(&thread);
+    SDL_RemoveEventWatch(slow_down_wake, NULL);
+}
+
 static void check_closed_queue(const char *description)
 {
     unsigned int count = 0;
@@ -252,5 +299,6 @@ int main(void)
     for (int round = 0; round < STOP_ROUNDS; round++) {
         check_stop_round();
     }
+    check_stop_during_wake();
     return emp_check_exit_code();
 }
