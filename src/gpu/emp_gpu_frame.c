@@ -36,6 +36,13 @@ void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, co
     (void)texture;
 }
 
+void emp_gpu_push(emp_gpu_frame_t *frame, const void *data, size_t size)
+{
+    (void)frame;
+    (void)data;
+    (void)size;
+}
+
 emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
 {
     (void)frame;
