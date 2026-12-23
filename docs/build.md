@@ -171,7 +171,7 @@ emp_add_compile_error_test(style_color_in_number
   SOURCE compile_error/color_in_number.c)
 ```
 
-Tests of the build are in `tests/`, and examples are in `examples/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
+Tests of the build are in `tests/`, and examples are in `examples/`. `examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector. `tests/headers` compiles each public and internal header alone, as a part of each build.
 
 ## CI
 
