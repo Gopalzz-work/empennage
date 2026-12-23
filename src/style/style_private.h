@@ -94,10 +94,19 @@ typedef struct emp_sheet_key {
     emp_text_values_t inherited;
 } emp_sheet_key_t;
 
+/* How a widget changes to a block */
+typedef struct emp_block_motion {
+    emp_transition_t transition; /* EMP_TRANSITION_NONE if the change is immediate, but never EMP_TRANSITION_UNSET */
+    emp_ease_t ease;
+    uint32_t duration; /* milliseconds */
+    uint32_t delay;    /* milliseconds */
+} emp_block_motion_t;
+
 /* The final values for one combination of states */
 typedef struct emp_sheet_block {
     lv_state_t states;
     lv_style_t style;
+    emp_block_motion_t motion;
 } emp_sheet_block_t;
 
 typedef struct emp_sheet {
@@ -159,6 +168,32 @@ bool emp_text_equal(emp_text_values_t first, emp_text_values_t second);
 /* emp_style_layout.c: flex, grid, place and size. It receives the block, because LVGL does not copy the arrays of a
  * grid: they must be members of the block. */
 void emp_write_layout(const emp_sheet_key_t *key, const emp_style_values_t *values, emp_sheet_block_t *block);
+
+/* emp_motion.c: the transition to the block. It is not an LVGL property. */
+void emp_write_motion(const emp_style_values_t *values, emp_sheet_block_t *block);
+
+/* --- emp_motion.c --- */
+
+/* Returns true if each change must be immediate. */
+bool emp_motion_is_reduced(void);
+
+/* Returns the part of the change that is complete after this part of the time. Both are from 0 to 1. */
+float emp_ease(emp_ease_t ease, float time);
+
+/* --- emp_transition.c: the changes that run now --- */
+
+emp_result_t emp_transitions_start(void);
+void emp_transitions_end(void);
+
+/* The widget has a new state. Starts the transition of the new block, or changes the direction of the transition that
+ * runs. The screen must have shown the old values. */
+void emp_transition_change_state(lv_obj_t *widget, lv_part_t part, const emp_sheet_t *sheet, lv_state_t old_state);
+
+/* The widget gets its final values immediately. */
+void emp_transition_stop(const lv_obj_t *widget, lv_part_t part);
+void emp_transition_stop_all(void);
+
+/* --- Lengths --- */
 
 /* Change a length into display pixels. EMP_ZERO gives 0. */
 int32_t emp_pixels(const emp_sheet_key_t *key, float logical_pixels);

@@ -6,6 +6,7 @@ emp_add_test(style_tailwind_values MODULE style SOURCES test_tailwind_values.c)
 emp_add_test(style_wrong_values MODULE style SOURCES test_wrong_values.c)
 emp_add_test(style_states MODULE style SOURCES test_states.c)
 emp_add_test(style_widths MODULE style SOURCES test_widths.c)
+emp_add_test(style_transitions MODULE style SOURCES test_transitions.c)
 
 foreach(name IN ITEMS color_in_number color_in_keyword color_in_radius radius_in_color unknown_field)
   emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)
