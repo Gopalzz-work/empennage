@@ -156,4 +156,4 @@ Tests of the build are in `tests/`, and examples are in `examples/`. `tests/head
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves.

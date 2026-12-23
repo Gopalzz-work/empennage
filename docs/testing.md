@@ -38,6 +38,31 @@ A test that is only for one renderer sets `config.renderer` in `emp_test_desc_t`
 
 The Vulkan validation layers are on, and each of their messages is a failed check.
 
+## Tests with a real window
+
+Most tests use the windowless app. Only these tests of the platform module open a window of the system. They are short, and the first three do not take the keyboard focus.
+
+| Test | What it proves |
+| --- | --- |
+| `platform_real_window` | A window opens, shows the widgets, changes its size and closes. The app starts and stops two times. |
+| `platform_real_input` | SDL3 events for the mouse, the wheel, the keyboard and text reach the widgets. The test puts the events into the queue of SDL3. |
+| `platform_event_loop` | An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
+| `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and closes the window. It reads the image from the X server. |
+
+What each system proves:
+
+| System | Proves | Does not prove |
+| --- | --- | --- |
+| Linux CI jobs | All four tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, a display scale other than 1 |
+| Windows CI jobs | The first three tests with the Windows driver of SDL3 | Input from a real mouse and keyboard, the change of the size with the mouse |
+| The job for an app with its own SDL3 | Start and stop without a window | A window |
+
+- Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
+- `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
+- To test Wayland, use `cmake -E env SDL_VIDEO_DRIVER=wayland ctest --preset <preset> -R platform_real` on a Wayland desktop. CI does not do this.
+- The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
+- Tests that start Empennage without a window use `SDL_VIDEO_DRIVER=dummy` in their test list. Do not use this driver for an idle test: SDL3 then looks for events each millisecond.
+
 ## Golden images
 
 `emp_check_image("button_clicked")` compares the last frame with a golden image. The check fails if the golden image does not exist.
