@@ -242,6 +242,17 @@ static void check_hidden_panel(void)
         emp_check(press(LV_KEY_NEXT) && press(LV_KEY_ENTER), "the user presses Tab and Enter");
     }
     emp_check(events == 0U, "a widget in a hidden panel gets no input");
+
+    lv_group_focus_obj(shown);
+    emp_check(emp_tabs_set_selected(tabs, 1) == EMP_OK, "the app selects a different panel");
+    for (size_t i = 0; i < 3U; i++) {
+        emp_check(lv_obj_add_event_cb(shown, count_event, codes[i], &events) != NULL, "the test counts the events");
+    }
+    events = 0;
+    emp_check(press(LV_KEY_ENTER) && emp_test_text(" ") == EMP_OK && press(LV_KEY_DOWN) && events == 0U &&
+                  !has_focus(shown) && !has_focus(hidden),
+              "the button with the focus gets no more keys when the app hides its panel");
+    emp_check(press(LV_KEY_NEXT) && has_focus(hidden), "Tab goes to the button in the new panel");
     lv_obj_delete(tabs);
 }
 
