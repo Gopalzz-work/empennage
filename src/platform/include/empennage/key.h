@@ -3,6 +3,7 @@
 #ifndef EMPENNAGE_KEY_H
 #define EMPENNAGE_KEY_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -35,6 +36,10 @@ typedef enum emp_modifier {
 /* Returns the emp_modifier_t flags of the keys that the user holds at the current input event. A text input uses it
  * for Shift and the arrow keys. */
 uint32_t emp_key_modifiers(void);
+
+/* Returns true if the current key or character comes from a key that the user holds, and not from a new press. A held key
+ * must move a slider again, but it must not click a button again. */
+bool emp_key_is_repeated(void);
 
 #ifdef __cplusplus
 }

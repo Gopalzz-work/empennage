@@ -33,6 +33,12 @@ static const color_case_t colors[] = {
     {EMP_PRIMARY, 0x155DFC, 255},    {EMP_BORDER, 0xE4E4E7, 255},
     {EMP_OVERLAY, 0x000000, 128},
     {{.color = EMP_COLOR_ID_OVERLAY, .opacity = 50}, 0x000000, 64},
+    /* The values that a web browser gives for color-mix(in srgb, #155DFC 85%, #09090B), and so on */
+    {{.color = EMP_COLOR_ID_PRIMARY, .mix = 15}, 0x1350D8, 255},
+    {{.color = EMP_COLOR_ID_WHITE, .mix = 10}, 0xE6E6E7, 255},
+    {{.color = EMP_COLOR_ID_RGB, .rgb = 0x123456, .mix = 100}, 0x09090B, 255},
+    {{.color = EMP_COLOR_ID_PRIMARY, .mix = 15, .opacity = 50}, 0x1350D8, 128},
+    {{.color = EMP_COLOR_ID_TRANSPARENT, .mix = 50}, 0x000000, 0},
 };
 
 static void check_colors(void)

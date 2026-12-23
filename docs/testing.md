@@ -22,7 +22,7 @@ return emp_check_exit_code();
 - **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
 - **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
-- **Keyboard:** a widget receives keys only if it is in the focus group of its window. A component adds itself. For a plain LVGL widget, use `lv_indev_get_group` of the keypad device, as in `src/platform/tests/test_keyboard.c`.
+- **Keyboard:** a widget receives keys only if it is in the focus group of its window. A component adds itself. For a plain LVGL widget, use `lv_indev_get_group` of the keypad device, as in `src/platform/tests/test_keyboard.c`. To hold a key, use `emp_test_hold_text`.
 
 `docs/build.md` describes the test list.
 
@@ -64,7 +64,7 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 
 ## Tests with a real window
 
-Most tests use the windowless app. Only these tests of the platform module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other.
+Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other.
 
 | Test | What it proves |
 | --- | --- |
@@ -76,6 +76,7 @@ Most tests use the windowless app. Only these tests of the platform module open 
 | `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. A message runs when SDL3 reports a new size during a drag, and its handler can wait for a thread that sends a message. |
 | `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
 | `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
+| `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 
 What each system proves:
@@ -106,12 +107,12 @@ No test can change the monitor of a window. Do these steps on Windows with two m
 
 ## Tests with more than one thread
 
-The CI job `linux-clang-tsan` runs the tests of the message queue with the thread sanitizer. To run them on your computer:
+The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run them on your computer:
 
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R "platform_messages|platform_stop|platform_wrong_thread"
+ctest --preset linux-clang-tsan -R "platform_messages|platform_stop|platform_wrong_thread|theme_file_threads"
 ```
 
 | Test | What it proves |
@@ -120,6 +121,7 @@ ctest --preset linux-clang-tsan -R "platform_messages|platform_stop|platform_wro
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
+| `theme_file_threads` | Two threads read theme files at the same time, before `emp_start`. |
 
 - A new test with threads must be in the `tests` value of this job in `ci.yml`.
 - The sanitizer reports no false errors of SDL3, mimalloc or the system libraries, thus there is no list of ignored errors. If you must add one, give the reason for each line.
