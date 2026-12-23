@@ -3,6 +3,7 @@
 #include "draw_private.h"
 
 #include <emp_internal/vulkan_driver.h>
+#include <emp_internal/vulkan_surface.h>
 #include <empennage/limits.h>
 
 enum {
@@ -38,7 +39,11 @@ static display_t *find_display(const lv_display_t *display)
 
 static void stop(void)
 {
+    emp_draw_texture_pool_stop();
+    emp_draw_blur_stop();
+    emp_draw_images_stop();
     emp_draw_text_stop();
+    emp_draw_lines_stop();
     emp_draw_boxes_stop();
     emp_gpu_stop();
 }
@@ -52,6 +57,15 @@ static emp_result_t start(const emp_config_t *config)
     result = emp_draw_batch_start();
     if (result == EMP_OK) {
         result = emp_draw_boxes_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_lines_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_images_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_blur_start();
     }
     if (result == EMP_OK) {
         result = emp_draw_text_start();
@@ -76,6 +90,20 @@ VkRect2D emp_draw_area(const lv_area_t *area)
     };
 }
 
+/* If no display uses the old order now, its glyph images only take the space of others. */
+static void set_pixel_order(display_t *state, emp_subpixel_t order)
+{
+    const emp_subpixel_t old_order = state->frame.pixel_order;
+    state->frame.pixel_order = order;
+    bool is_used = false;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        is_used = is_used || (displays[i].display != NULL && displays[i].frame.pixel_order == old_order);
+    }
+    if (!is_used) {
+        emp_draw_text_forget_order(old_order);
+    }
+}
+
 /* A failed frame returns the same error until its end. */
 static emp_result_t begin_frame(display_t *state)
 {
@@ -85,6 +113,7 @@ static emp_result_t begin_frame(display_t *state)
     state->in_frame = true;
     state->changed_count = 0;
     state->frame.in_pass = false;
+    set_pixel_order(state, emp_display_pixel_order(state->display));
     const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
     const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(state->display);
     state->result = emp_gpu_frame_begin(state->target, width, height, &state->frame.gpu);
@@ -92,21 +121,33 @@ static emp_result_t begin_frame(display_t *state)
     return state->result;
 }
 
-emp_draw_frame_t *emp_draw_frame(lv_display_t *display, const lv_area_t *area)
+static bool is_equal(const emp_draw_surface_t *a, const emp_draw_surface_t *b)
 {
-    display_t *state = display != NULL ? find_display(display) : NULL;
+    return a->texture == b->texture && a->area.offset.x == b->area.offset.x && a->area.offset.y == b->area.offset.y &&
+           a->area.extent.width == b->area.extent.width && a->area.extent.height == b->area.extent.height;
+}
+
+emp_draw_frame_t *emp_draw_frame(const lv_layer_t *layer)
+{
+    display_t *state = layer->display != NULL ? find_display(layer->display) : NULL;
     if (state == NULL || begin_frame(state) != EMP_OK) {
         return NULL;
     }
-    if (!state->frame.in_pass) {
-        const emp_draw_surface_t surface = {
-            .width = (uint32_t)lv_display_get_horizontal_resolution(display),
-            .height = (uint32_t)lv_display_get_vertical_resolution(display),
-            .area = emp_draw_area(area),
-        };
-        emp_draw_pass_begin(&state->frame, &surface, false);
+    emp_draw_frame_t *frame = &state->frame;
+    emp_draw_surface_t surface = {
+        .width = (uint32_t)lv_display_get_horizontal_resolution(state->display),
+        .height = (uint32_t)lv_display_get_vertical_resolution(state->display),
+        .area = emp_draw_area(&layer->phy_clip_area),
+    };
+    bool is_new = false;
+    if (layer->parent != NULL && !emp_draw_layer_surface(layer, &surface, &is_new)) {
+        return NULL;
     }
-    return state->frame.in_pass ? &state->frame : NULL;
+    if (is_new || !frame->in_pass || !is_equal(&frame->surface, &surface)) {
+        emp_draw_pass_end(frame);
+        emp_draw_pass_begin(frame, &surface, is_new);
+    }
+    return frame->in_pass ? frame : NULL;
 }
 
 /* Starts or stops the tries to show the last image. An idle app thus wakes only if its window is behind. */
@@ -145,6 +186,8 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
     if (lv_display_flush_is_last(display)) {
         emp_draw_batch_end();
         emp_draw_text_end();
+        emp_draw_image_store_end();
+        emp_draw_texture_pool_end();
         /* A frame that did not begin has no command buffer. */
         if (state->in_frame && state->frame.gpu.commands != NULL) {
             const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);
@@ -203,6 +246,7 @@ static void remove_display(lv_display_t *display)
 {
     display_t *state = display != NULL ? find_display(display) : NULL;
     if (state != NULL) {
+        set_pixel_order(state, EMP_SUBPIXEL_OFF);
         if (state->retry != NULL) {
             lv_timer_delete(state->retry);
         }

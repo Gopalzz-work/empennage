@@ -314,10 +314,13 @@ static void check_memory(void)
     lv_obj_t *widget = add_widget(&style);
     lv_group_add_obj(keyboard_group(), widget);
     emp_check(emp_test_run(20) == EMP_OK, "the app draws the widget");
-    const uint64_t before = emp_test_own_allocation_count();
+    uint64_t before = 0;
     const uint32_t frames = emp_test_frame_count();
     bool passed = true;
     for (int i = 0; i < 5; i++) {
+        if (i == 1) { /* In the first round, the Vulkan renderer makes a texture for the widget with opacity. */
+            before = emp_test_own_allocation_count();
+        }
         passed = passed && emp_test_mouse_move(60, 60) == EMP_OK && emp_test_run(20) == EMP_OK;
         passed = passed && emp_test_mouse_button(true) == EMP_OK && emp_test_run(20) == EMP_OK;
         passed = passed && emp_test_mouse_button(false) == EMP_OK && emp_test_run(20) == EMP_OK;

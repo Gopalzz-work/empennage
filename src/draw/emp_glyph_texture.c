@@ -9,7 +9,6 @@
 
 /* The limits. docs/renderers.md gives the reasons. */
 enum {
-    PAGE_SIZE = 2048, /* pixels. A larger image gets a page with its own size. */
     PAGES_MAX = 4,
     GLYPHS_MAX = 8192,
     BUCKET_COUNT = 4096 /* a power of 2 */
@@ -18,9 +17,9 @@ enum {
 typedef struct page {
     emp_gpu_texture_t *texture; /* NULL: this place is free. */
     emp_glyph_format_t format;
-    uint32_t width;
+    uint32_t width; /* texels */
     uint32_t height;
-    uint32_t row_x; /* the first free pixel of the last row */
+    uint32_t row_x; /* the first free texel of the last row */
     uint32_t row_y;
     uint32_t row_height;
     uint64_t last_use;
@@ -133,6 +132,15 @@ static void remove_page(size_t page)
     entry_count = kept;
 }
 
+void emp_glyph_texture_remove_format(emp_glyph_format_t format)
+{
+    for (size_t i = 0; i < PAGES_MAX; i++) {
+        if (pages[i].texture != NULL && pages[i].format == format) {
+            remove_page(i);
+        }
+    }
+}
+
 /* Removes the page that the text did not use for the longest time, and returns its index. */
 static size_t remove_oldest_page(void)
 {
@@ -147,9 +155,17 @@ static size_t remove_oldest_page(void)
     return oldest;
 }
 
-/* Reserves space after the last image of the page, or in a new row. */
-static bool reserve_in_page(page_t *page, uint32_t width, uint32_t height, emp_texture_glyph_t *image)
+/* Returns the width of the image in texels. */
+static uint32_t get_texel_width(const emp_texture_glyph_t *image)
 {
+    return image->is_subpixel ? image->width * 3U : image->width;
+}
+
+/* Reserves space after the last image of the page, or in a new row. */
+static bool reserve_in_page(page_t *page, emp_texture_glyph_t *image)
+{
+    const uint32_t width = get_texel_width(image);
+    const uint32_t height = image->height;
     const bool is_new_row = width > page->width - page->row_x;
     const uint32_t x = is_new_row ? 0U : page->row_x;
     const uint32_t y = is_new_row ? page->row_y + page->row_height : page->row_y;
@@ -165,23 +181,18 @@ static bool reserve_in_page(page_t *page, uint32_t width, uint32_t height, emp_t
     return true;
 }
 
-static VkFormat pixel_format(emp_glyph_format_t format)
-{
-    /* Subpixel text (#28) needs three values for each pixel. */
-    return format == EMP_GLYPH_GRAYSCALE ? VK_FORMAT_R8_UNORM : VK_FORMAT_UNDEFINED;
-}
-
-static emp_result_t create_page(page_t *page, emp_glyph_format_t format, uint32_t width, uint32_t height)
+/* Makes a page that has space for the image. */
+static emp_result_t create_page(page_t *page, emp_glyph_format_t format, const emp_texture_glyph_t *image)
 {
     page_t made = {
         .format = format,
-        .width = LV_MAX(width, (uint32_t)PAGE_SIZE),
-        .height = LV_MAX(height, (uint32_t)PAGE_SIZE),
+        .width = LV_MAX(get_texel_width(image), (uint32_t)EMP_GLYPH_PAGE_SIZE),
+        .height = LV_MAX(image->height, (uint32_t)EMP_GLYPH_PAGE_SIZE),
     };
     const emp_gpu_texture_desc_t desc = {
         .width = made.width,
         .height = made.height,
-        .format = pixel_format(format),
+        .format = VK_FORMAT_R8_UNORM,
     };
     const emp_result_t result = emp_gpu_texture_create(&desc, &made.texture);
     if (result == EMP_OK) {
@@ -197,22 +208,22 @@ static emp_result_t reserve(emp_glyph_format_t format, emp_texture_glyph_t *imag
     for (size_t i = 0; i < PAGES_MAX; i++) {
         if (pages[i].texture == NULL) {
             free_page = i;
-        } else if (pages[i].format == format && reserve_in_page(&pages[i], image->width, image->height, image)) {
+        } else if (pages[i].format == format && reserve_in_page(&pages[i], image)) {
             *page = i;
             return EMP_OK;
         }
     }
     *page = free_page < PAGES_MAX ? free_page : remove_oldest_page();
-    const emp_result_t result = create_page(&pages[*page], format, image->width, image->height);
+    const emp_result_t result = create_page(&pages[*page], format, image);
     if (result != EMP_OK) {
         return result;
     }
-    return reserve_in_page(&pages[*page], image->width, image->height, image) ? EMP_OK : EMP_ERROR_LIMIT_REACHED;
+    return reserve_in_page(&pages[*page], image) ? EMP_OK : EMP_ERROR_LIMIT_REACHED;
 }
 
 /* --- Images --- */
 
-/* FNV-1a with 64 bits */
+/* FNV-1a with 64 bits. Only the font of an app needs it, and its images are grayscale. */
 static uint64_t calculate_checksum(const emp_glyph_image_t *image)
 {
     uint64_t checksum = 0xCBF29CE484222325U;
@@ -246,11 +257,12 @@ emp_result_t emp_glyph_texture_add(emp_draw_frame_t *frame, const emp_glyph_key_
         .height = image->height,
         .left = image->left,
         .top = image->top,
+        .is_subpixel = image->is_subpixel,
     };
     size_t page = 0;
     emp_result_t result = reserve(key->format, &place, &page);
     if (result == EMP_OK) {
-        const VkRect2D area = {{(int32_t)place.x, (int32_t)place.y}, {place.width, place.height}};
+        const VkRect2D area = {{(int32_t)place.x, (int32_t)place.y}, {get_texel_width(&place), place.height}};
         result = emp_gpu_texture_write(place.texture, area, image->pixels, image->stride);
     }
     if (result != EMP_OK) {

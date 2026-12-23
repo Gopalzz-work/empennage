@@ -78,11 +78,13 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
 | `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
+| `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
 | `platform_vulkan_windows_vulkan` | Two windows show their own Vulkan images. A window closes, and the app stops, while the size changes. |
 | `platform_vulkan_components_vulkan` | A window shows a button, a checkbox and a slider. The image is equal to the golden image of the software renderer, except for the differences in `docs/renderers.md`. |
+| `platform_vulkan_pixel_order_vulkan` | The pixel order of the monitor changes, and each image of the window then has the text for the new order. |
 
 What each system proves:
 
@@ -92,7 +94,7 @@ What each system proves:
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
-- **Vulkan windows:** the last four tests need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Vulkan windows:** the last five tests need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have. The tests read the image of the window from the X server or from Windows, not from Vulkan.
 - **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
@@ -111,6 +113,8 @@ No test can change the monitor of a window. Do these steps on Windows with two m
 4. Put a window at the left edge with Win+Left, then use Win+Shift+Right. It fills one half of the other monitor.
 5. Change the scale of a monitor in the Windows settings while a window is open.
 6. If the monitors have different frequencies, move an animation to the faster monitor. It becomes smoother.
+7. Use the Vulkan renderer, and look at the text with the magnifier of Windows. Its edges have colors. Turn a monitor to portrait format in the Windows settings. The text in a window on this monitor becomes grayscale, and the text on the other monitor keeps its colors.
+8. Turn off ClearType in the Windows settings, then click the window. Its text becomes grayscale.
 
 ## Tests with more than one thread
 

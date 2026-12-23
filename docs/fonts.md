@@ -37,6 +37,47 @@ An app can add a font while it runs. All fonts that exist then get the new file,
 - A text whose family was unknown changes from Inter to the new family. Its line height can still be that of Inter until the theme or the display scale changes. Thus add a font before a theme uses its family.
 - Text can become wider or narrower, thus the layout can change.
 
+## Subpixel text
+
+Each pixel of a usual monitor has a red, a green and a blue part side by side. Subpixel text uses them to look sharper. Only the Vulkan renderer has it, and the software renderer always draws grayscale text.
+
+An app does not have to do anything. `subpixel_text` in `emp_config_t` changes the default:
+
+| Value | Text |
+| --- | --- |
+| `EMP_SUBPIXEL_AUTO` | The order of the parts and the font settings that the system reports |
+| `EMP_SUBPIXEL_OFF` | All text is grayscale. |
+| `EMP_SUBPIXEL_RGB`, `EMP_SUBPIXEL_BGR` | The app knows the order, for example from its own settings. The system has no effect. |
+
+All text is grayscale if the GPU has no dual-source blending. `emp_renderer_info` reports this. With subpixel text, these items are also grayscale:
+
+- turned text
+- text in a widget that LVGL draws into a layer first: a widget with an opacity, a rotation or a scale, and the rows at the corners of a widget with `clip = EMP_CLIP_ROUNDED`. If a corner ends in the middle of a line of text, the upper and the lower part of this line are different.
+- characters from a font of LVGL, for example `LV_SYMBOL_OK`, and characters that are wider than 682 display pixels
+
+### What the system reports
+
+| System | Order | The user turned off subpixel text | New settings |
+| --- | --- | --- | --- |
+| Windows | For each monitor: `PixelStructure` in the registry [1]. If it is missing, `SPI_GETFONTSMOOTHINGORIENTATION` for all monitors [2] | `SPI_GETFONTSMOOTHING` and `SPI_GETFONTSMOOTHINGTYPE` [2], and `ClearTypeLevel` for each monitor [1] | The text changes when the window gets the focus again. |
+| X11 | `Xft.rgba` in the X resources, one value for all monitors [3] | `Xft.antialias` in the X resources [3] | The app must start again, because Xlib reads the resources one time. |
+| Wayland | Not used, thus the text is grayscale | | |
+
+- A turned monitor gives grayscale text, because its parts are in a different direction. On X11, SDL3 does not know if a monitor is turned. Each monitor that is higher than wide then counts as turned.
+- A missing or unknown value gives grayscale text.
+- If a window moves to a monitor with a different order, its text changes at the next frame. Two windows can have different orders at the same time.
+- **Wayland:** `wl_output` reports the order of a monitor [4], but Wayland does not report the font settings of the user. GNOME keeps them in its own settings, and the default there is grayscale text [5]. An app that uses only `wl_output` ignores these settings. GTK 4 also has only grayscale text [6]. An app can select an order in its configuration.
+- SDL3 3.4 has no function for the order or for the font settings.
+
+Sources:
+
+1. [ClearType Registry Settings](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/cleartype-registry-settings). The document puts `PixelStructure` below `HKEY_LOCAL_MACHINE`. A test with DirectWrite on Windows 11 showed that Windows also reads it from `HKEY_CURRENT_USER`. The value of the user is stronger there, and Empennage does the same.
+2. [SystemParametersInfoW](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)
+3. The X resources of the library Xft. `src/xftdpy.c` of libXft 2.3.8 reads them with `XGetDefault`, and Empennage does the same. The values of `Xft.rgba` are `rgb`, `bgr`, `vrgb`, `vbgr` and `none`. Only the first two are horizontal.
+4. The event `geometry` of `wl_output` in [wayland.xml](https://gitlab.freedesktop.org/wayland/wayland/-/blob/main/protocol/wayland.xml)
+5. `font-antialiasing` and `font-rgba-order` in the schema `org.gnome.desktop.interface`
+6. [Gtk.Settings:gtk-xft-rgba](https://docs.gtk.org/gtk4/property.Settings.gtk-xft-rgba.html)
+
 ## Limits
 
 | Limit | Value | At the limit |
@@ -79,6 +120,31 @@ To update Inter, replace the two files in `src/text/inter`, then update the gold
 - LVGL puts each glyph at a full pixel, thus Empennage rounds the width of each glyph together with its kerning.
 - All renderers use the same images and positions. Golden images prove that they are equal for all compilers.
 - Empennage does not read the environment variable `FREETYPE_PROPERTIES`, because it could change the text.
+
+### Subpixel images
+
+FreeType has two methods for subpixel images, and a build option selects one of them. Empennage uses the method with the filter.
+
+| | Harmony (the default of FreeType) | With a filter (`FT_CONFIG_OPTION_SUBPIXEL_RENDERING`) |
+| --- | --- | --- |
+| Method [1] | It draws each letter three times, with a distance of one third of a pixel. | It draws a letter with three times the width. A filter then gives a part of each value to the parts beside it. |
+| Letters with one shape, for example "l" | No color | No color |
+| Letters whose shapes overlap, for example "4", "K", "x" and "{" | The sums of the three colors in a row can have a difference of 131, where a full pixel is 255. The user sees a colored point. | The largest difference is 8. |
+| Color difference in a pixel at a text size of 16 pixels, average | 82 from 255 | 72 from 255 |
+| Width of an image, average | | 0.5 to 0.8 pixels more |
+
+- The comparison used 79 characters of Inter with a weight of 400 and text sizes from 12 to 24 pixels. The letters of a variable font can have shapes that overlap. FreeType then calculates a wrong coverage for some pixels at the edges of these shapes, and the error depends on the position. Harmony draws the three colors at different positions, thus each color gets a different error. The filter divides an error between all three colors.
+- Empennage uses the filter `FT_LCD_FILTER_DEFAULT`. FreeType describes it as the more tolerant one for a monitor whose colors are not exact [1]. The filter `FT_LCD_FILTER_LIGHT` gives sharper text with more color: the average is 83 from 255. The library Xft also has the default filter as its default.
+- The test `text_glyph_image` finds a colored letter.
+- An app can supply its own FreeType without this option. The text then uses Harmony.
+- **License:** the filter is a part of FreeType, with the same license as the rest of FreeType.
+- **Patents:** Microsoft had patents for this method. The FreeType project states that all of them have expired worldwide since August 2019 [2]. For this reason, FreeType removed its patent warnings in May 2020 [3].
+
+Sources:
+
+1. The description of "Subpixel Rendering" in `include/freetype/ftlcdfil.h` of FreeType 2.15.0
+2. [FreeType and Patents](https://freetype.org/patents.html)
+3. `docs/oldlogs/ChangeLog.210` of FreeType 2.15.0, 2020-05-11 and the entry after it
 
 ### Kerning
 

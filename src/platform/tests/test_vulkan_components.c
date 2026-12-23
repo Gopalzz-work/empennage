@@ -5,6 +5,7 @@
 #include "system_user.h"
 #include "vulkan_window.h"
 
+#include <emp_internal/input.h>
 #include <emp_internal/memory.h>
 #include <emp_internal/png_file.h>
 #include <empennage/display.h>
@@ -117,6 +118,9 @@ static void check_window(const uint8_t *golden)
         return;
     }
     make_scene(emp_window_screen(window.window));
+    /* The golden image has grayscale text, but the monitor can have subpixel text. */
+    const emp_input_t input = {.kind = EMP_INPUT_PIXEL_ORDER, .pixel_order = EMP_SUBPIXEL_OFF};
+    emp_check(emp_window_input(window.window, &input) == EMP_OK, "the window accepts the order");
     /* The mouse of the user can be above the window. */
     SDL_Event leave = {
         .window = {.type = SDL_EVENT_WINDOW_MOUSE_LEAVE, .windowID = SDL_GetWindowID(window.system_window)},

@@ -61,6 +61,11 @@ static VkPipelineColorBlendAttachmentState blend_state(emp_gpu_blend_t blend)
     if (blend == EMP_GPU_BLEND_DUAL_SOURCE) {
         state.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR;
         state.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA;
+    } else if (blend == EMP_GPU_BLEND_MASK) {
+        state.srcColorBlendFactor = VK_BLEND_FACTOR_ZERO;
+        state.dstColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+        state.srcAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+        state.dstAlphaBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
     }
     return state;
 }

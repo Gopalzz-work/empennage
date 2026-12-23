@@ -23,7 +23,13 @@ static void stop(void)
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
     (void)window;
-    *size = (emp_window_size_t){.width = desc->width, .height = desc->height, .scale = 1.0f};
+    /* There is no monitor, thus the pixel order is not known. A test can send EMP_INPUT_PIXEL_ORDER. */
+    *size = (emp_window_size_t){
+        .width = desc->width,
+        .height = desc->height,
+        .scale = 1.0f,
+        .pixel_order = EMP_SUBPIXEL_OFF,
+    };
     return EMP_OK;
 }
 

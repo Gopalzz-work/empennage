@@ -9,12 +9,6 @@
 
 enum { BATCH_SIZE = 32 * 1024 }; /* bytes */
 
-/* Each vertex shader has these push constants. */
-typedef struct push_constants {
-    float pixel_width; /* the size of one pixel. The image goes from -1 to 1, thus this is 2 / size. */
-    float pixel_height;
-} push_constants_t;
-
 static PFN_vkCmdDraw draw_command;
 
 /* The items of the active pass that the renderer did not record yet. They have the same pipeline and texture, thus one
@@ -72,9 +66,9 @@ void emp_draw_flush(emp_draw_frame_t *frame)
     void *data = NULL;
     if (emp_gpu_instances(&frame->gpu, items_size, &data) == EMP_OK) {
         (void)memcpy(data, items, items_size);
-        const push_constants_t constants = {2.0f / (float)frame->surface.width, 2.0f / (float)frame->surface.height};
+        const float pixel_size[] = {2.0f / (float)frame->surface.width, 2.0f / (float)frame->surface.height};
         emp_gpu_bind(&frame->gpu, items_pipeline, items_texture);
-        emp_gpu_push(&frame->gpu, &constants, sizeof(constants));
+        emp_gpu_push(&frame->gpu, pixel_size, EMP_DRAW_PUSH_CONSTANTS_SIZE);
         draw_command(frame->gpu.commands, 4, item_count, 0, 0);
     } else {
         lost_count += item_count;
@@ -99,6 +93,19 @@ void emp_draw_add(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, c
     (void)memcpy(&items[items_size], item, size);
     items_size += size;
     item_count++;
+}
+
+bool emp_draw_visible(const lv_area_t *bounds, const lv_area_t *clip, float visible[4])
+{
+    const int32_t left = LV_MAX(bounds->x1, clip->x1);
+    const int32_t top = LV_MAX(bounds->y1, clip->y1);
+    const int32_t right = LV_MIN(bounds->x2, clip->x2);
+    const int32_t bottom = LV_MIN(bounds->y2, clip->y2);
+    visible[0] = (float)left;
+    visible[1] = (float)top;
+    visible[2] = (float)(right - left + 1);
+    visible[3] = (float)(bottom - top + 1);
+    return left <= right && top <= bottom;
 }
 
 void emp_draw_batch_end(void)

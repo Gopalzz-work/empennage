@@ -1,9 +1,10 @@
-/* Boxes, borders and shadows */
+/* Boxes, borders, shadows and rounded masks */
 
 #include "draw_private.h"
 
 #include "shaders/generated/box_frag.h"
 #include "shaders/generated/box_vert.h"
+#include "shaders/generated/mask_frag.h"
 
 /* The input of box.vert: a rounded box minus a rounded hole. All lengths are display pixels. */
 typedef struct shape {
@@ -13,9 +14,7 @@ typedef struct shape {
     float box_radius;
     float hole_radius;
     float blur; /* the distance from the edge of the box to the end of its shadow. 0: a sharp edge */
-    uint8_t start_color[4]; /* red, green, blue and alpha. The color is not multiplied by its alpha. */
-    uint8_t end_color[4];
-    float gradient[3]; /* The position in the gradient is x * [0] + y * [1] + [2]. */
+    emp_draw_color_t color;
 } shape_t;
 
 /* The edges of a box. right and bottom are the first pixels after the box, not its last pixels as in lv_area_t. */
@@ -33,33 +32,41 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 1, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(shape_t, box)},
     {.location = 2, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(shape_t, hole)},
     {.location = 3, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(shape_t, box_radius)},
-    {.location = 4, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(shape_t, start_color)},
-    {.location = 5, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(shape_t, end_color)},
-    {.location = 6, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(shape_t, gradient)},
+    {.location = 4, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(shape_t, color.start)},
+    {.location = 5, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(shape_t, color.end)},
+    {.location = 6, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(shape_t, color.gradient)},
 };
 
-static emp_gpu_pipeline_t *pipeline;
+static emp_gpu_pipeline_t *box_pipeline;
+static emp_gpu_pipeline_t *mask_pipeline;
 
 emp_result_t emp_draw_boxes_start(void)
 {
-    return emp_gpu_pipeline_create(
-        &(emp_gpu_pipeline_desc_t){
-            .vertex = {box_vert, sizeof(box_vert)},
-            .fragment = {box_frag, sizeof(box_frag)},
-            .instance_size = sizeof(shape_t),
-            .attributes = attributes,
-            .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .push_constant_size = sizeof(float[2]),
-            .blend = EMP_GPU_BLEND_ALPHA,
-            .target_format = EMP_GPU_TARGET_FORMAT,
-        },
-        &pipeline);
+    emp_gpu_pipeline_desc_t desc = {
+        .vertex = {box_vert, sizeof(box_vert)},
+        .fragment = {box_frag, sizeof(box_frag)},
+        .instance_size = sizeof(shape_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE,
+        .blend = EMP_GPU_BLEND_ALPHA,
+        .target_format = EMP_GPU_TARGET_FORMAT,
+    };
+    const emp_result_t result = emp_gpu_pipeline_create(&desc, &box_pipeline);
+    if (result != EMP_OK) {
+        return result;
+    }
+    desc.fragment = (emp_gpu_shader_t){mask_frag, sizeof(mask_frag)};
+    desc.blend = EMP_GPU_BLEND_MASK;
+    return emp_gpu_pipeline_create(&desc, &mask_pipeline);
 }
 
 void emp_draw_boxes_stop(void)
 {
-    emp_gpu_pipeline_destroy(pipeline);
-    pipeline = NULL;
+    emp_gpu_pipeline_destroy(mask_pipeline);
+    emp_gpu_pipeline_destroy(box_pipeline);
+    mask_pipeline = NULL;
+    box_pipeline = NULL;
 }
 
 /* --- Values of a shape --- */
@@ -91,84 +98,38 @@ static void write_box(float box[4], const edges_t *edges)
     box[3] = (edges->bottom - edges->top) * 0.5f;
 }
 
-static void write_color(uint8_t bytes[4], lv_color_t color, uint32_t opa)
-{
-    bytes[0] = color.red;
-    bytes[1] = color.green;
-    bytes[2] = color.blue;
-    /* The software renderer of LVGL uses the same limit for the opacity. */
-    bytes[3] = opa >= LV_OPA_MAX ? (uint8_t)LV_OPA_COVER : (uint8_t)opa;
-}
-
 /* A shape without a hole and with one color */
 static shape_t make_shape(const edges_t *edges, int32_t radius, lv_color_t color, lv_opa_t opa)
 {
-    shape_t shape = {.hole = {0.0f, 0.0f, -1.0f, -1.0f}, .box_radius = radius_of(edges, radius)};
+    shape_t shape = {
+        .hole = {0.0f, 0.0f, -1.0f, -1.0f},
+        .box_radius = radius_of(edges, radius),
+        .color = emp_draw_plain_color(color, opa),
+    };
     write_box(shape.box, edges);
-    write_color(shape.start_color, color, opa);
-    write_color(shape.end_color, color, opa);
     return shape;
 }
 
 /* Draws the shape. It changes only the pixels that are in bounds and in clip. */
-static void add_shape(emp_draw_frame_t *frame, shape_t *shape, const lv_area_t *bounds, const lv_area_t *clip)
+static void add_shape(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, shape_t *shape,
+                      const lv_area_t *bounds, const lv_area_t *clip)
 {
-    const lv_area_t visible = {
-        .x1 = LV_MAX(bounds->x1, clip->x1),
-        .y1 = LV_MAX(bounds->y1, clip->y1),
-        .x2 = LV_MIN(bounds->x2, clip->x2),
-        .y2 = LV_MIN(bounds->y2, clip->y2),
-    };
-    if (visible.x1 > visible.x2 || visible.y1 > visible.y2) {
-        return;
+    if (emp_draw_visible(bounds, clip, shape->area)) {
+        emp_draw_add(frame, pipeline, NULL, shape, sizeof(*shape));
     }
-    shape->area[0] = (float)visible.x1;
-    shape->area[1] = (float)visible.y1;
-    shape->area[2] = (float)lv_area_get_width(&visible);
-    shape->area[3] = (float)lv_area_get_height(&visible);
-    emp_draw_add(frame, pipeline, NULL, shape, sizeof(*shape));
 }
 
 /* --- Shapes --- */
 
-/* Returns the center of the pixel that gets the pure color. The software renderer of LVGL calculates it the same way.
- * position is a number from 0 to 255. */
-static float stop_center(float origin, float size, uint8_t position)
-{
-    return origin + (float)((int32_t)size * position / 256) + 0.5f;
-}
-
-static void write_gradient(shape_t *shape, const lv_grad_dsc_t *gradient, const edges_t *edges, lv_opa_t opa)
-{
-    const lv_grad_stop_t *first = &gradient->stops[0];
-    const lv_grad_stop_t *last = &gradient->stops[1];
-    write_color(shape->start_color, first->color, LV_OPA_MIX2(first->opa, opa));
-    write_color(shape->end_color, last->color, LV_OPA_MIX2(last->opa, opa));
-
-    const bool is_horizontal = gradient->dir == LV_GRAD_DIR_HOR;
-    const float origin = is_horizontal ? edges->left : edges->top;
-    const float size = (is_horizontal ? edges->right : edges->bottom) - origin;
-    const float start = stop_center(origin, size, first->frac);
-    const float end = stop_center(origin, size, last->frac);
-    /* Two colors at the same position make a sharp line. */
-    const float slope = end > start ? 1.0f / (end - start) : 1.0f;
-    shape->gradient[is_horizontal ? 0 : 1] = slope;
-    shape->gradient[2] = -start * slope;
-}
-
 bool emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, const lv_area_t *area,
                    const lv_area_t *clip)
 {
-    const lv_grad_dir_t direction = fill->grad.dir;
     const edges_t edges = edges_of(area, 0.0f);
     shape_t shape = make_shape(&edges, fill->radius, fill->color, fill->opa);
-    if (direction != LV_GRAD_DIR_NONE) {
-        if ((direction != LV_GRAD_DIR_HOR && direction != LV_GRAD_DIR_VER) || fill->grad.stops_count != 2U) {
-            return false;
-        }
-        write_gradient(&shape, &fill->grad, &edges, fill->opa);
+    if (fill->grad.dir != LV_GRAD_DIR_NONE && !emp_draw_gradient(&fill->grad, area, fill->opa, &shape.color)) {
+        return false;
     }
-    add_shape(frame, &shape, area, clip);
+    add_shape(frame, box_pipeline, &shape, area, clip);
     return true;
 }
 
@@ -189,7 +150,7 @@ bool emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border
     };
     write_box(shape.hole, &hole);
     shape.hole_radius = LV_MAX(shape.box_radius - width, 0.0f);
-    add_shape(frame, &shape, area, clip);
+    add_shape(frame, box_pipeline, &shape, area, clip);
     return true;
 }
 
@@ -226,6 +187,17 @@ bool emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t
     lv_area_t bounds = core;
     const int32_t blur_pixels = (shadow->width + 1) / 2;
     lv_area_increase(&bounds, blur_pixels, blur_pixels);
-    add_shape(frame, &shape, &bounds, clip);
+    add_shape(frame, box_pipeline, &shape, &bounds, clip);
+    return true;
+}
+
+bool emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
+                   const lv_area_t *clip)
+{
+    lv_area_t box = mask->area;
+    lv_area_move(&box, -frame->surface.origin.x, -frame->surface.origin.y);
+    const edges_t edges = edges_of(&box, 0.0f);
+    shape_t shape = make_shape(&edges, mask->radius, lv_color_black(), LV_OPA_COVER);
+    add_shape(frame, mask_pipeline, &shape, mask->keep_outside != 0U ? &box : area, clip);
     return true;
 }
