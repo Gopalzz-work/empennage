@@ -118,6 +118,10 @@ static const function_entry_t swapchain_functions[] = {
     {"vkGetSwapchainImagesKHR", offsetof(emp_gpu_functions_t, GetSwapchainImagesKHR)},
     {"vkAcquireNextImageKHR", offsetof(emp_gpu_functions_t, AcquireNextImageKHR)},
     {"vkQueuePresentKHR", offsetof(emp_gpu_functions_t, QueuePresentKHR)},
+    {"vkCreateFence", offsetof(emp_gpu_functions_t, CreateFence)},
+    {"vkDestroyFence", offsetof(emp_gpu_functions_t, DestroyFence)},
+    {"vkWaitForFences", offsetof(emp_gpu_functions_t, WaitForFences)},
+    {"vkResetFences", offsetof(emp_gpu_functions_t, ResetFences)},
 };
 
 enum {

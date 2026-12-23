@@ -8,7 +8,10 @@
 
 enum {
     AREAS_MAX = 32,   /* LVGL has the same limit for the changed areas of a frame. */
-    RETRY_TIME = 250  /* milliseconds between two tries to show an image in a window that the system does not show */
+    /* If the system has no image for a window yet, the app tries again. */
+    FAST_RETRY_TIME = 4,  /* milliseconds. A slow window shows its image soon. */
+    FAST_RETRIES = 25,
+    SLOW_RETRY_TIME = 250 /* milliseconds, after the fast retries. The user probably does not see the window. */
 };
 
 typedef struct display {
@@ -20,6 +23,7 @@ typedef struct display {
     emp_result_t result; /* the result of the last frame */
     VkRect2D changed[AREAS_MAX];
     uint32_t changed_count;
+    uint32_t retries;  /* since the window shows an older image */
     lv_timer_t *retry; /* It runs only while the window shows an older image. NULL: the display has no window. */
 } display_t;
 
@@ -215,15 +219,22 @@ emp_draw_frame_t *emp_draw_frame(const lv_layer_t *layer)
 }
 
 /* Starts or stops the tries to show the last image. An idle app thus wakes only if its window is behind. */
-static void update_retry(const display_t *state)
+static void update_retry(display_t *state)
 {
     if (state->retry == NULL) {
         return;
     }
-    if (state->target != NULL && !emp_draw_waits_for_restart() && emp_gpu_target_is_behind(state->target)) {
-        lv_timer_resume(state->retry);
-    } else {
+    const bool is_behind =
+        state->target != NULL && !emp_draw_waits_for_restart() && emp_gpu_target_is_behind(state->target);
+    if (!is_behind) {
+        state->retries = 0;
+        lv_timer_set_period(state->retry, FAST_RETRY_TIME);
         lv_timer_pause(state->retry);
+    } else if (lv_timer_get_paused(state->retry)) {
+        lv_timer_reset(state->retry);
+        lv_timer_resume(state->retry);
+    } else if (state->retries == FAST_RETRIES) {
+        lv_timer_set_period(state->retry, SLOW_RETRY_TIME);
     }
 }
 
@@ -242,7 +253,10 @@ static void end_frame(display_t *state, emp_result_t result)
 static void show_again(lv_timer_t *timer)
 {
     display_t *state = lv_timer_get_user_data(timer);
-    const emp_result_t result = emp_gpu_target_show(state->target);
+    state->retries++;
+    /* After a driver reset, the display can have no target. The repair then draws a full frame. */
+    const bool can_show = state->target != NULL && !emp_draw_waits_for_restart();
+    const emp_result_t result = can_show ? emp_gpu_target_show(state->target) : EMP_OK;
     if (result != EMP_OK) { /* A success does not correct an error of the frame before it. */
         end_frame(state, result);
     }
@@ -307,7 +321,7 @@ static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
     } else if (result != EMP_OK) {
         return result;
     }
-    lv_timer_t *retry = window != NULL ? lv_timer_create(show_again, RETRY_TIME, state) : NULL;
+    lv_timer_t *retry = window != NULL ? lv_timer_create(show_again, FAST_RETRY_TIME, state) : NULL;
     if ((window != NULL && retry == NULL) ||
         lv_display_add_event_cb(display, change_size, LV_EVENT_RESOLUTION_CHANGED, NULL) == NULL) {
         lv_timer_delete(retry);

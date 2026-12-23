@@ -31,6 +31,9 @@ static const failure_t failures[] = {
     {"vkCreateSwapchainKHR", VK_ERROR_OUT_OF_DEVICE_MEMORY, true, true},
     {"vkGetSwapchainImagesKHR", VK_ERROR_OUT_OF_DEVICE_MEMORY, true, true},
     {"vkGetPhysicalDeviceSurfaceCapabilitiesKHR", VK_ERROR_OUT_OF_DEVICE_MEMORY, true, true},
+    {"vkWaitForFences", VK_ERROR_DEVICE_LOST, true, false},
+    {"vkResetFences", VK_ERROR_OUT_OF_DEVICE_MEMORY, true, false},
+    {"vkCreateFence", VK_ERROR_OUT_OF_HOST_MEMORY, true, true},
 };
 
 static void check_failure(const failure_t *failure)

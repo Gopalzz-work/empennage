@@ -8,10 +8,11 @@
 
 static struct {
     PFN_vkCreateSemaphore CreateSemaphore;
+    PFN_vkCreateFence CreateFence;
+    PFN_vkResetFences ResetFences;
     PFN_vkCreateCommandPool CreateCommandPool;
     PFN_vkAllocateMemory AllocateMemory;
     PFN_vkCreateBuffer CreateBuffer;
-    PFN_vkCreateImage CreateImage;
     PFN_vkCreateImageView CreateImageView;
     PFN_vkCreateSampler CreateSampler;
     PFN_vkCreateDescriptorSetLayout CreateDescriptorSetLayout;
@@ -72,6 +73,19 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_semaphore(VkDevice device, const Vk
                                                       : real.CreateSemaphore(device, info, allocator, semaphore);
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL create_fence(VkDevice device, const VkFenceCreateInfo *info,
+                                                   const VkAllocationCallbacks *allocator, VkFence *fence)
+{
+    VkResult result = VK_SUCCESS;
+    return vulkan_fault("vkCreateFence", &result) ? result : real.CreateFence(device, info, allocator, fence);
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL reset_fences(VkDevice device, uint32_t count, const VkFence *fences)
+{
+    VkResult result = VK_SUCCESS;
+    return vulkan_fault("vkResetFences", &result) ? result : real.ResetFences(device, count, fences);
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL create_command_pool(VkDevice device, const VkCommandPoolCreateInfo *info,
                                                           const VkAllocationCallbacks *allocator, VkCommandPool *pool)
 {
@@ -92,13 +106,6 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_buffer(VkDevice device, const VkBuf
 {
     VkResult result = VK_SUCCESS;
     return vulkan_fault("vkCreateBuffer", &result) ? result : real.CreateBuffer(device, info, allocator, buffer);
-}
-
-static VKAPI_ATTR VkResult VKAPI_CALL create_image(VkDevice device, const VkImageCreateInfo *info,
-                                                   const VkAllocationCallbacks *allocator, VkImage *image)
-{
-    VkResult result = VK_SUCCESS;
-    return vulkan_fault("vkCreateImage", &result) ? result : real.CreateImage(device, info, allocator, image);
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL create_image_view(VkDevice device, const VkImageViewCreateInfo *info,
@@ -419,10 +426,11 @@ static const struct {
     void *real; /* the place for the address of the real function */
 } replacements[] = {
     {"vkCreateSemaphore", (PFN_vkVoidFunction)create_semaphore, &real.CreateSemaphore},
+    {"vkCreateFence", (PFN_vkVoidFunction)create_fence, &real.CreateFence},
+    {"vkResetFences", (PFN_vkVoidFunction)reset_fences, &real.ResetFences},
     {"vkCreateCommandPool", (PFN_vkVoidFunction)create_command_pool, &real.CreateCommandPool},
     {"vkAllocateMemory", (PFN_vkVoidFunction)allocate_memory, &real.AllocateMemory},
     {"vkCreateBuffer", (PFN_vkVoidFunction)create_buffer, &real.CreateBuffer},
-    {"vkCreateImage", (PFN_vkVoidFunction)create_image, &real.CreateImage},
     {"vkCreateImageView", (PFN_vkVoidFunction)create_image_view, &real.CreateImageView},
     {"vkCreateSampler", (PFN_vkVoidFunction)create_sampler, &real.CreateSampler},
     {"vkCreateDescriptorSetLayout", (PFN_vkVoidFunction)create_set_layout, &real.CreateDescriptorSetLayout},

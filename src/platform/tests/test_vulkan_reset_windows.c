@@ -75,9 +75,11 @@ static void check_hidden(void)
     reset_app_change(&app.first);
     emp_test_run_window(SETTLE_TIME);
     const unsigned int devices = app.spy->devices;
+    reset_app_fail(&app, "vkCreateDevice", VK_ERROR_DEVICE_LOST,
+                   2); /* The next tries come while no window has a target. */
     reset_app_fail(&app, "vkQueueSubmit2", VK_ERROR_DEVICE_LOST, 1);
     reset_app_change(&app.first);
-    emp_check(reset_app_is_repaired(&app, devices) && app.spy->submit.count == 0U,
+    emp_check(reset_app_is_repaired(&app, devices) && app.spy->submit.count == 0U && app.spy->failure.count == 0U,
               "a hidden window does not stop the repair");
     const unsigned int submissions = app.spy->submissions;
     emp_test_run_window(1000);
@@ -86,6 +88,36 @@ static void check_hidden(void)
     emp_test_run_window(500);
     emp_check(emp_test_shows_now(&app.first) && emp_test_shows_now(&app.second),
               "the windows show their UI when they are visible again");
+}
+
+/* At the reset, Vulkan has an image for the second window, but the window still uses it. */
+static void check_late_image(void)
+{
+    enum { PERIOD = 10000, WAIT_MAX = 20 * 1000 * 1000 /* nanoseconds. The windows wait one after the other. */ };
+    app.spy->watch = (vulkan_spy_watch_t){.swapchain = app.spy->newest_swapchain, .period = PERIOD, .is_late = true};
+    for (int i = 0; i < 3; i++) {
+        reset_app_change(&app.second);
+        emp_test_run_window(100);
+    }
+    emp_check(app.spy->watch.presents == 1U, "the second window waits for its image");
+    const unsigned int devices = app.spy->devices;
+    app.spy->fence_wait_limit = 0;
+    reset_app_fail(&app, "vkQueueSubmit2", VK_ERROR_DEVICE_LOST, 1);
+    reset_app_change(&app.first);
+    emp_check(reset_app_is_repaired(&app, devices) && reset_app_has_failed(&app),
+              "a late image does not stop the repair");
+    emp_check(app.spy->fence_wait_limit <= (uint64_t)WAIT_MAX, "the app does not wait long for the late image");
+    emp_check(reset_app_shows_windows(&app), "both windows show their UI after the repair");
+    app.spy->watch = (vulkan_spy_watch_t){0};
+
+    reset_app_change(&app.first);
+    emp_test_run_window(SETTLE_TIME);
+    emp_check(app.spy->wait_limit == 0U, "with two windows, a frame does not wait for an image");
+    emp_check(emp_window_close(app.second.window) == EMP_OK, "the second window closes");
+    reset_app_change(&app.first);
+    emp_test_run_window(SETTLE_TIME);
+    emp_check(app.spy->wait_limit > 0U && emp_test_shows(&app.first),
+              "with one window, a frame waits for its image again");
 }
 
 /* --- Resets at other times --- */
@@ -159,7 +191,8 @@ static void check_stop(void)
 int main(void)
 {
     static void (*const checks[])(void) = {
-        check_idle, check_minimized, check_hidden, check_drag, check_new_window, check_close, check_stop,
+        check_idle, check_minimized,  check_hidden, check_late_image,
+        check_drag, check_new_window, check_close,  check_stop,
     };
     if (!emp_test_has_monitor()) {
         return emp_check_exit_code();

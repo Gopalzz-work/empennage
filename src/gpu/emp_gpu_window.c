@@ -19,7 +19,10 @@ enum {
     MODES_MAX = 16,    /* the present modes of a surface */
     TRIES_MAX = 3,     /* the new swapchains in one frame. The size can change again at any time. */
     LOSSES_MAX = 3,    /* the lost surfaces one after the other that are not an error */
-    WAIT_MAX = 100 * 1000 * 1000 /* nanoseconds. A monitor with 24 Hz shows two frames in this time. */
+    /* nanoseconds */
+    WAIT_MAX = 100 * 1000 * 1000, /* A monitor with 24 Hz shows two frames in this time. */
+    SIGNAL_TIME = 2 * 1000 * 1000,   /* A driver can need this time to say that an image is free. */
+    LOST_WAIT_MAX = 20 * 1000 * 1000 /* After a driver reset, the driver can forget to say it. */
 };
 
 /* An image of the swapchain */
@@ -41,23 +44,29 @@ struct emp_gpu_window {
     uint32_t width;           /* the size of the window at the time of the swapchain */
     uint32_t height;
     bool out_of_date; /* The next frame makes a new swapchain. */
-    bool surface_lost; /* The next frame makes a new surface. */
-    unsigned int losses; /* the lost surfaces since the window got its last image */
     bool behind;      /* The window shows an older image. */
     bool blocked;     /* The system gave no image in time. The next tries do not wait. */
-    VkSemaphore acquired[EMP_GPU_FRAMES_IN_FLIGHT];
-    size_t frame; /* the index in acquired */
+    /* Vulkan can return an image that the window still shows. It signals the fence when the image is free. A submission does
+     * not wait for the image, because the later submissions of the other windows would then also wait. */
+    VkFence is_free;
+    bool pending; /* Vulkan returned the image current, but the fence has no signal yet. */
+    bool is_open;        /* The window had a surface. */
+    bool surface_lost;   /* The next frame makes a new surface. */
+    unsigned int losses; /* the lost surfaces since the window got its last image */
     window_image_t images[IMAGES_MAX];
     uint32_t image_count;
     uint32_t current; /* the image that the frame got */
 };
 
+/* The UI thread draws all windows. It waits for the image of a window only if this is the one window. */
+static size_t window_count;
+
 /* --- Properties of the surface --- */
 
-/* As emp_gpu_check. If the window lost its surface, the caller can try again with a new one. */
+/* As emp_gpu_check. If an open window lost its surface, the caller can try again with a new one. */
 static emp_result_t check_surface(emp_gpu_window_t *window, VkResult result, const char *function)
 {
-    if (result != VK_ERROR_SURFACE_LOST_KHR) {
+    if (result != VK_ERROR_SURFACE_LOST_KHR || !window->is_open) {
         return emp_gpu_check(result, function);
     }
     emp_log(EMP_LOG_WARNING, "A window lost its Vulkan surface (%s). It gets a new one.", function);
@@ -164,10 +173,14 @@ static emp_result_t create_semaphore(VkSemaphore *semaphore)
 static void destroy_swapchain(emp_gpu_window_t *window)
 {
     const VkDevice device = emp_gpu_device()->device;
-    for (size_t i = 0; i < EMP_GPU_FRAMES_IN_FLIGHT; i++) {
-        emp_vk.DestroySemaphore(device, window->acquired[i], NULL); /* Vulkan ignores VK_NULL_HANDLE. */
-        window->acquired[i] = VK_NULL_HANDLE;
+    if (window->pending) {
+        /* Vulkan must not use the fence. After the time limit, the window shows no images and does not signal it. */
+        const uint64_t limit = emp_gpu_is_lost() ? (uint64_t)LOST_WAIT_MAX : (uint64_t)WAIT_MAX;
+        (void)emp_vk.WaitForFences(device, 1, &window->is_free, VK_TRUE, limit);
+        window->pending = false;
     }
+    emp_vk.DestroyFence(device, window->is_free, NULL); /* Vulkan ignores VK_NULL_HANDLE. */
+    window->is_free = VK_NULL_HANDLE;
     for (uint32_t i = 0; i < window->image_count; i++) {
         emp_vk.DestroySemaphore(device, window->images[i].drawn, NULL);
         window->images[i] = (window_image_t){0};
@@ -177,7 +190,7 @@ static void destroy_swapchain(emp_gpu_window_t *window)
     window->swapchain = VK_NULL_HANDLE;
 }
 
-/* Gets the images of the new swapchain and makes the semaphores. */
+/* Gets the images of the new swapchain, and makes the fence and the semaphores. */
 static emp_result_t prepare_images(emp_gpu_window_t *window, VkExtent2D extent)
 {
     VkImage images[IMAGES_MAX];
@@ -188,8 +201,10 @@ static emp_result_t prepare_images(emp_gpu_window_t *window, VkExtent2D extent)
         emp_log(EMP_LOG_ERROR, "The swapchain has more than %d images.", (int)IMAGES_MAX);
         result = EMP_ERROR_LIMIT_REACHED;
     }
-    for (size_t i = 0; i < EMP_GPU_FRAMES_IN_FLIGHT && result == EMP_OK; i++) {
-        result = create_semaphore(&window->acquired[i]);
+    if (result == EMP_OK) {
+        const VkFenceCreateInfo info = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+        result = emp_gpu_check(emp_vk.CreateFence(emp_gpu_device()->device, &info, NULL, &window->is_free),
+                               "vkCreateFence");
     }
     for (uint32_t i = 0; i < count && result == EMP_OK; i++) {
         window->images[i] = (window_image_t){
@@ -200,7 +215,6 @@ static emp_result_t prepare_images(emp_gpu_window_t *window, VkExtent2D extent)
                     .height = extent.height,
                     .format = window->format,
                     .layout = VK_IMAGE_LAYOUT_UNDEFINED,
-                    .stages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, /* The submission waits for the window here. */
                 },
             .all_changed = true,
         };
@@ -338,6 +352,7 @@ emp_result_t emp_gpu_window_create(emp_window_t *window, emp_gpu_window_t **crea
     if (made == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
+    window_count++;
     made->window = window;
     made->out_of_date = true;
     const emp_result_t result = make_surface(made);
@@ -345,6 +360,7 @@ emp_result_t emp_gpu_window_create(emp_window_t *window, emp_gpu_window_t **crea
         emp_gpu_window_destroy(made);
         return result;
     }
+    made->is_open = true;
     *created = made;
     return EMP_OK;
 }
@@ -356,6 +372,7 @@ void emp_gpu_window_destroy(emp_gpu_window_t *window)
     }
     destroy_surface(window);
     emp_free(window);
+    window_count--;
 }
 
 /* --- Frames --- */
@@ -408,29 +425,48 @@ static emp_result_t prepare_swapchain(emp_gpu_window_t *window, uint32_t width, 
     return is_correct ? EMP_OK : replace_swapchain(window, width, height);
 }
 
+/* Waits until the window does not use the current image. After the time limit, the image stays pending. */
+static emp_result_t wait_for_image(emp_gpu_window_t *window, uint64_t limit)
+{
+    const VkDevice device = emp_gpu_device()->device;
+    const VkResult result = emp_vk.WaitForFences(device, 1, &window->is_free, VK_TRUE, limit);
+    if (result != VK_SUCCESS) {
+        return emp_gpu_check(result, "vkWaitForFences"); /* VK_TIMEOUT is not an error. */
+    }
+    window->pending = false;
+    return emp_gpu_check(emp_vk.ResetFences(device, 1, &window->is_free), "vkResetFences");
+}
+
 /* Asks the swapchain for an image. If out_of_date is then true, the caller makes a new swapchain and tries again. */
 static emp_result_t get_image(emp_gpu_window_t *window, bool *acquired)
 {
-    const VkResult result = emp_vk.AcquireNextImageKHR(emp_gpu_device()->device, window->swapchain,
-                                                       window->blocked ? 0U : (uint64_t)WAIT_MAX,
-                                                       window->acquired[window->frame], VK_NULL_HANDLE,
-                                                       &window->current);
-    if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-        window->out_of_date = true;
-        return EMP_OK;
+    const uint64_t limit = !window->blocked && window_count == 1U ? (uint64_t)WAIT_MAX : 0U;
+    const uint64_t signal_limit = !window->blocked && limit == 0U ? (uint64_t)SIGNAL_TIME : limit;
+    if (!window->pending) {
+        const VkResult result = emp_vk.AcquireNextImageKHR(emp_gpu_device()->device, window->swapchain, limit,
+                                                           VK_NULL_HANDLE, window->is_free, &window->current);
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            window->out_of_date = true;
+            return EMP_OK;
+        }
+        if (result < VK_SUCCESS) {
+            return check_surface(window, result, "vkAcquireNextImageKHR");
+        }
+        /* A suboptimal swapchain shows the correct image. If the size is the reason, the window gets an event. */
+        window->pending = result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
     }
-    window->blocked = result == VK_TIMEOUT || result == VK_NOT_READY;
-    window->behind = window->blocked;
-    /* A suboptimal swapchain shows the correct image. If the size is the reason, the window gets an event. */
-    *acquired = result >= VK_SUCCESS && !window->blocked;
-    return check_surface(window, result, "vkAcquireNextImageKHR");
+    const bool has_image = window->pending;
+    const emp_result_t result = has_image ? wait_for_image(window, signal_limit) : EMP_OK;
+    *acquired = has_image && !window->pending && result == EMP_OK;
+    window->blocked = !*acquired;
+    window->behind = !*acquired;
+    return result;
 }
 
-emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool *acquired)
+emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, bool *acquired)
 {
     *acquired = false;
     window->behind = false;
-    window->frame = frame;
     uint32_t width = 0;
     uint32_t height = 0;
     emp_window_pixel_size(window->window, &width, &height);
@@ -502,7 +538,7 @@ static void copy_areas(VkCommandBuffer commands, emp_gpu_image_t *source, window
     }
 }
 
-emp_gpu_semaphores_t emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuffer commands, emp_gpu_image_t *source)
+VkSemaphore emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuffer commands, emp_gpu_image_t *source)
 {
     emp_assert(window->current < window->image_count, "Vulkan returned an image of the swapchain.");
     window_image_t *image = &window->images[window->current];
@@ -516,8 +552,7 @@ emp_gpu_semaphores_t emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuff
     /* The window needs this layout, and the image keeps its content in it. The semaphore makes the writes visible. */
     emp_gpu_image_use(commands, &image->image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_NONE,
                       VK_ACCESS_2_NONE);
-    image->image.stages = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT; /* The next submission waits for the window here. */
-    return (emp_gpu_semaphores_t){.wait = window->acquired[window->frame], .signal = image->drawn};
+    return image->drawn;
 }
 
 emp_result_t emp_gpu_window_present(emp_gpu_window_t *window)
