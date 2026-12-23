@@ -27,6 +27,7 @@ struct emp_gpu_target {
     size_t current; /* the index of the frame that the caller records */
     bool in_frame;
     bool in_pass;
+    emp_gpu_texture_t *pass_texture; /* the texture that the pass draws into, or NULL for the image */
     const emp_gpu_pipeline_t *pipeline; /* the selection of emp_gpu_bind */
 };
 
@@ -107,20 +108,6 @@ static emp_result_t replace_image(emp_gpu_target_t *target, uint32_t width, uint
     return result;
 }
 
-/* The memory of a new image contains old data. */
-static void clear_image(VkCommandBuffer commands, emp_gpu_image_t *image)
-{
-    static const VkClearColorValue transparent = {0};
-    static const VkImageSubresourceRange range = {
-        .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-        .levelCount = 1,
-        .layerCount = 1,
-    };
-    emp_gpu_image_use(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
-                      VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    emp_vk.CmdClearColorImage(commands, image->image, image->layout, &transparent, 1, &range);
-}
-
 emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint32_t height, emp_gpu_frame_t *frame)
 {
     emp_assert(!target->in_frame, "The last frame ended.");
@@ -137,14 +124,21 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
         return result;
     }
     frame_objects_t *objects = &target->frames[target->current];
-    result = emp_gpu_commands_begin(&objects->commands);
+    result = emp_gpu_upload_submit(); /* The GPU does this work before the frame. */
+    if (result == EMP_OK) {
+        result = emp_gpu_textures_release_unused();
+    }
+    if (result == EMP_OK) {
+        result = emp_gpu_commands_begin(&objects->commands);
+    }
     if (result != EMP_OK) {
         return result;
     }
     objects->instance_buffer = 0;
     objects->instances_used = 0;
+    emp_gpu_upload_set_frame(objects->commands.buffer);
     if (new_image) {
-        clear_image(objects->commands.buffer, &target->image);
+        emp_gpu_image_clear(objects->commands.buffer, &target->image);
     }
     target->in_frame = true;
     frame->commands = objects->commands.buffer;
@@ -160,6 +154,7 @@ emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, 
     emp_gpu_target_t *target = frame->target;
     emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
     target->in_frame = false;
+    emp_gpu_upload_set_frame(NULL);
     const emp_result_t result = emp_gpu_commands_submit(&target->frames[target->current].commands);
     target->current = (target->current + 1U) % FRAMES_IN_FLIGHT;
     return result;
@@ -169,12 +164,15 @@ emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, 
 
 emp_result_t emp_gpu_pass_begin(emp_gpu_frame_t *frame, emp_gpu_texture_t *texture, VkRect2D area, bool clear)
 {
-    if (texture != NULL) {
-        return EMP_ERROR_NOT_SUPPORTED;
-    }
     emp_gpu_target_t *target = frame->target;
     emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
-    emp_gpu_image_t *image = &target->image;
+    if (texture != NULL) {
+        if (!texture->render_target) {
+            return EMP_ERROR_INVALID_ARGUMENT;
+        }
+        emp_gpu_texture_prepare(frame->commands, texture, clear ? area : (VkRect2D){0});
+    }
+    emp_gpu_image_t *image = texture != NULL ? &texture->image : &target->image;
     emp_gpu_image_use(frame->commands, image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                       VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
@@ -200,23 +198,36 @@ emp_result_t emp_gpu_pass_begin(emp_gpu_frame_t *frame, emp_gpu_texture_t *textu
     emp_vk.CmdBeginRendering(frame->commands, &info);
     emp_vk.CmdSetViewport(frame->commands, 0, 1, &viewport);
     emp_vk.CmdSetScissor(frame->commands, 0, 1, &area);
+    emp_gpu_upload_set_pass(true);
     target->in_pass = true;
+    target->pass_texture = texture;
     target->pipeline = NULL;
     return EMP_OK;
 }
 
 void emp_gpu_pass_end(emp_gpu_frame_t *frame)
 {
-    emp_assert(frame->target->in_pass, "The pass started.");
+    emp_gpu_target_t *target = frame->target;
+    emp_assert(target->in_pass, "The pass started.");
     emp_vk.CmdEndRendering(frame->commands);
-    frame->target->in_pass = false;
+    if (target->pass_texture != NULL) {
+        emp_gpu_image_end_use(frame->commands, &target->pass_texture->image);
+        target->pass_texture = NULL;
+    }
+    emp_gpu_upload_set_pass(false);
+    target->in_pass = false;
 }
 
 void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture)
 {
-    (void)texture;
     emp_assert(frame->target->in_pass, "The pass started.");
     emp_vk.CmdBindPipeline(frame->commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->pipeline);
+    if (texture != NULL) {
+        emp_assert(texture->image.layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                   "The texture has content, and the pass does not draw into it.");
+        emp_vk.CmdBindDescriptorSets(frame->commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline->layout, 0, 1,
+                                     &texture->set, 0, NULL);
+    }
     frame->target->pipeline = pipeline;
 }
 
@@ -276,9 +287,16 @@ emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
 emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *source, VkRect2D area,
                           emp_gpu_texture_t *destination)
 {
-    (void)frame;
-    (void)source;
-    (void)area;
-    (void)destination;
-    return EMP_ERROR_NOT_SUPPORTED;
+    emp_gpu_target_t *target = frame->target;
+    emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
+    if (source == NULL) {
+        return emp_gpu_texture_copy_image(frame->commands, &target->image, area, destination);
+    }
+    /* After the copy, the source is ready for a shader again, thus its state does not change. */
+    emp_gpu_image_t image = source->image;
+    const emp_result_t result = emp_gpu_texture_copy_image(frame->commands, &image, area, destination);
+    if (result == EMP_OK) {
+        emp_gpu_image_end_use(frame->commands, &image);
+    }
+    return result;
 }

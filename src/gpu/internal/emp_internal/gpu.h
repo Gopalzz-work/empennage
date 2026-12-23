@@ -54,26 +54,38 @@ void emp_gpu_get_info(emp_renderer_info_t *info);
 
 /* --- Textures --- */
 
+/* A fragment shader reads its texture as "layout(set = 0, binding = 0) uniform sampler2D". The filter is linear, and a
+ * position outside the texture gives the nearest pixel of the edge. To read a pixel without the filter, a shader uses
+ * texelFetch.
+ *
+ * The functions for textures work outside a frame and between two passes of a frame, but not in a pass. The GPU does
+ * the work in the order of the calls. For example, a frame can draw with a texture, write to it, and draw with it again
+ * in the next pass: the first pass shows the old content, and the second pass shows the new content. */
 typedef struct emp_gpu_texture emp_gpu_texture_t;
 
 typedef struct emp_gpu_texture_desc {
     uint32_t width;
     uint32_t height;
-    VkFormat format;
+    VkFormat format; /* R8, R8G8, R8G8B8A8 or B8G8R8A8, each with UNORM. Others return EMP_ERROR_NOT_SUPPORTED. */
     bool render_target; /* emp_gpu_pass_begin can draw into the texture. */
 } emp_gpu_texture_desc_t;
 
-/* The memory comes from large blocks. Returns EMP_ERROR_LIMIT_REACHED if the blocks are full. */
+/* The memory comes from large blocks. Returns EMP_ERROR_LIMIT_REACHED if the blocks are full, if there are too many
+ * textures, or if the size is above texture_size_max. A new texture has no content: emp_gpu_bind accepts it after the
+ * first write, pass or copy. The pixels that this first use does not change are transparent. */
 emp_result_t emp_gpu_texture_create(const emp_gpu_texture_desc_t *desc, emp_gpu_texture_t **texture);
 
-/* Destroys the texture after the last frame that uses it. texture can be NULL. */
+/* The caller must not use the texture after this call. The texture, its memory and its descriptor stay until the GPU
+ * completed the last frame that uses them, also if this frame is active now. texture can be NULL. */
 void emp_gpu_texture_destroy(emp_gpu_texture_t *texture);
 
-/* Copies pixels to an area of the texture. The function copies the pixels before it returns, and later passes see the
- * new content. Call it outside a pass. stride is the number of bytes from one row to the next. */
+/* Copies pixels to an area of the texture. The function copies the pixels before it returns. Later passes see the new
+ * content, and earlier passes of the active frame see the old content. Call it outside a frame or between two passes,
+ * but not in a pass. stride is the number of bytes from one row to the next. */
 emp_result_t emp_gpu_texture_write(emp_gpu_texture_t *texture, VkRect2D area, const void *pixels, size_t stride);
 
-/* Waits for the GPU and copies the full texture to pixels, without padding between the rows. */
+/* Waits for the GPU and copies the full texture to pixels, without padding between the rows. Do not call it during a
+ * frame. */
 emp_result_t emp_gpu_texture_read(emp_gpu_texture_t *texture, void *pixels, size_t size);
 
 /* Returns the number of calls of vkAllocateMemory since emp_gpu_start. A test compares two values to check a steady
@@ -139,14 +151,17 @@ typedef struct emp_gpu_frame {
     bool content_lost; /* The size changed or the image is new. The caller must draw the full frame. */
 } emp_gpu_frame_t;
 
-/* Starts a frame with this size in pixels. One frame of a target is active at a time. */
+/* Starts a frame with this size in pixels. Only one frame is active at a time, also if there are more targets. This is a
+ * rule only for the caller, which records one frame after the other. It does not wait for the GPU: a frame of a
+ * different target can still run on the GPU, or wait for its window. */
 emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint32_t height, emp_gpu_frame_t *frame);
 
 /* Starts to draw into the texture, or into the image of the target if texture is NULL. The commands change only the
- * pixels in area. If clear is true, the area is transparent first. */
+ * pixels in area. If clear is true, the area is transparent first. The texture must have render_target. */
 emp_result_t emp_gpu_pass_begin(emp_gpu_frame_t *frame, emp_gpu_texture_t *texture, VkRect2D area, bool clear);
 
-/* Selects the pipeline and the texture that its fragment shader reads. texture is NULL if the shader reads none. */
+/* Selects the pipeline and the texture that its fragment shader reads. texture is NULL if the shader reads none. A pass
+ * cannot read the texture that it draws into. */
 void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture);
 
 /* Writes the push constants of the pipeline that emp_gpu_bind selected. size must be equal to push_constant_size of its
@@ -163,7 +178,8 @@ emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
 /* Ends the pass. */
 void emp_gpu_pass_end(emp_gpu_frame_t *frame);
 
-/* Copies an area to the top left corner of a texture. source is a texture, or NULL for the image of the target. Call it
+/* Copies an area to the top left corner of a texture. source is a different texture, or NULL for the image of the
+ * target. The pixels of the two must have the same number of bytes, and the copy does not change their order. Call it
  * outside a pass. A backdrop blur uses it to read the UI behind a widget. */
 emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *source, VkRect2D area,
                           emp_gpu_texture_t *destination);
@@ -172,7 +188,8 @@ emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *sourc
  * does not wait. */
 emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count);
 
-/* Waits for the last frame and copies the image, with 4 bytes red, green, blue and alpha for each pixel. */
+/* Waits for the last frame and copies the image, with 4 bytes red, green, blue and alpha for each pixel. Do not call it
+ * during a frame. */
 emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size_t size);
 
 /* For tests: the next frame returns EMP_ERROR_GPU_LOST. */
