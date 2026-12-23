@@ -41,6 +41,18 @@ cmake -P tools/code-rules/check.cmake
 
 `docs/code-rules.md` lists the rules and describes how to obey them.
 
+## Change a shader
+
+The shaders are in `src/<module>/shaders`. Their compiled form is C data in `src/<module>/shaders/generated`, which is a part of the repo. Thus a build needs no shader compiler. After a change in a shader, run this command and commit the shader together with its C data:
+
+```sh
+cmake -P tools/shaders/compile.cmake
+```
+
+- It needs `glslc` from the Vulkan SDK 1.4.370.0. A different version gives different C data, thus the script accepts only this one. It looks in `PATH` and in the folder of the `VULKAN_SDK` variable. For a different place, add `-D GLSLC=<path>` before `-P`.
+- A CI job compiles the shaders again and fails if the C data is different. `-D CHECK=ON` before `-P` does the same check.
+- A new shader needs no entry in a list. `box.vert` gives the file `box_vert.h` with the array `box_vert`.
+
 ## Build options
 
 | Option | Meaning |
@@ -49,6 +61,7 @@ cmake -P tools/code-rules/check.cmake
 | `EMP_BUILD_EXAMPLES` | Build the examples |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
+| `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
 | `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
 
@@ -158,4 +171,4 @@ Tests of the build are in `tests/`, and examples are in `examples/`. `tests/head
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves.

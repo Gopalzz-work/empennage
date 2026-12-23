@@ -22,7 +22,9 @@
 /* --- Device --- */
 
 /* Starts Vulkan 1.3 and selects a device. It needs no window. With config->vulkan_validation, a validation message goes
- * to the log as an error that starts with EMP_VALIDATION_PREFIX of render_driver.h. Returns EMP_ERROR_NO_VULKAN if no device is usable. The log contains the reason. */
+ * to the log as an error that starts with EMP_VALIDATION_PREFIX of render_driver.h. If the validation layer is not
+ * installed, this is also such a message. An app then continues, and a test fails.
+ * Returns EMP_ERROR_NO_VULKAN if no device is usable. The log contains the reason. */
 emp_result_t emp_gpu_start(const emp_config_t *config);
 
 /* Destroys the device. The caller destroys its own objects first. */
@@ -91,14 +93,17 @@ typedef enum emp_gpu_blend {
     EMP_GPU_BLEND_DUAL_SOURCE /* The shader supplies one alpha for each color. It needs dual_source_blending. */
 } emp_gpu_blend_t;
 
-/* All pipelines draw instances of one rectangle without vertex data: the shader calculates the corners. */
+enum { EMP_GPU_PUSH_CONSTANTS_MAX = 128 }; /* bytes. Vulkan does not guarantee more. */
+
+/* All pipelines draw instances of one rectangle without vertex data: the shader calculates the corners. The corners are
+ * a triangle strip, thus a draw command has 4 vertices. */
 typedef struct emp_gpu_pipeline_desc {
     emp_gpu_shader_t vertex;
     emp_gpu_shader_t fragment;
     uint32_t instance_size; /* bytes of one instance */
     const VkVertexInputAttributeDescription *attributes;
     uint32_t attribute_count;
-    uint32_t push_constant_size; /* bytes, for the vertex and the fragment shader */
+    uint32_t push_constant_size; /* bytes, for the vertex and the fragment shader. See EMP_GPU_PUSH_CONSTANTS_MAX. */
     emp_gpu_blend_t blend;
     VkFormat target_format;
 } emp_gpu_pipeline_desc_t;
@@ -112,6 +117,11 @@ emp_result_t emp_gpu_pipeline_create(const emp_gpu_pipeline_desc_t *desc, emp_gp
 void emp_gpu_pipeline_destroy(emp_gpu_pipeline_t *pipeline);
 
 /* --- Targets and frames --- */
+
+/* The format of the image of each target. The image contains sRGB values, but the format does not say this. Thus Vulkan
+ * blends the stored values without a conversion. The LVGL software renderer does the same, and the two renderers must
+ * agree. */
+#define EMP_GPU_TARGET_FORMAT VK_FORMAT_R8G8B8A8_UNORM
 
 /* The image of one display. It keeps its content from frame to frame, thus a frame draws only the changed areas. If the
  * display has a window, the target also has the swapchain. */
@@ -138,6 +148,10 @@ emp_result_t emp_gpu_pass_begin(emp_gpu_frame_t *frame, emp_gpu_texture_t *textu
 
 /* Selects the pipeline and the texture that its fragment shader reads. texture is NULL if the shader reads none. */
 void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture);
+
+/* Writes the push constants of the pipeline that emp_gpu_bind selected. size must be equal to push_constant_size of its
+ * description. */
+void emp_gpu_push(emp_gpu_frame_t *frame, const void *data, size_t size);
 
 /* Reserves memory for the instances of this frame and selects it as the instance data. The caller writes size bytes to
  * data before the next emp_gpu function. The memory is valid for one frame, and it allocates no Vulkan memory. */
