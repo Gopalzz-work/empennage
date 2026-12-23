@@ -56,6 +56,8 @@ static bool draw(emp_draw_frame_t *frame, const lv_draw_task_t *task)
         return emp_draw_layer(frame, task->draw_dsc, &area, &clip);
     case LV_DRAW_TASK_TYPE_MASK_RECTANGLE:
         return emp_draw_mask(frame, task->draw_dsc, &area, &clip);
+    case LV_DRAW_TASK_TYPE_BLUR:
+        return emp_draw_blur(frame, task->draw_dsc, &area, &clip);
     case LV_DRAW_TASK_TYPE_LINE:
         return emp_draw_line(frame, task->draw_dsc, &clip);
     case LV_DRAW_TASK_TYPE_ARC:

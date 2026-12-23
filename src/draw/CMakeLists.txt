@@ -1,6 +1,7 @@
 emp_add_module(draw
   SOURCES
     emp_draw_batch.c
+    emp_draw_blur.c
     emp_draw_box.c
     emp_draw_color.c
     emp_draw_image.c

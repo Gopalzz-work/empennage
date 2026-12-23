@@ -35,6 +35,7 @@ static display_t *find_display(const lv_display_t *display)
 static void stop(void)
 {
     emp_draw_texture_pool_stop();
+    emp_draw_blur_stop();
     emp_draw_images_stop();
     emp_draw_lines_stop();
     emp_draw_boxes_stop();
@@ -56,6 +57,9 @@ static emp_result_t start(const emp_config_t *config)
     }
     if (result == EMP_OK) {
         result = emp_draw_images_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_blur_start();
     }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */

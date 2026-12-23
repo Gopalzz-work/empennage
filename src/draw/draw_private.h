@@ -123,6 +123,15 @@ bool emp_draw_line(emp_draw_frame_t *frame, const lv_draw_line_dsc_t *line, cons
 bool emp_draw_arc(emp_draw_frame_t *frame, const lv_draw_arc_dsc_t *arc, const lv_area_t *area, const lv_area_t *clip);
 bool emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *triangle, const lv_area_t *clip);
 
+/* --- Blur, in emp_draw_blur.c --- */
+
+emp_result_t emp_draw_blur_start(void);
+void emp_draw_blur_stop(void);
+
+/* Blurs the pixels that are already in the image of the layer. */
+bool emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
+                   const lv_area_t *clip);
+
 /* --- Images, in emp_draw_image.c --- */
 
 /* An image in a part of a texture. The colors are multiplied by their alpha. */
