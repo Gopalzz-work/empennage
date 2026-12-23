@@ -127,6 +127,7 @@ static uint32_t to_key(const SDL_KeyboardEvent *event)
 
 static void send_key(emp_window_t *window, const SDL_KeyboardEvent *event)
 {
+    window->key_repeats = event->down && event->repeat;
     const uint32_t key = to_key(event);
     if (key != 0U) {
         send_input(window, &(emp_input_t){
@@ -134,8 +135,23 @@ static void send_key(emp_window_t *window, const SDL_KeyboardEvent *event)
                                .key = key,
                                .pressed = event->down,
                                .modifiers = to_modifiers(event->mod),
+                               .repeated = window->key_repeats,
                            });
     }
+}
+
+/* SDL3 sends the text of a key directly after the key. A text without a key, for example from an input method, is not a
+ * repeat, thus the value of a key applies only one time. */
+static void send_text(emp_window_t *window, const char *text)
+{
+    const bool repeated = window->key_repeats;
+    window->key_repeats = false;
+    send_input(window, &(emp_input_t){
+                           .kind = EMP_INPUT_TEXT,
+                           .text = text,
+                           .modifiers = to_modifiers(SDL_GetModState()),
+                           .repeated = repeated,
+                       });
 }
 
 /* Sends the position before each mouse event, because a window can open or move below a mouse that does not move. */
@@ -243,11 +259,7 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
         send_key(window, &event->key);
         break;
     case SDL_EVENT_TEXT_INPUT:
-        send_input(window, &(emp_input_t){
-                               .kind = EMP_INPUT_TEXT,
-                               .text = event->text.text,
-                               .modifiers = to_modifiers(SDL_GetModState()),
-                           });
+        send_text(window, event->text.text);
         break;
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:

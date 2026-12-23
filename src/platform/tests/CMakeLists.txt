@@ -29,7 +29,7 @@ emp_add_test(platform_real_window
 emp_add_test(platform_event_loop
   WINDOW
   MODULE platform
-  SOURCES test_event_loop.c real_window.c
+  SOURCES test_event_loop.c cpu_time.c real_window.c
   INTERNALS platform
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_real_input

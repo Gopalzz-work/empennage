@@ -23,10 +23,15 @@ extern "C" {
 /* --- Colors --- */
 
 /* A color is a token of the theme, a Tailwind palette color or a fixed color. All three have this type.
- * To make a color partly transparent, set its opacity after it: .bg = EMP_PRIMARY, .bg.opacity = 90 */
+ * To make a color partly transparent, set its opacity after it: .bg = EMP_PRIMARY, .bg.opacity = 90
+ * For a hover or pressed color, set mix after it: .bg = EMP_PRIMARY, .bg.mix = 15
+ * mix is color-mix(in srgb) of CSS with EMP_FOREGROUND, thus the area is darker in a light theme and lighter in a dark
+ * theme. It changes the color first, and then opacity applies. A transparent color stays transparent. The color of the
+ * text on the area does not change: docs/styles.md describes the effect on the contrast. */
 typedef struct emp_color {
     uint16_t color;  /* a value of emp_color_id_t, or a palette color. 0: not set */
     uint8_t opacity; /* percent, 1 to 100. 0: not set, thus 100. For no color, use EMP_TRANSPARENT. */
+    uint8_t mix;     /* percent, 0 to 100: the part of EMP_FOREGROUND in the color. Not in a theme. */
     uint32_t rgb;    /* 0xRRGGBB, only for EMP_RGB */
 } emp_color_t;
 

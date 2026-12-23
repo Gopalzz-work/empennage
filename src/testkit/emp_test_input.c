@@ -74,3 +74,12 @@ emp_result_t emp_test_text(const char *text)
 {
     return emp_test_send(&(emp_input_t){.kind = EMP_INPUT_TEXT, .text = text});
 }
+
+emp_result_t emp_test_hold_text(const char *character, uint32_t repeats)
+{
+    emp_result_t result = emp_test_text(character);
+    for (uint32_t i = 0; i < repeats && result == EMP_OK; i++) {
+        result = emp_test_send(&(emp_input_t){.kind = EMP_INPUT_TEXT, .text = character, .repeated = true});
+    }
+    return result;
+}
