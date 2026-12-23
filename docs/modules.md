@@ -55,11 +55,35 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale` for each new display, also for a scale of 1, and other modules read `emp_display_scale`. The call sets the DPI of LVGL to 160 * scale. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. Only the style module changes logical pixels into display pixels. The text module receives display pixels.
 
-**Styles and themes.** A style contains names of tokens (ADR-0005). The theme module joins a theme with its base themes and gives a full `emp_tokens_t` to `emp_style_set_tokens`. The style module then calculates its LVGL styles again. No other module keeps a color value.
+**Styles and themes.** `docs/styles.md` lists the differences from Tailwind CSS. A style contains names of tokens (ADR-0005). The theme module joins a theme with its base themes and gives a full `emp_tokens_t` to `emp_style_set_tokens`. The style module then calculates its LVGL styles again. No other module keeps a color value.
 
 **Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
 
 **Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
+
+## Inside the style module
+
+`style_private.h` declares the functions that the sources share. `emp_style_apply` does these steps:
+
+1. `emp_style_fields.c` checks each field with its table. The table has the name, the kind and the permitted values of each field. A new field in `style_fields.inc` needs a line in this table, and an assertion at the start finds a missing line.
+2. `emp_style_shared.c` returns the shared copy of the style. Equal styles have one copy.
+3. `emp_style.c` puts the copy at the end of the list of the widget part and makes a **key**: the list, the display scale, the number of width blocks and the inherited text fields.
+4. `emp_style_sheet.c` returns the **sheet** for the key. Widgets with equal keys share a sheet. A sheet has one LVGL style for each combination of states.
+5. For a new sheet, `emp_style_blocks.c` joins the blocks of all styles in the list, and the writers change the result into LVGL properties: `emp_style_space.c`, `emp_style_look.c`, `emp_style_text.c` and `emp_style_layout.c`.
+
+The module joins the fields itself, because one LVGL property can need several fields. For example, `hover = {.weight = EMP_WEIGHT_BOLD}` needs the text size of the base block to find the font.
+
+Each of these tickets has its own file and one connection point:
+
+| Ticket | Connection point |
+| --- | --- |
+| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus add them as members to `emp_sheet_block_t`. The check of the values, the rule for `gap` and the rule for tracks are complete. |
+| #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
+| #9 Themes | `emp_style_set_tokens` only copies the values. Then call `emp_sheet_fill` for each sheet (`emp_sheet_first` and `next`) and `lv_obj_report_style_change(NULL)` one time. |
+| #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
+| #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
+
+LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
 ## Who changes which file
 
@@ -68,10 +92,10 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | Ticket | Files |
 | --- | --- |
 | #5 Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
-| #6 Basic styles | `style/emp_style.c`, `emp_style_tokens.c`, the RGB values of the palette |
-| #7 Layout styles | `style`: a new file for flex, grid and sizes |
-| #8 States and window widths | `style`: a new file for the blocks |
-| #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` |
+| #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
+| #7 Layout styles | `style/emp_style_layout.c` |
+| #8 States and window widths | `style/emp_style_blocks.c` |
+| #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |

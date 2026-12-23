@@ -248,6 +248,11 @@ uint64_t emp_test_allocation_count(void)
     return emp_allocation_count();
 }
 
+uint64_t emp_test_own_allocation_count(void)
+{
+    return emp_own_allocation_count();
+}
+
 emp_result_t emp_test_reset_gpu(void)
 {
     return started ? emp_platform_renderer()->simulate_reset() : EMP_ERROR_NOT_STARTED;
