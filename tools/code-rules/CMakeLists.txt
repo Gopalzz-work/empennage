@@ -38,6 +38,7 @@ set(CMAKE_C_COMPILE_OBJECT
   "<CMAKE_C_COMPILER> <DEFINES> <INCLUDES> <FLAGS> -S -emit-llvm -o <OBJECT> <SOURCE>")
 set(CMAKE_C_CREATE_STATIC_LIBRARY "\"${CMAKE_COMMAND}\" -E touch <TARGET>")
 set(CMAKE_C_LINK_EXECUTABLE "\"${CMAKE_COMMAND}\" -E touch <TARGET>")
+set(CMAKE_C_CREATE_SHARED_MODULE "\"${CMAKE_COMMAND}\" -E touch <TARGET>")
 add_compile_options(-include "${CMAKE_CURRENT_SOURCE_DIR}/vk_result.h")
 # A change of .clang-tidy changes the compile command, and Ninja then checks all files again.
 file(SHA256 "${emp_root}/.clang-tidy" tidy_settings)

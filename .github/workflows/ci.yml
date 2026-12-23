@@ -44,6 +44,50 @@ jobs:
           path: build/*/test-images/
           if-no-files-found: ignore
 
+  # Ubuntu 26.04 has newer versions of the driver and the validation layers than Ubuntu 24.04.
+  vulkan:
+    name: Vulkan with the Mesa software driver
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      # Without this value, Vulkan loads all drivers of Mesa. The drivers for other GPUs have small memory leaks.
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+      # The leak check finds the owner of a memory block only if its library stays in memory.
+      VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash .github/install-linux-packages.sh
+      - run: sudo apt-get install --yes --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      # No other job runs the Vulkan code, thus this one also has the sanitizers.
+      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON
+      - run: cmake --build --preset linux-gcc-asan
+      # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
+      - run: ctest --preset linux-gcc-asan -L vulkan
+      - name: Device report
+        run: ctest --preset linux-gcc-asan -R gpu_device_report -V
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-images-vulkan
+          path: build/*/test-images/
+          if-no-files-found: ignore
+
+  shaders:
+    name: Shaders are equal to their C data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Vulkan SDK is a download of 400 MB. The cache contains only glslc.
+      - id: glslc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/glslc
+          key: glslc-${{ hashFiles('.github/install-glslc.sh') }}
+      - if: steps.glslc.outputs.cache-hit != 'true'
+        run: bash .github/install-glslc.sh build/glslc
+      - run: cmake -D CHECK=ON -D GLSLC=build/glslc/glslc -P tools/shaders/compile.cmake
+
   code-rules:
     name: Code rules (${{ matrix.os }})
     strategy:
