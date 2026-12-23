@@ -54,7 +54,7 @@ The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers.
 
 With the address sanitizer, the leak check also sees the drivers. The `vulkan` job in `.github/workflows/ci.yml` has two environment variables that prevent false alarms.
 
-The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. This command shows the GPU, its driver and its features:
+The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. In a debug build, a draw task that the Vulkan renderer cannot draw is also a failed check, and `draw_unsupported_vulkan` proves this. A release build does not report such a task. This command shows the GPU, its driver and its features:
 
 ```sh
 ctest --preset linux-gcc-debug -R gpu_device_report -V
