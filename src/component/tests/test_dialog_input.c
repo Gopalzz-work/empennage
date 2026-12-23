@@ -3,6 +3,7 @@
 #include "dialog_tools.h"
 
 #include <stddef.h>
+#include <string.h>
 
 typedef struct app {
     unsigned int behind_clicks;
@@ -127,6 +128,31 @@ static void check_escape_without_buttons(void)
     press(LV_KEY_NEXT, 0);
     press(LV_KEY_ESC, 0);
     emp_check(app.selections == 1U && open_dialogs() == 0U, "Escape closes a dialog without a button");
+}
+
+/* The text input uses most keys itself. */
+static void check_text_input(void)
+{
+    app_t app = {0};
+    lv_obj_t *behind = emp_text_input_create(emp_test_screen(), &(emp_text_input_desc_t){.placeholder = "Behind"});
+    press(LV_KEY_NEXT, 0);
+    lv_obj_t *dialog = open_dialog(&app, true);
+    lv_obj_t *input = emp_text_input_create(emp_dialog_content(dialog), &(emp_text_input_desc_t){.placeholder = "Name"});
+    emp_check(behind != NULL && input != NULL && emp_test_run(0) == EMP_OK, "the app creates two text inputs");
+    emp_check(emp_test_text("a") == EMP_OK && emp_text_input_text(behind)[0] == '\0',
+              "a text input behind the dialog gets no text");
+    emp_check(emp_test_click(input) == EMP_OK && emp_test_text("b") == EMP_OK &&
+                  strcmp(emp_text_input_text(input), "b") == 0,
+              "a text input in the dialog gets the text");
+    press(LV_KEY_NEXT, 0);
+    emp_check(!lv_obj_has_state(input, LV_STATE_FOCUSED) && !lv_obj_has_state(behind, LV_STATE_FOCUSED),
+              "Tab moves the focus from the text input to a button of the dialog");
+    emp_check(emp_test_click(input) == EMP_OK, "the user clicks the text input again");
+    press(LV_KEY_ESC, 0);
+    emp_check(app.selections == 1U && open_dialogs() == 0U, "Escape closes the dialog while a text input has the focus");
+    emp_check(emp_test_text("c") == EMP_OK && strcmp(emp_text_input_text(behind), "c") == 0 && has_ring(behind),
+              "the focus returns to the text input behind the dialog");
+    lv_obj_delete(behind);
 }
 
 /* --- Mouse and touch --- */
@@ -276,6 +302,7 @@ int main(void)
     check_tab(EMP_MODIFIER_SHIFT);
     check_keys();
     check_escape_without_buttons();
+    check_text_input();
     check_behind();
     check_click_beside();
     check_open_during_press();
