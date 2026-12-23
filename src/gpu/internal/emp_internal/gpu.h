@@ -186,7 +186,7 @@ emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *sourc
                           emp_gpu_texture_t *destination);
 
 /* Submits the frame. If the target has a window, it also shows the changed areas. A minimized or hidden window shows
- * nothing, does not wait, and returns EMP_OK. After the user makes it visible, it needs a frame that draws all areas. */
+ * nothing, does not wait, and returns EMP_OK. The first frame after the user makes it visible shows all changes. */
 emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count);
 
 /* Returns true if the window shows an older image after the last frame, because the system gave no image for it in time or

@@ -17,7 +17,8 @@ typedef struct system_pixel {
 } system_pixel_t;
 
 /* Reads the image of the window one time and writes the colors of the pixels. The window is not minimized. Returns false
- * after an error. On Windows, each call also causes a "paint" event, thus the app then draws the full window again. */
+ * after an error. On Windows, each call also causes a "paint" event, thus the app then draws the full window again. On X11,
+ * no other window can cover the window. */
 bool system_user_sees(SDL_Window *window, system_pixel_t *pixels, size_t count);
 
 /* The app gets the events of the system when it runs. */

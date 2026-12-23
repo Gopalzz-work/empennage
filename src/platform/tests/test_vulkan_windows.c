@@ -20,6 +20,10 @@ static void check_two_windows(const vulkan_spy_t *spy)
     if (first.window == NULL || second.window == NULL) {
         return;
     }
+    /* An X server without a compositor does not keep the image of a window below a different window. */
+    emp_check(SDL_SetWindowPosition(first.system_window, 100, 100) &&
+                  SDL_SetWindowPosition(second.system_window, 600, 100),
+              "the windows are side by side");
     emp_test_set_color(&second, 1, 0xEC4899);
     emp_check(emp_test_shows(&first) && emp_test_shows(&second), "each window shows its own UI");
     emp_check(spy->open_swapchains == 2U, "each window has its own swapchain");
