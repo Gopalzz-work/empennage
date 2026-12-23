@@ -7,7 +7,6 @@
 #include <emp_internal/memory.h>
 
 enum {
-    FRAMES_IN_FLIGHT = 2,           /* The CPU records one frame while the GPU draws the other frame. */
     INSTANCES_SIZE = 1024 * 1024,   /* bytes of one buffer for instances */
     INSTANCE_BUFFERS_MAX = 8,       /* the buffers of one frame. Most frames need one. */
     INSTANCE_ALIGNMENT = 16         /* bytes. No component of an attribute is larger. */
@@ -22,8 +21,9 @@ typedef struct frame_objects {
 } frame_objects_t;
 
 struct emp_gpu_target {
+    emp_gpu_window_t *window; /* NULL: the display has no window. */
     emp_gpu_image_t image;
-    frame_objects_t frames[FRAMES_IN_FLIGHT];
+    frame_objects_t frames[EMP_GPU_FRAMES_IN_FLIGHT];
     size_t current; /* the index of the frame that the caller records */
     bool in_frame;
     bool in_pass;
@@ -41,15 +41,12 @@ static emp_result_t create_instances(emp_gpu_buffer_t *buffer)
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target)
 {
     *target = NULL;
-    if (window != NULL) {
-        return EMP_ERROR_NOT_SUPPORTED;
-    }
     emp_gpu_target_t *made = emp_alloc_zeroed(1, sizeof(*made));
     if (made == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    emp_result_t result = EMP_OK;
-    for (size_t i = 0; i < FRAMES_IN_FLIGHT && result == EMP_OK; i++) {
+    emp_result_t result = window != NULL ? emp_gpu_window_create(window, &made->window) : EMP_OK;
+    for (size_t i = 0; i < EMP_GPU_FRAMES_IN_FLIGHT && result == EMP_OK; i++) {
         result = emp_gpu_commands_create(&made->frames[i].commands);
         if (result == EMP_OK) {
             result = create_instances(&made->frames[i].instances[0]);
@@ -68,7 +65,8 @@ void emp_gpu_target_destroy(emp_gpu_target_t *target)
     if (target == NULL) {
         return;
     }
-    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
+    emp_gpu_window_destroy(target->window);
+    for (size_t i = 0; i < EMP_GPU_FRAMES_IN_FLIGHT; i++) {
         emp_gpu_commands_destroy(&target->frames[i].commands); /* This waits for the frame. */
         for (size_t j = 0; j < INSTANCE_BUFFERS_MAX; j++) {
             emp_gpu_buffer_destroy(&target->frames[i].instances[j]);
@@ -92,7 +90,7 @@ emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size
 /* Makes the image again for a new size. */
 static emp_result_t replace_image(emp_gpu_target_t *target, uint32_t width, uint32_t height)
 {
-    for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
+    for (size_t i = 0; i < EMP_GPU_FRAMES_IN_FLIGHT; i++) {
         const emp_result_t result = emp_gpu_commands_wait(&target->frames[i].commands);
         if (result != EMP_OK) {
             return result;
@@ -146,18 +144,69 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
     return EMP_OK;
 }
 
+/* Gives the commands to the GPU. With an image of the window, the commands also copy to it, and the window shows it. */
+static emp_result_t submit_frame(emp_gpu_target_t *target, bool has_window_image)
+{
+    emp_gpu_commands_t *commands = &target->frames[target->current].commands;
+    target->current = (target->current + 1U) % EMP_GPU_FRAMES_IN_FLIGHT;
+    if (!has_window_image) {
+        return emp_gpu_commands_submit(commands, (emp_gpu_semaphores_t){0});
+    }
+    const emp_gpu_semaphores_t semaphores = emp_gpu_window_copy(target->window, commands->buffer, &target->image);
+    const emp_result_t result = emp_gpu_commands_submit(commands, semaphores);
+    if (result != EMP_OK) {
+        emp_gpu_window_lose_image(target->window);
+        return result;
+    }
+    return emp_gpu_window_present(target->window);
+}
+
 emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count)
 {
-    /* Only a window needs the changed areas. */
-    (void)changed;
-    (void)changed_count;
     emp_gpu_target_t *target = frame->target;
     emp_assert(target->in_frame && !target->in_pass, "The frame started, and its last pass ended.");
     target->in_frame = false;
     emp_gpu_upload_set_frame(NULL);
-    const emp_result_t result = emp_gpu_commands_submit(&target->frames[target->current].commands);
-    target->current = (target->current + 1U) % FRAMES_IN_FLIGHT;
-    return result;
+    bool has_window_image = false;
+    emp_result_t window_result = EMP_OK;
+    if (target->window != NULL) {
+        emp_gpu_window_add_areas(target->window, changed, changed_count);
+        window_result = emp_gpu_window_acquire(target->window, target->current, &has_window_image);
+    }
+    /* After an error of the window, the image of the target must still get the changes. */
+    const emp_result_t result = submit_frame(target, has_window_image);
+    return result == EMP_OK ? window_result : result;
+}
+
+bool emp_gpu_target_is_behind(const emp_gpu_target_t *target)
+{
+    return target->window != NULL && emp_gpu_window_is_behind(target->window);
+}
+
+emp_result_t emp_gpu_target_show(emp_gpu_target_t *target)
+{
+    emp_assert(!target->in_frame, "The frame ended.");
+    if (target->window == NULL || target->image.image == VK_NULL_HANDLE) {
+        return EMP_OK;
+    }
+    emp_gpu_commands_t *commands = &target->frames[target->current].commands;
+    bool has_window_image = false;
+    emp_result_t result = emp_gpu_commands_wait(commands); /* The GPU then does not use the semaphore of this frame. */
+    if (result == EMP_OK) {
+        result = emp_gpu_window_acquire(target->window, target->current, &has_window_image);
+    }
+    if (result != EMP_OK || !has_window_image) {
+        return result;
+    }
+    result = emp_gpu_upload_submit(); /* The numbers of the submissions must stay in the order of the calls. */
+    if (result == EMP_OK) {
+        result = emp_gpu_commands_begin(commands);
+    }
+    if (result != EMP_OK) {
+        emp_gpu_window_lose_image(target->window);
+        return result;
+    }
+    return submit_frame(target, true);
 }
 
 /* --- Pass --- */

@@ -2,16 +2,19 @@
 
 #include "gpu_private.h"
 
+#include <emp_internal/assert.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <emp_internal/render_driver.h>
+#include <emp_internal/vulkan_surface.h>
 
 #include <stdio.h>
 #include <string.h>
 
 enum {
     DEVICES_MAX = 16,
-    QUEUE_FAMILIES_MAX = 32
+    QUEUE_FAMILIES_MAX = 32,
+    WINDOW_EXTENSIONS_MAX = 8 /* SDL3 needs 2 or 3. */
 };
 
 static const char validation_layer[] = "VK_LAYER_KHRONOS_validation";
@@ -19,6 +22,7 @@ static const char validation_layer[] = "VK_LAYER_KHRONOS_validation";
 static emp_gpu_device_t gpu;
 static emp_renderer_info_t gpu_info;
 static VkDebugUtilsMessengerEXT messenger;
+static bool has_windows; /* The app can open windows of the system. */
 
 /* --- Instance --- */
 
@@ -46,14 +50,20 @@ static bool has_validation_layer(void)
     return found;
 }
 
-static emp_result_t make_instance(bool validation)
+static emp_result_t make_instance(bool validation, const char *const *window_extensions, uint32_t window_extension_count)
 {
     /* The layer examines the barriers between GPU commands only if this setting is on. */
     static const VkBool32 enabled = VK_TRUE;
     static const VkLayerSettingEXT setting = {validation_layer, "validate_sync", VK_LAYER_SETTING_TYPE_BOOL32_EXT, 1,
                                               &enabled};
     static const char *const layers[] = {validation_layer};
-    static const char *const extensions[] = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME, VK_EXT_LAYER_SETTINGS_EXTENSION_NAME};
+    const char *extensions[WINDOW_EXTENSIONS_MAX + 2] = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+                                                         VK_EXT_LAYER_SETTINGS_EXTENSION_NAME};
+    uint32_t extension_count = validation ? 2U : 0U;
+    for (uint32_t i = 0; i < window_extension_count; i++) {
+        extensions[extension_count] = window_extensions[i];
+        extension_count++;
+    }
     const VkLayerSettingsCreateInfoEXT settings = {
         .sType = VK_STRUCTURE_TYPE_LAYER_SETTINGS_CREATE_INFO_EXT,
         .settingCount = 1,
@@ -73,7 +83,7 @@ static emp_result_t make_instance(bool validation)
         .pApplicationInfo = &application,
         .enabledLayerCount = validation ? sizeof(layers) / sizeof(layers[0]) : 0U,
         .ppEnabledLayerNames = layers,
-        .enabledExtensionCount = validation ? sizeof(extensions) / sizeof(extensions[0]) : 0U,
+        .enabledExtensionCount = extension_count,
         .ppEnabledExtensionNames = extensions,
     };
     const VkResult result = emp_vk.CreateInstance(&info, NULL, &gpu.instance);
@@ -86,6 +96,16 @@ static emp_result_t make_instance(bool validation)
 
 static emp_result_t start_instance(bool validation)
 {
+    const char *const *window_extensions = NULL;
+    uint32_t window_extension_count = 0;
+    const emp_result_t window_result = emp_vulkan_window_extensions(&window_extensions, &window_extension_count);
+    if (window_result != EMP_OK) {
+        return window_result;
+    }
+    emp_assert(window_extension_count <= WINDOW_EXTENSIONS_MAX, "SDL3 needs only some extensions.");
+    window_extension_count = window_extension_count < WINDOW_EXTENSIONS_MAX ? window_extension_count
+                                                                            : (uint32_t)WINDOW_EXTENSIONS_MAX;
+    has_windows = window_extension_count > 0U;
     uint32_t version = 0;
     emp_result_t result = emp_gpu_check(emp_vk.EnumerateInstanceVersion(&version), "vkEnumerateInstanceVersion");
     if (result != EMP_OK) {
@@ -100,9 +120,9 @@ static emp_result_t start_instance(bool validation)
     if (validation && !use_layer) {
         emp_log(EMP_LOG_ERROR, EMP_VALIDATION_PREFIX "The layer %s is not installed.", validation_layer);
     }
-    result = make_instance(use_layer);
+    result = make_instance(use_layer, window_extensions, window_extension_count);
     if (result == EMP_OK) {
-        result = emp_gpu_load_instance(gpu.instance, use_layer);
+        result = emp_gpu_load_instance(gpu.instance, use_layer, has_windows);
     }
     if (result == EMP_OK && use_layer) {
         const VkDebugUtilsMessengerCreateInfoEXT info = emp_gpu_messenger_info();
@@ -114,14 +134,38 @@ static emp_result_t start_instance(bool validation)
 
 /* --- Device --- */
 
-/* Returns the first queue family that draws, or QUEUE_FAMILIES_MAX. */
+/* Returns true for a device that can make a swapchain. */
+static bool has_swapchains(VkPhysicalDevice device)
+{
+    uint32_t count = 0;
+    if (emp_gpu_check(emp_vk.EnumerateDeviceExtensionProperties(device, NULL, &count, NULL),
+                      "vkEnumerateDeviceExtensionProperties") != EMP_OK ||
+        count == 0U) {
+        return false;
+    }
+    VkExtensionProperties *extensions = emp_alloc_zeroed(count, sizeof(*extensions));
+    if (extensions == NULL) {
+        return false;
+    }
+    bool found = false;
+    if (emp_gpu_check(emp_vk.EnumerateDeviceExtensionProperties(device, NULL, &count, extensions),
+                      "vkEnumerateDeviceExtensionProperties") == EMP_OK) {
+        for (uint32_t i = 0; i < count && !found; i++) {
+            found = strcmp(extensions[i].extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
+        }
+    }
+    emp_free(extensions);
+    return found;
+}
+
+/* Returns the first queue family that draws and shows images in windows, or QUEUE_FAMILIES_MAX. */
 static uint32_t find_queue_family(VkPhysicalDevice device)
 {
     VkQueueFamilyProperties families[QUEUE_FAMILIES_MAX];
     uint32_t count = QUEUE_FAMILIES_MAX;
     emp_vk.GetPhysicalDeviceQueueFamilyProperties(device, &count, families);
     for (uint32_t i = 0; i < count; i++) {
-        if ((families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0U) {
+        if ((families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) != 0U && emp_vulkan_can_present(gpu.instance, device, i)) {
             return i;
         }
     }
@@ -133,7 +177,8 @@ static unsigned int rate_device(VkPhysicalDevice device)
 {
     VkPhysicalDeviceProperties properties;
     emp_vk.GetPhysicalDeviceProperties(device, &properties);
-    if (properties.apiVersion < VK_API_VERSION_1_3 || find_queue_family(device) == QUEUE_FAMILIES_MAX) {
+    if (properties.apiVersion < VK_API_VERSION_1_3 || find_queue_family(device) == QUEUE_FAMILIES_MAX ||
+        (has_windows && !has_swapchains(device))) {
         return 0;
     }
     switch (properties.deviceType) {
@@ -157,7 +202,8 @@ static void log_unusable_device(VkPhysicalDevice device)
                 properties.deviceName, VK_API_VERSION_MAJOR(properties.apiVersion),
                 VK_API_VERSION_MINOR(properties.apiVersion));
     } else {
-        emp_log(EMP_LOG_ERROR, "The GPU \"%s\" cannot draw.", properties.deviceName);
+        emp_log(EMP_LOG_ERROR, "The GPU \"%s\" cannot %s.", properties.deviceName,
+                has_windows ? "show images in a window" : "draw");
     }
 }
 
@@ -209,6 +255,7 @@ static emp_result_t make_device(void)
         .timelineSemaphore = VK_TRUE,
     };
     const VkPhysicalDeviceFeatures features = {.dualSrcBlend = available.dualSrcBlend};
+    static const char *const extensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     const float priority = 1.0f;
     const VkDeviceQueueCreateInfo queue = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
@@ -221,12 +268,14 @@ static emp_result_t make_device(void)
         .pNext = &features_1_2,
         .queueCreateInfoCount = 1,
         .pQueueCreateInfos = &queue,
+        .enabledExtensionCount = has_windows ? 1U : 0U,
+        .ppEnabledExtensionNames = extensions,
         .pEnabledFeatures = &features,
     };
     emp_result_t result =
         emp_gpu_check(emp_vk.CreateDevice(gpu.physical_device, &info, NULL, &gpu.device), "vkCreateDevice");
     if (result == EMP_OK) {
-        result = emp_gpu_load_device(gpu.device);
+        result = emp_gpu_load_device(gpu.device, has_windows);
     }
     if (result == EMP_OK) {
         emp_vk.GetDeviceQueue(gpu.device, gpu.queue_family, 0, &gpu.queue);

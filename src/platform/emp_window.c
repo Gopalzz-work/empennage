@@ -350,16 +350,9 @@ emp_result_t emp_window_set_title(emp_window_t *window, const char *title)
     return emp_platform_window_system()->set_title(window, title != NULL ? title : "");
 }
 
-void emp_window_pixel_size(const emp_window_t *window, uint32_t *width, uint32_t *height)
-{
-    const bool open = emp_window_is_open(window);
-    *width = open ? (uint32_t)lv_display_get_horizontal_resolution(window->display) : 0U;
-    *height = open ? (uint32_t)lv_display_get_vertical_resolution(window->display) : 0U;
-}
-
 emp_present_mode_t emp_window_present_mode(const emp_window_t *window)
 {
-    return emp_window_is_open(window) ? window->present_mode : EMP_PRESENT_VSYNC;
+    return window->present_mode;
 }
 
 emp_subpixel_t emp_window_pixel_order(const emp_window_t *window)

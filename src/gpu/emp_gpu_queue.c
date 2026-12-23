@@ -51,6 +51,14 @@ emp_result_t emp_gpu_wait(void)
     return wait_for(last_submission);
 }
 
+emp_result_t emp_gpu_queue_wait(void)
+{
+    const emp_result_t result =
+        emp_gpu_check(emp_vk.DeviceWaitIdle(emp_gpu_device()->device), "vkDeviceWaitIdle"); /* There is one queue. */
+    emp_gpu_messages_log();
+    return result;
+}
+
 uint64_t emp_gpu_last_submission(void)
 {
     return last_submission;
@@ -114,7 +122,7 @@ emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands)
     return emp_gpu_check(emp_vk.BeginCommandBuffer(commands->buffer, &info), "vkBeginCommandBuffer");
 }
 
-emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands)
+emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores)
 {
     const emp_result_t result = emp_gpu_check(emp_vk.EndCommandBuffer(commands->buffer), "vkEndCommandBuffer");
     if (result != EMP_OK) {
@@ -124,18 +132,32 @@ emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands)
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
         .commandBuffer = commands->buffer,
     };
-    const VkSemaphoreSubmitInfo signal = {
+    const VkSemaphoreSubmitInfo wait = {
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-        .semaphore = completed,
-        .value = last_submission + 1U,
-        .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+        .semaphore = semaphores.wait,
+        .stageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, /* The GPU draws before the window has a free image. */
+    };
+    const VkSemaphoreSubmitInfo signals[] = {
+        {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+            .semaphore = completed,
+            .value = last_submission + 1U,
+            .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+        },
+        {
+            .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
+            .semaphore = semaphores.signal,
+            .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+        },
     };
     const VkSubmitInfo2 submit = {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+        .waitSemaphoreInfoCount = semaphores.wait != VK_NULL_HANDLE ? 1U : 0U,
+        .pWaitSemaphoreInfos = &wait,
         .commandBufferInfoCount = 1,
         .pCommandBufferInfos = &buffer,
-        .signalSemaphoreInfoCount = 1,
-        .pSignalSemaphoreInfos = &signal,
+        .signalSemaphoreInfoCount = semaphores.signal != VK_NULL_HANDLE ? 2U : 1U,
+        .pSignalSemaphoreInfos = signals,
     };
     const emp_result_t submitted =
         emp_gpu_check(emp_vk.QueueSubmit2(emp_gpu_device()->queue, 1, &submit, VK_NULL_HANDLE), "vkQueueSubmit2");
