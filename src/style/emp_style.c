@@ -15,6 +15,7 @@ typedef struct styled_part {
 } styled_part_t;
 
 static void delete_widget(lv_event_t *event);
+static void change_state(lv_event_t *event);
 static void change_display(lv_event_t *event);
 
 /* --- Parts of a widget --- */
@@ -63,6 +64,12 @@ static styled_part_t *add_part(lv_obj_t *widget, lv_part_t part)
     }
     styled->part = part;
     if (lv_obj_add_event_cb(widget, delete_widget, LV_EVENT_DELETE, styled) == NULL) {
+        emp_free(styled);
+        return NULL;
+    }
+    /* This event is after the first one. A loop that goes backward can then remove both. */
+    if (lv_obj_add_event_cb(widget, change_state, LV_EVENT_STATE_CHANGED, styled) == NULL) {
+        (void)lv_obj_remove_event_cb_with_user_data(widget, delete_widget, styled);
         emp_free(styled);
         return NULL;
     }
@@ -170,6 +177,8 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
 
 static void remove_part(lv_obj_t *widget, styled_part_t *styled)
 {
+    /* LVGL can change the state of a widget while it deletes the widget. */
+    (void)lv_obj_remove_event_cb_with_user_data(widget, change_state, styled);
     if (styled->sheet != NULL) {
         remove_sheet(widget, styled->part, styled->sheet);
         emp_sheet_release(styled->sheet);
@@ -210,6 +219,18 @@ static lv_obj_tree_walk_res_t update_widget(lv_obj_t *widget, void *user_data)
 static void change_display(lv_event_t *event)
 {
     lv_obj_tree_walk(NULL, update_widget, lv_event_get_current_target(event));
+}
+
+/* emp_style_refresh.c describes the reason. */
+static void change_state(lv_event_t *event)
+{
+    lv_obj_t *widget = lv_event_get_current_target_obj(event);
+    const styled_part_t *styled = lv_event_get_user_data(event);
+    const lv_state_t *old_state = lv_event_get_param(event);
+    const unsigned int changed = (unsigned int)*old_state ^ (unsigned int)lv_obj_get_state(widget);
+    if (styled->sheet != NULL && (changed & (unsigned int)styled->sheet->refresh_states) != 0U) {
+        lv_obj_refresh_style(widget, styled->part, LV_STYLE_PROP_ANY);
+    }
 }
 
 static void delete_widget(lv_event_t *event)

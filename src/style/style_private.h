@@ -105,6 +105,7 @@ typedef struct emp_sheet {
     size_t user_count;
     emp_sheet_key_t key;
     emp_text_values_t text; /* what the children inherit */
+    lv_state_t refresh_states; /* the value of emp_sheet_refresh_states */
     size_t block_count;
     emp_sheet_block_t *blocks;
 } emp_sheet_t;
@@ -133,6 +134,12 @@ size_t emp_style_state_list(const emp_sheet_key_t *key, lv_state_t states[EMP_SH
 
 /* Joins the blocks of all styles in the key for one combination of states. */
 void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_values_t *values);
+
+/* --- emp_style_refresh.c --- */
+
+/* Returns the states that change the layout, but for which LVGL calculates no new layout. After a change of one of these
+ * states, the widget needs lv_obj_refresh_style. */
+lv_state_t emp_sheet_refresh_states(const emp_sheet_t *sheet);
 
 /* --- Writers: each one writes the LVGL properties of its fields --- */
 
