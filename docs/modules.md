@@ -106,7 +106,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 4. `emp_style_sheet.c` returns the **sheet** for the key. Widgets with equal keys share a sheet. A sheet has one LVGL style for each combination of states.
 5. For a new sheet, `emp_style_blocks.c` joins the blocks of all styles in the list, and the writers change the result into LVGL properties: `emp_style_space.c`, `emp_style_look.c`, `emp_style_text.c` and `emp_style_layout.c`.
 
-`emp_style_apply_list` does steps 1 and 2 for each style of a list, and the other steps one time. The components use it for their own styles. While `emp_style.c` changes the LVGL styles of a widget, it turns off the refresh of LVGL, and then it refreshes the widget one time. Without these two rules, a button gets approximately 50 refreshes, and 1,000 buttons need four times as long.
+`emp_style_apply_list` does steps 1 and 2 for each style of a list, and the other steps one time. The components use it for their own styles. While `emp_style.c` changes the LVGL styles of a widget, it turns off the refresh of LVGL, and then it refreshes the widget one time. Without these two rules, LVGL refreshes a new button approximately 40 times, and 1,000 buttons need four times as long.
 
 The module joins the fields itself, because one LVGL property can need several fields. For example, `hover = {.weight = EMP_WEIGHT_BOLD}` needs the text size of the base block to find the font.
 
