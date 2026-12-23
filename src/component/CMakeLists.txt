@@ -1,4 +1,15 @@
 emp_add_module(component
   SOURCES
-  DEPENDS core style theme
+    emp_accessibility.c
+    emp_button.c
+    emp_checkbox.c
+    emp_dialog.c
+    emp_label.c
+    emp_select.c
+    emp_slider.c
+    emp_switch.c
+    emp_table.c
+    emp_tabs.c
+    emp_text_input.c
+  DEPENDS core platform style theme
   LIBRARIES lvgl::lvgl)
