@@ -228,7 +228,7 @@ test_checks()
 set(errors "")
 set(build_output "")
 file(GLOB_RECURSE files RELATIVE "${root}"
-  "${root}/src/*.[ch]" "${root}/tests/*.[ch]" "${root}/examples/*.[ch]")
+  "${root}/src/*.[ch]" "${root}/tests/*.[ch]" "${root}/examples/*.[ch]" "${root}/benchmarks/*.[ch]")
 check_goto("${root}" "${files}")
 check_private_lvgl("${root}" "${files}")
 check_build(all "^empennage/")
