@@ -1,6 +1,6 @@
 # Code rules
 
-These rules apply to all Empennage code: `src/`, `tests/` and `examples/`. They do not apply to the dependencies. They are the Power of Ten rules of Gerard Holzmann, adjusted for a UI framework.
+These rules apply to all Empennage code: `src/`, `tests/`, `examples/` and `benchmarks/`. They do not apply to the dependencies. They are the Power of Ten rules of Gerard Holzmann, adjusted for a UI framework.
 
 Run all checks with one command:
 

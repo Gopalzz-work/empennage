@@ -1,0 +1,111 @@
+# Benchmark
+
+The program `empennage_benchmark` measures Empennage and plain LVGL with the same UI. It runs on Windows and Linux and needs a GPU with Vulkan 1.3.
+
+## Run it
+
+```sh
+cmake --preset windows-msvc
+cmake --build --preset windows-msvc-release --target empennage_benchmark
+build/windows-msvc/benchmarks/Release/empennage_benchmark
+```
+
+On Linux, use the preset `linux-gcc-release`. The program is then `build/linux-gcc-release/benchmarks/empennage_benchmark`.
+
+- Use a release build. A debug build refuses to measure.
+- The program opens a window for each run and closes it after some seconds. The window does not take the keyboard focus. Do not minimize it, do not cover it and do not lock the screen.
+- Close other programs. They make the runs slower, also if they only use the CPU.
+- Programs that draw over other windows, for example OBS Studio, add their own Vulkan code. To turn it off, set the environment variable `VK_LOADER_LAYERS_DISABLE=~implicit~`.
+
+| Option | Meaning |
+| --- | --- |
+| `--runs <1 to 20>` | Runs of each version of the UI. The default is 5. |
+| `--frames <1 to 1000>` | Frames of each case in one run. The default is 200. |
+| `--store <file>` | Writes the result to a file |
+| `--compare <file>` | Compares with a stored result. The exit code is 2 after a regression. |
+
+## Find a regression
+
+A stored result is valid only for the computer that made it. Thus the repo contains none, and git ignores the folder `benchmark-results`.
+
+1. Build the old version and store its result:
+
+   ```sh
+   cmake -E make_directory benchmark-results
+   build/windows-msvc/benchmarks/Release/empennage_benchmark --store benchmark-results/baseline.txt
+   ```
+
+2. Build the new version and compare:
+
+   ```sh
+   build/windows-msvc/benchmarks/Release/empennage_benchmark --compare benchmark-results/baseline.txt
+   ```
+
+The comparison stops with an error if the CPU, the GPU, the size of the window or the present mode is different. It shows each other difference, for example a new driver.
+
+The comparison checks the CPU time and the GPU time of a frame, the startup time, the memory, and the time for new buttons. The other values only show where the time goes. Only a value of Empennage is a regression. If plain LVGL is also slower, the cause can be the computer, the renderer or LVGL.
+
+### The limit
+
+Other programs can only make a run slower. Thus the best run changes less than the median of all runs, and the comparison uses the best run.
+
+The **noise** is the difference between the slowest and the fastest run, without the run that is the most different. The **limit** is two times the larger noise of the two results, but not less than 5 percent. An increase of 0.01 ms or 0.01 MB is never a regression, because the clock has steps.
+
+This rule comes from a test with 40 runs of each version on one computer, while other programs used the CPU for a part of the time. We divided the runs of Empennage into eight groups of five and compared each group with each other group. No comparison reported a regression. With one times the noise as the limit, 13 percent of the comparisons did.
+
+If a value is larger than 5 percent but smaller than the limit, the report marks it as **uncertain**. The noise is then too large for a decision. Measure again with fewer programs or more runs.
+
+## What it measures
+
+**UI:** a page with 144 cards in a window of 1920 x 1080 logical pixels. 96 cards are visible, with 1,153 widgets: boxes, labels and buttons. With a display scale above 1, the window has more pixels. The report names its size.
+
+**Two versions:** `scene_empennage.c` uses styles and components of Empennage. `scene_lvgl.c` uses only LVGL: shared styles, no local styles, no LVGL theme, and transitions of LVGL. The test `benchmark_scene` proves that all widgets have the same positions and that the images are equal, also with states and in the dark theme.
+
+Both versions use the event loop, the fonts and the Vulkan renderer of Empennage. Thus the difference is the cost of the styles and the components. It is not a comparison with a different renderer of LVGL. All text is grayscale.
+
+| Case | Change in each frame |
+| --- | --- |
+| Steady UI, no change | Nothing. The value is the CPU time of one step of the event loop, and no frame occurs. |
+| Steady UI, all widgets | Nothing, but all widgets are drawn again |
+| Scroll | The page moves by 8 pixels. |
+| New theme | Light to dark, or dark to light. This case has one tenth of the frames, because it is slow. |
+| State changes | 32 buttons get the hover state, and 32 buttons lose it. Their transitions run at the same time. |
+
+| Value | Meaning |
+| --- | --- |
+| Frames in one second | From the median and from the 99th percentile of the time of a frame. Vertical sync is off. |
+| Frame | The full time of a frame, with all waits |
+| CPU, UI thread | The time that the CPU worked for the UI thread. The next five values are its parts. |
+| Calls of the app, styles | The app changes the UI: the style module, and LVGL updates the styles of the widgets |
+| Events and transitions | The event loop and all timers |
+| Layout | LVGL calculates the positions |
+| Record the frame | LVGL makes the draw tasks, and the renderer writes them into a command buffer |
+| Vulkan driver | The calls that submit, present and wait |
+| CPU, all threads | Also the threads of the driver |
+| GPU | From two timestamps in each command buffer. It includes the copy to the window. |
+| Until the first image | From the start of `main` until the GPU completed the first image. The time that the system needs to load the program is not included. |
+| Private memory | The memory that only this process uses. On Windows, it includes memory of the driver. |
+| 1000 new buttons | The CPU time to create them, and to calculate their first layout |
+
+- Each time is the median and the 99th percentile of the frames of all runs.
+- Each run is a new process, and the two versions take turns.
+- LVGL gets a clock that moves by 16 ms in each frame. Thus each run draws the same images.
+- The program ignores the mouse and the keyboard.
+
+**GPU time:** `vulkan_timer.c` is a small Vulkan library next to the program. It gives all calls to the library of the system, writes the timestamps and measures the calls. Thus the renderer has no code for the benchmark. If the library is missing, or if the GPU has no timestamps, the report shows "not available" for these values.
+
+**Present mode:** the program asks for `EMP_PRESENT_IMMEDIATE`, and the report names the active mode. If the system has only vertical sync, the program stops with an error.
+
+**Privacy:** the report and the stored result name the CPU, the GPU, the driver, the system and the versions. They do not contain the name of the computer or of the user, or a path.
+
+## CI
+
+CI builds the program and runs its tests, but it does not measure. A computer of CI has no GPU, and the program refuses a Vulkan driver that uses the CPU. The tests have the label `benchmark`:
+
+| Test | What it proves |
+| --- | --- |
+| `benchmark_scene` | The two versions look equal and have more than 1,000 visible widgets. |
+| `benchmark_cases` | Each case draws its frames and gives all values. |
+| `benchmark_results` | The median, the noise, the limit and the result file are correct. |
+| `benchmark_vulkan_timer_vulkan` | The Vulkan library measures each frame, and the validation layers report no error. |
+| `benchmark_program` | The program starts. |
