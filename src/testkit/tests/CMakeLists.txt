@@ -1,2 +1,1 @@
-# The tests of the testkit module. Example:
-# emp_add_test(testkit_<subject> MODULE testkit SOURCES test_<subject>.c)
+emp_add_test(testkit_exit_code MODULE testkit SOURCES test_exit_code.c)
