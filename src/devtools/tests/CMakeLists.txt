@@ -1,3 +1,26 @@
+emp_add_test(devtools_inspector_open
+  MODULE devtools
+  SOURCES test_inspector_open.c inspector_view.c
+  LIBRARIES empennage::devtools)
+
+emp_add_test(devtools_inspector_values
+  MODULE devtools
+  SOURCES test_inspector_values.c inspector_view.c
+  LIBRARIES empennage::devtools)
+
+# docs/modules.md names the tickets that add VULKAN to this test.
+emp_add_test(devtools_inspector_image
+  MODULE devtools
+  SOURCES test_inspector_image.c
+  LIBRARIES empennage::devtools)
+
+# The focus group of a window is an internal function.
+emp_add_test(devtools_inspector_untouched
+  MODULE devtools
+  SOURCES test_inspector_untouched.c inspector_view.c
+  INTERNALS platform
+  LIBRARIES empennage::devtools)
+
 # SDL3 only starts a thread.
 emp_add_test(devtools_theme_watch
   MODULE devtools

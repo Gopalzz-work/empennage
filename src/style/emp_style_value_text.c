@@ -137,8 +137,7 @@ static void write_palette_name(uint32_t color, char *text, size_t size)
     }
 }
 
-/* The opacity is a part of the LVGL value, thus the name does not contain it. */
-static void write_color_name(emp_color_t color, char *text, size_t size)
+static void write_color_id(emp_color_t color, char *text, size_t size)
 {
     switch (color.color) {
     case EMP_COLOR_ID_TRANSPARENT:
@@ -160,6 +159,16 @@ static void write_color_name(emp_color_t color, char *text, size_t size)
         (void)snprintf(text, size, "EMP_%s", color_names[color.color - EMP_COLOR_ID_BACKGROUND]);
     } else {
         write_palette_name(color.color, text, size);
+    }
+}
+
+/* The opacity is a part of the LVGL value, thus the name does not contain it. */
+static void write_color_name(emp_color_t color, char *text, size_t size)
+{
+    write_color_id(color, text, size);
+    if (color.mix != 0U) {
+        const size_t length = strlen(text);
+        (void)snprintf(text + length, size - length, ", mix %u %%", (unsigned int)color.mix);
     }
 }
 
