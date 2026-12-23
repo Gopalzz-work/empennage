@@ -565,6 +565,12 @@ void emp_transition_stop_all(void)
     }
 }
 
+lv_style_t *emp_transition_overlay(const lv_obj_t *widget, lv_part_t part)
+{
+    run_t *run = find_run(widget, part);
+    return run != NULL ? &run->overlay : NULL;
+}
+
 emp_result_t emp_transitions_start(void)
 {
     timer_period = DEFAULT_PERIOD;

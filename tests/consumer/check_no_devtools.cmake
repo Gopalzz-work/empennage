@@ -1,4 +1,4 @@
-# An app that does not ask for the devtools gets no code of the theme watch.
+# An app that does not ask for the devtools gets no code of the theme watch and of the inspector.
 #   LIBRARY: the library empennage of the app
 #   APP: the program of the app, which does not call emp_theme_parse
 
@@ -12,7 +12,7 @@ function(check_text file regex is_expected)
 endfunction()
 
 check_text("${LIBRARY}" "emp_theme_set" TRUE)
-check_text("${LIBRARY}" "emp_theme_watch|emp_inspector|emp_file_state|emp_file_read" FALSE)
+check_text("${LIBRARY}" "emp_theme_watch|emp_inspector|emp_style_describe|emp_style_names|emp_file_state|emp_file_read" FALSE)
 
 # The reader of theme files is a part of the library, but the linker adds it only to an app that calls it.
 check_text("${LIBRARY}" "The file ends too early" TRUE)
