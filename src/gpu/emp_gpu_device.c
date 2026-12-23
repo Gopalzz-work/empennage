@@ -272,6 +272,7 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
         result = make_device();
     }
     if (result == EMP_OK) {
+        emp_gpu_memory_start();
         result = emp_gpu_queue_start();
     }
     if (result != EMP_OK) {

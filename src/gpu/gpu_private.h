@@ -5,6 +5,7 @@
 
 #include <emp_internal/gpu.h>
 #include <emp_internal/gpu_heap.h>
+#include <emp_internal/gpu_memory.h>
 
 /* --- Vulkan functions, in emp_gpu_functions.c --- */
 
@@ -47,6 +48,7 @@ typedef struct emp_gpu_functions {
     PFN_vkAllocateMemory AllocateMemory;
     PFN_vkFreeMemory FreeMemory;
     PFN_vkMapMemory MapMemory;
+    PFN_vkInvalidateMappedMemoryRanges InvalidateMappedMemoryRanges;
     PFN_vkCreateBuffer CreateBuffer;
     PFN_vkDestroyBuffer DestroyBuffer;
     PFN_vkGetBufferMemoryRequirements GetBufferMemoryRequirements;
@@ -133,16 +135,14 @@ emp_result_t emp_gpu_wait(void);
 
 /* --- Memory, in emp_gpu_memory.c --- */
 
-typedef enum emp_gpu_memory_kind {
-    EMP_GPU_MEMORY_IMAGE, /* memory of the GPU */
-    EMP_GPU_MEMORY_BUFFER /* memory that the CPU can also read and write */
-} emp_gpu_memory_kind_t;
+/* Reads the memory types of the device. */
+void emp_gpu_memory_start(void);
 
 /* A range of one of the large blocks */
 typedef struct emp_gpu_memory {
     VkDeviceMemory memory; /* VK_NULL_HANDLE: no range */
     VkDeviceSize offset;
-    void *data; /* the address for the CPU, or NULL for the kind EMP_GPU_MEMORY_IMAGE */
+    void *data; /* the address for the CPU. An image does not use it. */
     size_t block;
     emp_gpu_range_t range;
 } emp_gpu_memory_t;
@@ -153,7 +153,10 @@ emp_result_t emp_gpu_memory_take(const VkMemoryRequirements *requirements, emp_g
 /* The GPU must not use the memory. */
 void emp_gpu_memory_release(emp_gpu_memory_t *memory);
 
-/* Gives all blocks back to Vulkan. */
+/* Makes the data that the GPU wrote visible to the CPU. Only a range of the kind EMP_GPU_MEMORY_READ needs it. */
+emp_result_t emp_gpu_memory_invalidate(const emp_gpu_memory_t *memory);
+
+/* Gives all blocks back to Vulkan. A debug build first writes each range that was not released to the log. */
 void emp_gpu_memory_stop(void);
 
 typedef struct emp_gpu_buffer {
@@ -161,7 +164,8 @@ typedef struct emp_gpu_buffer {
     emp_gpu_memory_t memory;
 } emp_gpu_buffer_t;
 
-/* All bytes of buffer must be 0. After an error, the caller also calls emp_gpu_buffer_destroy. */
+/* The CPU writes the buffer. If usage is only VK_BUFFER_USAGE_TRANSFER_DST_BIT, the CPU reads the buffer.
+ * All bytes of buffer must be 0. After an error, the caller also calls emp_gpu_buffer_destroy. */
 emp_result_t emp_gpu_buffer_create(VkDeviceSize size, VkBufferUsageFlags usage, emp_gpu_buffer_t *buffer);
 void emp_gpu_buffer_destroy(emp_gpu_buffer_t *buffer);
 

@@ -6,6 +6,7 @@ emp_add_module(gpu
     emp_gpu_heap.c
     emp_gpu_image.c
     emp_gpu_memory.c
+    emp_gpu_memory_type.c
     emp_gpu_messages.c
     emp_gpu_pipeline.c
     emp_gpu_queue.c

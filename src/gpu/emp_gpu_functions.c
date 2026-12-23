@@ -57,6 +57,7 @@ static const function_entry_t device_functions[] = {
     {"vkAllocateMemory", offsetof(emp_gpu_functions_t, AllocateMemory)},
     {"vkFreeMemory", offsetof(emp_gpu_functions_t, FreeMemory)},
     {"vkMapMemory", offsetof(emp_gpu_functions_t, MapMemory)},
+    {"vkInvalidateMappedMemoryRanges", offsetof(emp_gpu_functions_t, InvalidateMappedMemoryRanges)},
     {"vkCreateBuffer", offsetof(emp_gpu_functions_t, CreateBuffer)},
     {"vkDestroyBuffer", offsetof(emp_gpu_functions_t, DestroyBuffer)},
     {"vkGetBufferMemoryRequirements", offsetof(emp_gpu_functions_t, GetBufferMemoryRequirements)},

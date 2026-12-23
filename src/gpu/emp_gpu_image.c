@@ -147,6 +147,9 @@ emp_result_t emp_gpu_image_read(emp_gpu_image_t *image, void *pixels, size_t siz
         result = emp_gpu_commands_wait(&commands);
     }
     if (result == EMP_OK) {
+        result = emp_gpu_memory_invalidate(&buffer.memory);
+    }
+    if (result == EMP_OK) {
         (void)memcpy(pixels, buffer.memory.data, size);
     }
     emp_gpu_commands_destroy(&commands);

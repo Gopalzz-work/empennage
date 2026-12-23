@@ -7,6 +7,9 @@ if(MSVC)
 endif()
 
 emp_add_test(gpu_heap MODULE gpu SOURCES test_heap.c INTERNALS gpu LIBRARIES Vulkan::Headers)
+emp_add_test(gpu_memory_types MODULE gpu SOURCES test_memory_types.c
+  INTERNALS gpu
+  LIBRARIES lvgl::lvgl Vulkan::Headers)
 emp_add_test(gpu_device_report MODULE gpu SOURCES test_device_report.c VULKAN_ONLY)
 emp_add_test(gpu_validation MODULE gpu SOURCES test_validation.c VULKAN_ONLY
   INTERNALS gpu
