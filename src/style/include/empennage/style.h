@@ -167,7 +167,9 @@ typedef struct emp_style {
  * - The function copies the style, and equal styles share one copy. Thus style can be a local variable.
  * - The widget follows the window width, the display scale, the theme and its states without more calls.
  * Returns EMP_ERROR_INVALID_ARGUMENT if a field has a wrong value. The log then names the style and the field, and the
- * widget does not change. */
+ * widget does not change.
+ * Returns EMP_ERROR_LIMIT_REACHED if this part of the widget has EMP_STYLES_MAX styles. The styles of a component count
+ * also. A style that the widget already has needs no new place. */
 emp_result_t emp_style_apply(lv_obj_t *widget, const emp_style_t *style);
 
 /* As emp_style_apply, for one part of an LVGL widget, for example LV_PART_KNOB of a slider. */
