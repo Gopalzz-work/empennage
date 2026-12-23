@@ -88,6 +88,37 @@ static bool is_valid_size(int32_t width, int32_t height)
     return false;
 }
 
+/* Animations run for the window with the shortest period. */
+static void update_animation_period(void)
+{
+    uint32_t period = 0;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        const uint32_t window_period = windows[i].display != NULL ? windows[i].frame_period : 0U;
+        if (window_period != 0U && (period == 0U || window_period < period)) {
+            period = window_period;
+        }
+    }
+    lv_timer_t *timer = lv_anim_get_timer(); /* NULL: the app selected the vsync mode of LVGL. */
+    if (period != 0U && timer != NULL) {
+        lv_timer_set_period(timer, period);
+    }
+}
+
+void emp_window_set_frame_period(emp_window_t *window, uint32_t milliseconds)
+{
+    if (milliseconds == 0U || milliseconds == window->frame_period) {
+        return;
+    }
+    window->frame_period = milliseconds;
+    lv_timer_t *refresh = lv_display_get_refr_timer(window->display);
+    if (refresh != NULL) { /* The software renderer deletes the timer if it has no memory. */
+        lv_timer_set_period(refresh, milliseconds);
+    }
+    /* LVGL also moves a list below a finger with this timer. */
+    lv_timer_set_period(lv_indev_get_read_timer(window->pointer.device), milliseconds);
+    update_animation_period();
+}
+
 /* Deletes the display and all that belongs to it. */
 static void delete_window(emp_window_t *window)
 {
@@ -97,6 +128,7 @@ static void delete_window(emp_window_t *window)
     lv_display_delete(window->display);
     system->close(window);
     *window = (emp_window_t){0};
+    update_animation_period();
 }
 
 /* Makes the display of a window that the system opened already. */
@@ -125,8 +157,10 @@ static emp_result_t make_display(emp_window_t *window, const emp_window_size_t *
         renderer->remove_display(display);
         lv_display_delete(display);
         window->display = NULL;
+        return result;
     }
-    return result;
+    emp_window_set_frame_period(window, size->frame_period);
+    return EMP_OK;
 }
 
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc)
@@ -172,6 +206,8 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
     }
     *place = (emp_window_t){
         .present_mode = used.present_mode,
+        .min_width = used.min_width,
+        .min_height = used.min_height,
         .on_close = used.on_close,
         .user_data = used.user_data,
     };

@@ -11,6 +11,7 @@ emp_add_module(platform
     emp_platform.c
     emp_post.c
     emp_sdl_clipboard.c
+    emp_sdl_monitor.c
     emp_sdl_window.c
     emp_software_driver.c
     emp_utf8.c

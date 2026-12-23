@@ -1,4 +1,5 @@
-/* The event loop of an idle app waits. A timer or a different thread ends the wait. */
+/* The event loop of an idle app waits. A timer or a different thread ends the wait. An animation runs at the frequency of
+ * the monitor. */
 
 #include "../window_private.h"
 #include "real_window.h"
@@ -23,7 +24,8 @@ enum {
      * each millisecond uses approximately 40 ms. */
     IDLE_CPU_TIME_MAX = 25,
     STEP_TIME_MAX = 10000,
-    WAKE_DELAY = 100
+    WAKE_DELAY = 100,
+    ANIMATION_TIME = 1000
 };
 
 /* Returns the CPU time of all threads of this program in milliseconds. */
@@ -52,14 +54,50 @@ static void count_frame(lv_event_t *event)
     (*frames)++;
 }
 
+static void move_box(void *box, int32_t x)
+{
+    lv_obj_set_x(box, x);
+}
+
+static void check_frame_rate(emp_window_t *window)
+{
+    unsigned int frames = 0;
+    lv_obj_t *screen = emp_window_screen(window);
+    lv_display_t *display = lv_obj_get_display(screen);
+    lv_obj_t *box = lv_obj_create(screen);
+    emp_check(lv_display_add_event_cb(display, count_frame, LV_EVENT_RENDER_READY, &frames) != NULL,
+              "the display accepts a callback");
+    emp_test_run_window(300); /* The window opens and draws its first frame. */
+    lv_anim_t animation;
+    lv_anim_init(&animation);
+    lv_anim_set_var(&animation, box);
+    lv_anim_set_exec_cb(&animation, move_box);
+    lv_anim_set_values(&animation, 0, 1000);
+    lv_anim_set_duration(&animation, 2 * ANIMATION_TIME); /* Each frame has a new position. */
+    emp_check(lv_anim_start(&animation) != NULL, "an animation starts");
+    frames = 0;
+    const uint64_t start_time = SDL_GetTicks();
+    emp_test_run_window(ANIMATION_TIME);
+    const float time = (float)(SDL_GetTicks() - start_time) / 1000.0f;
+    const SDL_DisplayMode *mode = SDL_GetCurrentDisplayMode(SDL_GetPrimaryDisplay());
+    const float frequency = mode != NULL && mode->refresh_rate > 0.0f ? mode->refresh_rate : 60.0f;
+    SDL_Log("The window drew %u frames in %.2f s. The monitor has %.2f Hz.", frames, (double)time, (double)frequency);
+    /* A busy CI computer loses frames. With the default period of LVGL there are 30 frames in one second. */
+    emp_check((float)frames > 40.0f * time, "an animation is smooth");
+    emp_check((float)frames < 1.2f * frequency * time, "the window draws no frames that the monitor does not show");
+    lv_obj_delete(box);
+    (void)lv_display_remove_event_cb_with_user_data(display, count_frame, &frames);
+}
+
 static void check_idle(emp_window_t *window)
 {
     unsigned int frames = 0;
     lv_display_t *display = lv_obj_get_display(emp_window_screen(window));
     emp_check(lv_display_add_event_cb(display, count_frame, LV_EVENT_RENDER_READY, &frames) != NULL,
               "the display accepts a callback");
-    emp_test_run_window(300); /* The window opens and draws its first frame. */
-    emp_check(frames > 0U, "the window draws its first frame");
+    lv_obj_invalidate(emp_window_screen(window));
+    emp_test_run_window(300);
+    emp_check(frames > 0U, "the window draws a change");
 
     frames = 0;
     const uint64_t start_time = SDL_GetTicks();
@@ -108,6 +146,7 @@ int main(void)
     emp_check(emp_window_open(&(emp_window_desc_t){.title = "Empennage idle test", .width = 320, .height = 240},
                               &window) == EMP_OK,
               "a window opens");
+    check_frame_rate(window);
     check_idle(window);
     check_wake();
     emp_check(emp_stop() == EMP_OK, "the app stops");
