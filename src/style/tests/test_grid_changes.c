@@ -38,7 +38,7 @@ static bool is_in_cell(const lv_obj_t *child, int32_t column, int32_t row)
 }
 
 /* Each visible child is in the next cell. */
-static bool is_in_order(lv_obj_t *grid)
+static bool fills_columns(lv_obj_t *grid, int32_t columns)
 {
     bool in_order = true;
     int32_t place = 0;
@@ -46,11 +46,16 @@ static bool is_in_order(lv_obj_t *grid)
     for (int32_t i = 0; i < child_count; i++) {
         const lv_obj_t *child = lv_obj_get_child(grid, i);
         if (!lv_obj_is_hidden(child)) {
-            in_order = in_order && is_in_cell(child, place % 3, place / 3);
+            in_order = in_order && is_in_cell(child, place % columns, place / columns);
             place++;
         }
     }
     return in_order;
+}
+
+static bool is_in_order(lv_obj_t *grid)
+{
+    return fills_columns(grid, 3);
 }
 
 /* --- Changes of the children --- */
@@ -258,6 +263,105 @@ static void check_steady_frames(void)
     lv_obj_delete(grid);
 }
 
+/* --- Window widths and states --- */
+
+static void check_width_block(void)
+{
+    static const emp_style_t wide = {.md = {.col_start = 3}};
+    static const struct {
+        int32_t width;
+        bool has_column;
+    } windows[] = {{768, true}, {767, false}, {1024, true}, {320, false}};
+    lv_obj_t *grid = add_grid(3);
+    lv_obj_t *child = lv_obj_get_child(grid, 1);
+    emp_check(emp_style_apply(child, &wide) == EMP_OK, "the child accepts a width block");
+    run_frame();
+    emp_check(is_in_order(grid), "a small window uses the next cell");
+    for (size_t i = 0; i < sizeof(windows) / sizeof(windows[0]); i++) {
+        emp_check(emp_test_resize(windows[i].width, 240) == EMP_OK, "the window gets a new width");
+        run_frame();
+        if (windows[i].has_column) {
+            emp_check(is_in_cell(child, 2, 0) && is_in_cell(lv_obj_get_child(grid, 2), 0, 1),
+                      "from 768 pixels, the child is in the column of the md block");
+        } else {
+            emp_check(is_in_order(grid), "below 768 pixels, the child is in the next cell again");
+        }
+    }
+    lv_obj_delete(grid);
+}
+
+/* Checks that the cells do not change again while the state stays. */
+static void check_no_more_changes(const uint32_t *changes, const char *name)
+{
+    const uint32_t before = *changes;
+    const uint64_t own = emp_test_own_allocation_count();
+    emp_check(emp_test_run(100) == EMP_OK && *changes == before && emp_test_own_allocation_count() == own, name);
+}
+
+/* The second child has the style. Its hover block selects the third column. */
+static void check_hover_child(const emp_style_t *style, const char *name)
+{
+    lv_obj_t *grid = add_grid(3);
+    lv_obj_t *child = lv_obj_get_child(grid, 1);
+    /* With a size in the style, LVGL always calculates a new layout. */
+    emp_check(emp_style_remove(child, &cell_style) == EMP_OK, "the child has no size in its style");
+    emp_check(emp_style_apply(child, style) == EMP_OK, "the child accepts a hover block");
+    run_frame();
+    uint32_t changes = 0;
+    count_style_changes(grid, &changes);
+    for (int i = 0; i < 2; i++) {
+        changes = 0;
+        lv_obj_add_state(child, LV_STATE_HOVERED);
+        run_frame();
+        emp_check(is_in_cell(child, 2, 0) && is_in_cell(lv_obj_get_child(grid, 2), 0, 1), name);
+        emp_check(changes > 0U && changes < 10U, "a state change writes a small number of cells");
+        check_no_more_changes(&changes, "the hover state does not start more layouts");
+        lv_obj_remove_state(child, LV_STATE_HOVERED);
+        run_frame();
+        emp_check(is_in_order(grid), "the child goes back after the hover state");
+        check_no_more_changes(&changes, "the base state does not start more layouts");
+    }
+    lv_obj_delete(grid);
+}
+
+/* The mouse changes the number of columns. */
+static void check_hover_columns(void)
+{
+    static const emp_style_t narrow = {.hover = {.col_tracks = {10, 10}}};
+    lv_obj_t *grid = add_grid(5);
+    for (int32_t i = 0; i < 5; i++) {
+        lv_obj_set_clickable(lv_obj_get_child(grid, i), false); /* The grid then gets the hover state. */
+    }
+    emp_check(emp_style_apply(grid, &narrow) == EMP_OK, "the grid accepts a hover block");
+    run_frame();
+    uint32_t changes = 0;
+    count_style_changes(grid, &changes);
+    for (int i = 0; i < 2; i++) {
+        changes = 0;
+        emp_check(emp_test_mouse_move(60, 60) == EMP_OK, "the mouse moves to the grid");
+        run_frame();
+        emp_check(lv_obj_has_state(grid, LV_STATE_HOVERED) && fills_columns(grid, 2),
+                  "the hover block of the grid gives two columns");
+        emp_check(changes > 0U && changes < 20U, "a state of the grid writes a small number of cells");
+        check_no_more_changes(&changes, "the hover state of the grid does not start more layouts");
+        emp_check(emp_test_mouse_move(300, 230) == EMP_OK, "the mouse leaves the grid");
+        run_frame();
+        emp_check(is_in_order(grid), "the grid has three columns again");
+        check_no_more_changes(&changes, "the base state of the grid does not start more layouts");
+    }
+    lv_obj_delete(grid);
+}
+
+static void check_states(void)
+{
+    static const emp_style_t plain = {.justify_self = EMP_STRETCH, .self = EMP_STRETCH, .hover = {.col_start = 3}};
+    static const emp_style_t shadow = {.justify_self = EMP_STRETCH, .self = EMP_STRETCH, .shadow = EMP_SHADOW_MD,
+                                       .hover = {.col_start = 3}};
+    check_hover_child(&plain, "the hover block moves the child to its column");
+    check_hover_child(&shadow, "the hover block moves a child with a shadow to its column");
+    check_hover_columns();
+}
+
 /* The placement has a limit of 128 rows. The other children stay in the last row. */
 static void check_row_limit(void)
 {
@@ -298,6 +402,8 @@ static void check_all(void)
     check_app_cells();
     check_first_frame();
     check_steady_frames();
+    check_width_block();
+    check_states();
     check_row_limit();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
 }
