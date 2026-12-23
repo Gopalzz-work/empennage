@@ -12,6 +12,9 @@ emp_add_test(draw_many_images MODULE draw SOURCES test_many_images.c draw_test.c
 emp_add_test(draw_layers MODULE draw SOURCES test_layers.c draw_test.c VULKAN
   INTERNALS gpu
   LIBRARIES Vulkan::Headers)
+emp_add_test(draw_window_layers MODULE draw SOURCES test_window_layers.c draw_test.c image_data.c VULKAN
+  INTERNALS gpu
+  LIBRARIES Vulkan::Headers)
 emp_add_test(draw_blur MODULE draw SOURCES test_blur.c draw_test.c image_data.c VULKAN
   INTERNALS gpu
   LIBRARIES Vulkan::Headers)
