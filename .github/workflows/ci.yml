@@ -36,6 +36,23 @@ jobs:
       - run: cmake --build --preset ${{ matrix.preset }}
       - run: ctest --preset ${{ matrix.preset }}
 
+  code-rules:
+    name: Code rules (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each system checks its own platform code.
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang clang-tidy ninja-build
+      - run: cmake -P tools/code-rules/check.cmake
+
   own-dependencies:
     name: App with its own LVGL and SDL3 (${{ matrix.os }})
     strategy:

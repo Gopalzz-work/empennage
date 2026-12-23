@@ -8,6 +8,7 @@ set(EMP_DEPS_DIR "$ENV{EMP_DEPS_DIR}" CACHE PATH
   "Folder with local copies of the dependencies: lvgl, sdl3, freetype, mimalloc, vulkan_headers")
 
 # Adds the dependency <name> from <repo> on GitHub. The caller sets the options of the dependency first.
+# FetchContent_Declare gets all other arguments.
 function(emp_fetch name repo)
   string(TOUPPER ${name} upper)
   # The old CMake version in some dependencies would ignore the options that the caller set.
@@ -21,7 +22,8 @@ function(emp_fetch name repo)
     URL https://github.com/${repo}/archive/${EMP_PIN_${upper}}.tar.gz
     DOWNLOAD_EXTRACT_TIMESTAMP FALSE
     EXCLUDE_FROM_ALL
-    SYSTEM)
+    SYSTEM
+    ${ARGN})
   FetchContent_MakeAvailable(${name})
 endfunction()
 
