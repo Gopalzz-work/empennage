@@ -7,7 +7,7 @@ This document describes the interfaces between the modules and the reasons for t
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
-| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
@@ -23,7 +23,7 @@ Four points are different from the table in the spec:
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h` and `input.h`.
-- **devtools uses platform** for the key codes and the files.
+- **devtools uses platform** for the key codes, the files and the input.
 
 ## Start and stop
 
@@ -58,6 +58,13 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
 **Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
+
+**Inspector.** `docs/inspector.md` describes what a developer sees.
+
+- **Input:** the inspector sees each input event before LVGL with `emp_platform_set_input_filter`. A key reaches a widget only if the window has a focused widget, and a widget that catches the mouse ends the hover state of the widget below it. The filter receives only the start of a press. The app ignores the end of a press that it does not know, thus both have the same receiver.
+- **Overlay:** it is on the system layer of the display, above the dialogs. It is updated at `LV_EVENT_REFR_START`, before each frame. The selected widget has one more event callback, because the inspector must forget a deleted widget. The callback goes away with the selection.
+- **Source of a value:** `emp_style_describe` writes a mark into the LVGL style of a sheet, reads the widget and restores the value. LVGL sends no event for this. LVGL has no public function that lists the styles of a widget, and only the draw module can use private headers.
+- The code in the style module is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
@@ -116,7 +123,7 @@ Each of these tickets has its own file and one connection point:
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
-| #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
+| #35 Inspector | The table in `emp_style_describe.c` has a line for each final value. A new field needs a line there, and a new name needs one in `emp_style_value_text.c`. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
@@ -166,18 +173,20 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
-| #35 Inspector | `devtools/emp_inspector.c`, `style/emp_style_describe.c` |
+| #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
 Notes for these tickets:
 
 - **Subpixel text (#28):** the key of the glyph texture is font, glyph and format, and each page has one format. `pixel_format` in `emp_glyph_texture.c` selects the Vulkan format of a page. `emp_text_glyph_image` gives 3 bytes for each subpixel, and the gpu module has no texture format with 3 bytes, thus the copy must add a fourth byte. The position of a glyph comes from `left` and `top` of its image, because a subpixel image is wider than a grayscale image. A font that the text module did not make has only grayscale images.
 - **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
-- **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
-- **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
+- **Keys:** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. An app that uses one must handle these keys before the class of LVGL does: add an event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
+- **Enter:** LVGL sends the press and the release as two events. A callback can delete, disable or move the widget at the press. `emp_input.c` then sends no click, and the widget gets `LV_EVENT_PRESS_LOST` if it still exists. Do not use `lv_obj_is_in_widget_tree` or `lv_obj_is_valid` to find a deleted widget: they read its memory. Use an `LV_EVENT_DELETE` callback.
+- **Text input (#14):** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
+- **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first. `emp_internal/utf8.h` of the platform module reads UTF-8 text.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
-- **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. A text input with one line must remove them itself.
+- **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
