@@ -193,7 +193,9 @@ static void end_press(const lv_display_t *display)
 emp_result_t emp_overlay_open(lv_obj_t *overlay, void (*on_dismiss)(lv_obj_t *overlay, void *data), void *data)
 {
     overlay_t *opened = overlay_of(overlay);
-    emp_assert(opened != NULL, "emp_overlay_create made the widget.");
+    if (opened == NULL) {
+        return EMP_ERROR_INVALID_ARGUMENT; /* emp_overlay_create did not make the widget. */
+    }
     opened->on_dismiss = on_dismiss;
     opened->data = data;
     lv_display_t *display = lv_obj_get_display(overlay);
