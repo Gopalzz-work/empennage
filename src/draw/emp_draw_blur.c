@@ -14,16 +14,21 @@
 
 #include <math.h>
 
-enum { BLOCK_SIZE_MAX = 16 };
+enum {
+    BLOCK_SIZE_MAX = 16,
+    BLOCK_COUNT_MAX = 64 /* on each side of a pixel */
+};
 
-static const float blocks_max = 3.0f; /* the largest length of the blur in blocks */
+static const float length_max = 3.0f;    /* in blocks. A blur with a larger length needs larger blocks. */
+static const float lengths_used = 4.6f; /* The weight of a block at a larger distance is less than 0.01. */
 
 /* The input of blur.vert. All lengths are pixels. */
 typedef struct step {
     float area[4];   /* x, y, width and height of the pixels that the step changes */
     float source[4]; /* x, y, width and height of the pixels in the texture that the step reads */
-    float box[4];    /* mix: the center of the rounded box and one half of its size */
-    float values[4]; /* blur: the direction, the size of a block, and the decrease of the weight from block to block
+    float box[4];    /* blur: the number of blocks on each side of a pixel
+                      * mix: the center of the rounded box and one half of its size */
+    float values[4]; /* blur: the direction, the size of a block, and the factor of the weight from block to block
                       * mix: the radius of the corners, and the size of a block */
 } step_t;
 
@@ -99,13 +104,14 @@ static void draw_step(emp_draw_frame_t *frame, const emp_draw_pool_texture_t *ta
 static void blur_copy(emp_draw_frame_t *frame, const emp_draw_pool_texture_t *copy, VkExtent2D size,
                       const emp_draw_pool_texture_t *rows, const VkRect2D *blurred, float block_size, float length)
 {
-    const float decrease = block_size / length;
+    const float factor = expf(-block_size / length);
+    const float count = LV_MIN(ceilf(lengths_used * length / block_size), (float)BLOCK_COUNT_MAX);
     const VkRect2D rows_area = {.extent = blurred->extent};
-    step_t step = {.values = {1.0f, 0.0f, block_size, decrease}};
+    step_t step = {.box = {count}, .values = {1.0f, 0.0f, block_size, factor}};
     write_rectangle(step.source, &(VkRect2D){.extent = size});
     draw_step(frame, rows, &rows_area, copy, &step);
 
-    step = (step_t){.values = {0.0f, 1.0f, 1.0f, decrease}};
+    step = (step_t){.box = {count}, .values = {0.0f, 1.0f, 1.0f, factor}};
     write_rectangle(step.source, &rows_area);
     draw_step(frame, copy, blurred, rows, &step);
 }
@@ -153,7 +159,7 @@ bool emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, cons
     }
     const float length = blur_length(blur);
     uint32_t block_size = 1;
-    while (block_size < BLOCK_SIZE_MAX && length > blocks_max * (float)block_size) {
+    while (block_size < BLOCK_SIZE_MAX && length > length_max * (float)block_size) {
         block_size *= 2U;
     }
 

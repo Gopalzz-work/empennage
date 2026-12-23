@@ -11,7 +11,7 @@ enum {
     ITEM_HEIGHT = 32,
     WIDTH = 320,
     HEIGHT = 240,
-    ITEM_COUNT = 1000
+    ITEM_COUNT = 500
 };
 
 static lv_color_t color_of(int32_t index)
