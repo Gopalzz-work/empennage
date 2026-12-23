@@ -76,24 +76,31 @@ size_t emp_style_state_list(const emp_sheet_key_t *key, lv_state_t states[EMP_SH
     return count;
 }
 
-/* Joins one block of all styles. */
-static void join_block(const emp_sheet_key_t *key, emp_style_block_t block, emp_style_values_t *values)
+bool emp_style_block_applies(const emp_sheet_key_t *key, lv_state_t states, emp_style_block_t block)
 {
-    for (size_t i = 0; i < key->style_count; i++) {
-        emp_style_replace(values, emp_style_get_block(&key->styles[i]->style, block));
+    for (size_t i = 0; i < WIDTH_BLOCK_COUNT; i++) {
+        if (width_blocks[i].block == block) {
+            return i < key->width_blocks;
+        }
     }
+    for (size_t i = 0; i < STATE_BLOCK_COUNT; i++) {
+        if (state_blocks[i].block == block) {
+            return ((unsigned int)states & (unsigned int)state_blocks[i].state) != 0U;
+        }
+    }
+    return true; /* the base block */
 }
 
 void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_values_t *values)
 {
     (void)memset(values, 0, sizeof(*values));
-    join_block(key, EMP_BLOCK_BASE, values);
-    for (size_t i = 0; i < key->width_blocks && i < WIDTH_BLOCK_COUNT; i++) {
-        join_block(key, width_blocks[i].block, values);
-    }
-    for (size_t i = 0; i < STATE_BLOCK_COUNT; i++) {
-        if (((unsigned int)states & (unsigned int)state_blocks[i].state) != 0U) {
-            join_block(key, state_blocks[i].block, values);
+    /* emp_style_block_t has the order of the spec. */
+    for (int block = EMP_BLOCK_BASE; block < EMP_STYLE_BLOCK_COUNT; block++) {
+        if (!emp_style_block_applies(key, states, (emp_style_block_t)block)) {
+            continue;
+        }
+        for (size_t i = 0; i < key->style_count; i++) {
+            emp_style_replace(values, emp_style_get_block(&key->styles[i]->style, (emp_style_block_t)block));
         }
     }
 }

@@ -4,9 +4,11 @@
 #define EMP_INTERNAL_STYLE_H
 
 #include <empennage/core.h>
+#include <empennage/limits.h>
 #include <empennage/style.h>
 #include <empennage/tokens.h>
 #include <lvgl.h>
+#include <stdbool.h>
 #include <stddef.h>
 
 /* Prepares the module. The tokens have no values until emp_style_set_tokens. Only emp_start calls it. */
@@ -30,17 +32,45 @@ typedef enum emp_style_block {
     EMP_BLOCK_DISABLED
 } emp_style_block_t;
 
-/* One final value of a widget, for the inspector. */
+/* --- For the inspector. These functions are in the library only if EMP_BUILD_DEVTOOLS is on. --- */
+
+/* Who supplied a value */
+typedef enum emp_style_source {
+    EMP_SOURCE_STYLE, /* a style of Empennage */
+    EMP_SOURCE_LOCAL, /* a local LVGL style, for example from lv_obj_set_style_pad_top */
+    EMP_SOURCE_LVGL   /* the LVGL theme, the class of the widget, or an LVGL style that the app added */
+} emp_style_source_t;
+
+/* One final value of a widget. field, source, inherited, changing and value are always valid.
+ * EMP_SOURCE_STYLE: style and block are also valid. For an inherited value, they name the style and the block of the
+ * parent.
+ * EMP_SOURCE_LOCAL and EMP_SOURCE_LVGL: style is an empty text, and block is EMP_BLOCK_BASE. Do not show them. */
 typedef struct emp_style_fact {
-    const char *field;       /* the name of the field in emp_style_t */
-    const char *style;       /* the name of the style that supplied the value, or an empty text */
-    emp_style_block_t block; /* the block that supplied the value */
-    char value[64];          /* the value as text, for example "4 steps, 16 px" */
+    const char *field;         /* the name of the field in emp_style_t. A field for one side is the result of the fields
+                                * for more sides, for example pad_t of pad. If Empennage has no field, it is the name of
+                                * the LVGL property, for example bg_opa. */
+    const char *style;         /* the name of the style, or "(no name)" */
+    emp_style_source_t source;
+    emp_style_block_t block;
+    bool inherited;            /* The value comes from a parent. */
+    bool changing;             /* A transition runs. value is the value on the screen, and the source supplied the end
+                                * of the transition. */
+    char value[64];            /* the value as text, for example "4 steps, 16 px". Pixels are logical pixels. */
 } emp_style_fact_t;
 
-/* Writes the fields that are set on this part of the widget at this time. It does not change the widget. count receives
- * the number of facts. Returns EMP_ERROR_LIMIT_REACHED if it is larger than capacity. */
+/* Writes the final values of this part of the widget at this time, in the order of the fields in emp_style_t. A value
+ * that nothing supplied is not a fact. A part that is not LV_PART_MAIN has no facts for inherited values. The function
+ * does not change the widget. count receives the number of facts. Returns EMP_ERROR_LIMIT_REACHED if it is larger than
+ * capacity. The texts are valid until the next change of the styles.
+ *
+ * LVGL does not tell which one of its own styles supplied a value. If two of them have the same value, the source can
+ * be the weaker one, and inherited can be true for a value that the widget has itself. A style of Empennage is always
+ * exact. */
 emp_result_t emp_style_describe(const lv_obj_t *widget, lv_part_t part, emp_style_fact_t *facts, size_t capacity,
                                 size_t *count);
+
+/* Writes the names of the styles that the app applied to this part, the strongest one last. No name is NULL: a style
+ * without a name has the text "(no name)". count receives 0 if the part has no style of Empennage. */
+emp_result_t emp_style_names(const lv_obj_t *widget, lv_part_t part, const char *names[EMP_STYLES_MAX], size_t *count);
 
 #endif

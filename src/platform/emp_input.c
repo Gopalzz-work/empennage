@@ -79,6 +79,14 @@ static void press_mouse(emp_pointer_t *pointer, bool pressed)
     }
 }
 
+static void add_other_finger(emp_pointer_t *pointer, uint64_t finger)
+{
+    if (pointer->other_finger_count < EMP_FINGERS_MAX) {
+        pointer->other_fingers[pointer->other_finger_count] = finger;
+        pointer->other_finger_count++;
+    }
+}
+
 /* Remembers a finger that has no effect, or forgets it when it leaves the screen. Returns true if the finger was known
  * already. */
 static bool track_other_finger(emp_pointer_t *pointer, uint64_t finger, bool pressed)
@@ -93,9 +101,8 @@ static bool track_other_finger(emp_pointer_t *pointer, uint64_t finger, bool pre
         }
     }
     const bool is_busy = pointer->has_finger || pointer->pressed;
-    if (pressed && is_busy && pointer->other_finger_count < EMP_FINGERS_MAX) {
-        pointer->other_fingers[pointer->other_finger_count] = finger;
-        pointer->other_finger_count++;
+    if (pressed && is_busy) {
+        add_other_finger(pointer, finger);
     }
     return is_busy;
 }
@@ -328,6 +335,51 @@ static void type_text(emp_window_t *window, const char *text)
     }
 }
 
+/* --- Input filter --- */
+
+static emp_input_filter_fn_t input_filter;
+
+void emp_platform_set_input_filter(emp_input_filter_fn_t filter)
+{
+    input_filter = filter;
+}
+
+/* Returns true for the finger that is the pointer, and for a finger that has no effect. */
+static bool is_known_finger(const emp_pointer_t *pointer, uint64_t finger)
+{
+    bool is_known = pointer->has_finger && pointer->finger == finger;
+    for (uint32_t i = 0; i < pointer->other_finger_count && !is_known; i++) {
+        is_known = pointer->other_fingers[i] == finger;
+    }
+    return is_known;
+}
+
+/* Returns true if the filter keeps the event. If the app does not know the start of a press, the release has no effect:
+ * press_mouse, touch and release_enter ignore it. Thus the filter needs only the start. */
+static bool is_kept(emp_window_t *window, const emp_input_t *input)
+{
+    emp_pointer_t *pointer = &window->pointer;
+    switch (input->kind) {
+    case EMP_INPUT_MOUSE_MOVE:
+    case EMP_INPUT_MOUSE_LEAVE:
+        return input_filter(window, input) && !pointer->pressed;
+    case EMP_INPUT_MOUSE_BUTTON:
+    case EMP_INPUT_KEY:
+        return input->pressed && input_filter(window, input);
+    case EMP_INPUT_MOUSE_WHEEL:
+    case EMP_INPUT_TEXT:
+        return input_filter(window, input);
+    case EMP_INPUT_TOUCH:
+        if (!input->pressed || is_known_finger(pointer, input->contact) || !input_filter(window, input)) {
+            return false;
+        }
+        add_other_finger(pointer, input->contact); /* The next events of this finger have no effect on the app. */
+        return true;
+    default:
+        return false;
+    }
+}
+
 /* --- Events --- */
 
 static void request_close(emp_window_t *window)
@@ -400,7 +452,10 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
     lv_display_t *outer_display = lv_display_get_default();
     lv_display_set_default(window->display);
     emp_windows_begin_callbacks();
-    const emp_result_t result = handle_input(window, input);
+    emp_result_t result = EMP_OK;
+    if (input_filter == NULL || (!is_kept(window, input) && !window->closing)) {
+        result = handle_input(window, input);
+    }
     lv_display_set_default(outer_display);
     emp_windows_end_callbacks();
     current_modifiers = outer_modifiers;
