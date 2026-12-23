@@ -19,6 +19,12 @@ enum {
 static emp_window_t windows[EMP_WINDOWS_MAX];
 static unsigned int callback_depth;
 static bool stopping; /* All windows close, and no new window can open. */
+static emp_display_setup_fn_t display_setup;
+
+void emp_platform_set_display_setup(emp_display_setup_fn_t setup)
+{
+    display_setup = setup;
+}
 
 bool emp_window_is_open(const emp_window_t *window)
 {
@@ -158,6 +164,9 @@ static emp_result_t make_display(emp_window_t *window, const emp_window_size_t *
         lv_display_delete(display);
         window->display = NULL;
         return result;
+    }
+    if (display_setup != NULL) {
+        display_setup(display);
     }
     emp_window_set_frame_period(window, size->frame_period);
     return EMP_OK;
