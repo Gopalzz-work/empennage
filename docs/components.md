@@ -15,6 +15,8 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_accessibility.c` | Role and name |
 | `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
 | `emp_table.c`, `emp_table_rows.c`, `emp_table_text.c`, `table_private.h` | Only for the table. See "The table". |
+| `emp_select.c`, `emp_select_list.c`, `emp_select_search.c`, `select_private.h` | Only for the select. See "The select". |
+| `row_height_private.h` | The largest height of a row in a list that scrolls. The table and the select use it. |
 | `component_private.h` | Also has the sizes: `EMP_CONTROL_SM`, `EMP_CONTROL_MD`, `EMP_CONTROL_LG`, `EMP_TARGET_MIN` |
 
 ## 1. Describe the component
@@ -165,6 +167,8 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 
 - **Order:** the newest overlay of a window is above all others, and only it gets input. The app can delete the overlays in each order.
 - **Owner:** LVGL deletes the overlay together with its owner. If your component keeps a pointer to the overlay, set it to NULL in an `LV_EVENT_DELETE` callback of the overlay.
+- **Owner in its own event:** `emp_overlay_create` adds a callback to the owner. LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. If your component opens the overlay in its own event, use one of its children as the owner, and delete the overlay in `.release`. `emp_select_list.c` shows how.
+- **Tab:** LVGL sends no `LV_EVENT_KEY` for Tab. To close an overlay with Tab, put the overlay itself into its Tab order and close it in `LV_EVENT_FOCUSED`. `emp_select_list.c` shows how.
 - **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
 - **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.
 - The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
@@ -208,6 +212,14 @@ The table is different from the other components, because it must show many rows
 - **Texts:** LVGL reads a text until the end of the frame. The table changes its texts only for a scroll, a new size or `emp_table_update`, and never while LVGL draws.
 - **Row height:** it follows the font, the theme and the display scale. The height of all rows is 500,000,000 display pixels or less, because LVGL has special values above 536,870,911. If a very large font needs more, the rows are lower. The built-in styles never need this: `EMP_TABLE_ROWS_MAX` rows with 44 logical pixels and a display scale of 8 need 352,000,000.
 - **Not supported:** scrolling to the side, widgets in a cell, and a height of `EMP_FIT`.
+
+## The select
+
+- **Rows:** the open list shows 10 items or fewer at the same time, and it has 12 row widgets or fewer. A row that leaves the visible area gets the item that enters it, as in the table. With a widget for each of 10,000 items, a release build needed 15 seconds to make the widgets and 45 seconds for the first frame. With 12 row widgets, the list opens in 2 ms.
+- **Texts:** a row has a label of LVGL, which cuts a long text with dots. Thus LVGL allocates memory for the text of a row that enters the visible area. Empennage allocates nothing.
+- **Place:** before each frame, the list compares its place with the place of the select, the window and the display scale. Thus it follows a container that scrolls. It is below the select. If it does not fit there and there is more space above, it is above. If both sides have space for less than three rows, it covers the select.
+- **Font:** the list copies the font fields of the select before each frame.
+- **Choice:** the select gets a choice of the user in `LV_EVENT_READY` with two callbacks. The first one changes the value and closes the list. The second one calls the app. The focus returns while the list closes, and the app can delete the select there. LVGL then does not call the second callback.
 
 ## Change the color of a component in an app
 

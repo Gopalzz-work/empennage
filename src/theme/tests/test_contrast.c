@@ -46,6 +46,9 @@ static const color_pair_t text_pairs[] = {
     /* The rows of a table */
     {"foreground on accent, hover", EMP_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
     {"foreground on accent, pressed", EMP_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
+    /* The open list of a select */
+    {"popover_foreground on accent, hover", EMP_POPOVER_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 5}},
+    {"popover_foreground on accent, pressed", EMP_POPOVER_FOREGROUND, {.color = EMP_COLOR_ID_ACCENT, .mix = 15}},
     {"foreground on selection, hover", EMP_FOREGROUND, {.color = EMP_COLOR_ID_SELECTION, .mix = 5}},
     {"foreground on selection, pressed", EMP_FOREGROUND, {.color = EMP_COLOR_ID_SELECTION, .mix = 15}},
     /* An error message is text. */

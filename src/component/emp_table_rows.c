@@ -1,6 +1,7 @@
 /* The rows of a table. Only the visible rows have widgets. When the user scrolls, a widget that leaves the visible area gets
  * the content of a row that enters it. */
 
+#include "row_height_private.h"
 #include "table_private.h"
 
 #include <emp_internal/log.h>
@@ -8,11 +9,6 @@
 #include <emp_internal/style.h>
 
 #include <string.h>
-
-/* LVGL has special values above LV_COORD_MAX, which is 536,870,911. This limit is smaller, because the position of the
- * table in its window is a part of the coordinates also. With EMP_TABLE_ROWS_MAX rows, a row can have 500 display pixels.
- * The highest row of the built-in styles has 352: 44 logical pixels at a display scale of 8. */
-enum { CONTENT_HEIGHT_MAX = 500000000 };
 
 /* A widget changes its row while the user scrolls, thus a transition would show the color of a different row. */
 static const emp_style_t row_style = {
@@ -184,7 +180,7 @@ emp_result_t emp_table_add_rows(emp_table_t *table, uint32_t count)
 
 int32_t emp_table_row_height_max(const emp_table_t *table)
 {
-    return CONTENT_HEIGHT_MAX / (int32_t)LV_MAX(table->row_count, 1U);
+    return emp_row_height_max(table->row_count);
 }
 
 int32_t emp_table_content_height(const emp_table_t *table)
