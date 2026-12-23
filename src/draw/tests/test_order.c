@@ -140,7 +140,7 @@ static void draw_layer(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     lv_draw_image_dsc_t image;
     lv_draw_image_dsc_init(&image);
     image.src = child;
-    image.opa = LV_OPA_70;
+    image.opa = LV_OPA_50;
     lv_draw_layer(layer, &image, area);
 }
 
@@ -149,7 +149,7 @@ static void draw_blur(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     (void)index;
     lv_draw_blur_dsc_t blur;
     lv_draw_blur_dsc_init(&blur);
-    blur.blur_radius = 2;
+    blur.blur_radius = 1;
     blur.corner_radius = 12;
     lv_draw_blur(layer, &blur, area);
 }

@@ -50,6 +50,7 @@ static lv_obj_t *add_glass(lv_obj_t *parent, int32_t x, int32_t y, int32_t blur,
     return glass;
 }
 
+/* LVGL blurs the full area of a backdrop, also outside the round corners. */
 static void check_backdrop(void)
 {
     static const int32_t blurs[] = {1, 5, 12, 60};
@@ -66,7 +67,7 @@ static void check_backdrop(void)
     lv_obj_set_style_bg_opa(layer, LV_OPA_TRANSP, 0);
     lv_obj_set_style_opa_layered(layer, LV_OPA_80, 0);
     (void)add_box(layer, 20, 20, 60, 50, PINK);
-    (void)add_glass(layer, 44, 14, 20, 20);
+    (void)add_glass(layer, 44, 14, 5, 20);
 
     /* A window edge cuts this widget. */
     (void)add_glass(screen, 280, 200, 12, 20);

@@ -1,8 +1,7 @@
 emp_add_test(style_values MODULE style SOURCES test_style_values.c)
 emp_add_test(style_apply MODULE style SOURCES test_apply.c)
 emp_add_test(style_images MODULE style SOURCES test_images.c image_test.c VULKAN)
-# docs/modules.md names the ticket that adds VULKAN to this test.
-emp_add_test(style_layer_images MODULE style SOURCES test_layer_images.c image_test.c)
+emp_add_test(style_layer_images MODULE style SOURCES test_layer_images.c image_test.c VULKAN)
 emp_add_test(style_text_image MODULE style SOURCES test_text_image.c image_test.c VULKAN)
 emp_add_test(style_grid_changes MODULE style SOURCES test_grid_changes.c layout_check.c)
 emp_add_test(style_layout_flex MODULE style SOURCES test_layout_flex.c layout_check.c)
@@ -12,7 +11,7 @@ emp_add_test(style_layout_size MODULE style SOURCES test_layout_size.c layout_ch
 emp_add_test(style_memory MODULE style SOURCES test_memory.c)
 emp_add_test(style_tailwind_values MODULE style SOURCES test_tailwind_values.c)
 emp_add_test(style_wrong_values MODULE style SOURCES test_wrong_values.c)
-emp_add_test(style_states MODULE style SOURCES test_states.c)
+emp_add_test(style_states MODULE style SOURCES test_states.c VULKAN)
 emp_add_test(style_widths MODULE style SOURCES test_widths.c)
 emp_add_test(style_reduced_motion MODULE style SOURCES test_reduced_motion.c transition_check.c)
 emp_add_test(style_transition_changes

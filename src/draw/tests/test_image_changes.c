@@ -138,6 +138,41 @@ static void check_canvas(void)
     emp_check_image("image_blue");
 }
 
+/* The app draws into the canvas with the functions of LVGL, and it can then read the pixels. */
+static void check_canvas_drawing(void)
+{
+    static uint8_t pixels[IMAGE_WIDTH * IMAGE_HEIGHT * 4];
+    const lv_area_t full = {0, 0, IMAGE_WIDTH - 1, IMAGE_HEIGHT - 1};
+    const lv_area_t box = {4, 4, 23, 17};
+    lv_obj_clean(emp_test_screen());
+    lv_obj_t *canvas = lv_canvas_create(emp_test_screen());
+    lv_canvas_set_buffer(canvas, pixels, IMAGE_WIDTH, IMAGE_HEIGHT, LV_COLOR_FORMAT_XRGB8888);
+    lv_obj_center(canvas);
+
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    rect.bg_color = lv_color_hex(RED);
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    lv_draw_rect(&layer, &rect, &full);
+    lv_layer_t *child = lv_draw_layer_create(&layer, LV_COLOR_FORMAT_ARGB8888, &box);
+    emp_check(child != NULL, "LVGL makes a layer");
+    rect.bg_color = lv_color_hex(BLUE);
+    rect.radius = 6;
+    lv_draw_rect(child, &rect, &box);
+    lv_draw_image_dsc_t image;
+    lv_draw_image_dsc_init(&image);
+    image.src = child;
+    image.opa = LV_OPA_50;
+    lv_draw_layer(&layer, &image, &box);
+    lv_canvas_finish_layer(canvas, &layer);
+
+    const lv_color32_t color = lv_canvas_get_px(canvas, 1, 1);
+    emp_check(lv_color_eq(lv_color_make(color.red, color.green, color.blue), lv_color_hex(RED)),
+              "the memory of the canvas has the pixels");
+    emp_check_image("image_canvas");
+}
+
 static void check_draw_buffer(void)
 {
     lv_draw_buf_t *buffer = lv_draw_buf_create(IMAGE_WIDTH, IMAGE_HEIGHT, LV_COLOR_FORMAT_ARGB8888, LV_STRIDE_AUTO);
@@ -216,6 +251,7 @@ int main(void)
     check_other_image(&data);
     check_file();
     check_canvas();
+    check_canvas_drawing();
     check_draw_buffer();
     return stop_test();
 }

@@ -1,4 +1,5 @@
-/* Layers: opacity of a widget with its children, round corners that cut the children, rotation and scale. */
+/* Layers: opacity of a widget with its children, round corners that cut the children, rotation and scale, and text in
+ * these widgets. */
 
 #include "draw_test.h"
 
@@ -135,6 +136,46 @@ static void check_transforms(void)
     emp_check_image("layers_turned");
 }
 
+/* --- Text --- */
+
+static lv_obj_t *add_label(lv_obj_t *parent, int32_t x, int32_t y, const char *text)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    lv_obj_remove_style_all(label);
+    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    lv_obj_set_pos(label, x, y);
+    lv_label_set_text(label, text);
+    return label;
+}
+
+/* The renderer makes the image of a glyph at its first use. This stops the pass of the layer and resumes it. The parts
+ * of the layer before and after the text must stay visible. */
+static void check_text(void)
+{
+    lv_obj_t *screen = clear_screen();
+    lv_obj_t *transparent = add_group(screen, 200, 30);
+    lv_obj_set_style_opa_layered(transparent, LV_OPA_70, 0);
+    (void)add_label(transparent, 4, 24, "Opacity");
+    (void)add_box(transparent, 60, 4, 16, 16, YELLOW);
+
+    lv_obj_t *turned = add_group(screen, 60, 130);
+    lv_obj_set_style_transform_rotation(turned, 200, 0);
+    (void)add_label(turned, 4, 24, "Rotation");
+
+    /* The clip area cuts the text on each side. The clipped box is in a layer. */
+    lv_obj_t *group = add_box(screen, 180, 120, 130, 100, DARK);
+    lv_obj_set_style_opa_layered(group, LV_OPA_80, 0);
+    lv_obj_t *clipped = add_clipped_box(group, 20, 10, 30, LV_OPA_50);
+    lv_obj_t *lines = add_label(clipped, -6, -4, "Round clip\nRound clip\nRound clip\nRound clip\nRound clip");
+    lv_obj_set_style_text_line_space(lines, 4, 0);
+    emp_check_image("layers_text");
+
+    lv_obj_t *label = add_label(transparent, 6, 42, "");
+    emp_check(emp_test_run(0) == EMP_OK, "the app draws an empty label");
+    lv_label_set_text(label, "New: 12345");
+    emp_check_image("layers_new_glyphs");
+}
+
 /* LVGL draws only a part of a layer again. The image must stay equal. */
 static void check_parts(void)
 {
@@ -171,6 +212,8 @@ int main(void)
     check_steady();
     check_parts();
     check_transforms();
+    check_steady();
+    check_text();
     check_steady();
     return stop_test();
 }
