@@ -8,6 +8,7 @@ enum {
     VISIBLE = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
     COHERENT = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
     CACHED = VK_MEMORY_PROPERTY_HOST_CACHED_BIT,
+    AMD_COHERENT = VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD,
     NO_TYPE = 99
 };
 
@@ -19,7 +20,7 @@ static const VkPhysicalDeviceMemoryProperties own_memory = {
                     {LOCAL | VISIBLE | COHERENT, 0},
                     {VISIBLE | COHERENT | CACHED, 1},
                     /* A program can use this type only after it enables a feature of the device. */
-                    {LOCAL | VISIBLE | COHERENT | CACHED | VK_MEMORY_PROPERTY_DEVICE_COHERENT_BIT_AMD, 0}},
+                    {LOCAL | VISIBLE | COHERENT | CACHED | AMD_COHERENT, 0}},
 };
 
 /* A GPU that shares the memory with the CPU. The cached type is not coherent, as on many ARM computers. */

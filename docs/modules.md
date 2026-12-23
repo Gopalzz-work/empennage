@@ -8,7 +8,7 @@ This document describes the interfaces between the modules and the reasons for t
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h` |
-| gpu | core, platform | none | `gpu.h`, `gpu_heap.h` |
+| gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
@@ -87,6 +87,23 @@ Each of these tickets has its own file and one connection point:
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
+## Inside the gpu module
+
+**Memory.** All Vulkan memory comes from `emp_gpu_memory.c`. It allocates blocks of 64 MB, and `gpu_heap.h` divides each block. A larger object gets its own block. Images and buffers share a block if they use the same memory type, and the heap keeps the distance of `bufferImageGranularity` between them. At the stop, a debug build writes each range that was not released to the log and then has a failed assertion.
+
+**Memory types.** `gpu_memory.h` has one rule for each kind of memory: images, buffers that the CPU writes, and buffers that the CPU reads. A GPU that shares its memory with the CPU uses the same rules. It also uses a staging buffer for a texture. A direct write of the CPU into the image is a second code path. Add it only if a measurement shows that the copy is too slow.
+
+**Order of the work.** The GPU does the work in the order of the calls. `emp_gpu_upload.c` records the work for textures into the active frame. Without an active frame, it uses its own commands, and the GPU gets them before the next frame. For this reason only one frame is active at a time.
+
+**Textures.** Between two functions, a texture with content is always ready for a fragment shader. A pass cannot change the state of a texture, thus `emp_gpu_bind` needs this. Each texture has its own descriptor set from the time of its creation, and a steady frame allocates none. A destroyed texture stays in a list until the GPU completed the last submission that can use it. `emp_gpu_frame_begin`, `emp_gpu_texture_create` and `emp_gpu_texture_destroy` look at this list. An app without a new frame thus keeps this memory until its next frame.
+
+| Limit | Value |
+| --- | --- |
+| Blocks | 32 |
+| Ranges in one block | 1024 |
+| Textures | 1024. Small images must share a texture. |
+| Staging buffers in use | 64. Uploads up to 1 MB share a buffer, and a larger upload has its own. |
+
 ## Who changes which file
 
 A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
@@ -104,7 +121,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
-| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_texture.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
+| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
 | #26 Fonts | `text` |
 | #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
@@ -125,6 +142,6 @@ Notes for these tickets:
 - **Messages (#21):** `wake` of `emp_window_system_t` is the only way to wake the event loop from a different thread. `emp_platform_step` must handle the messages after `handle_events` and before the LVGL timers.
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period is `LV_DEF_REFR_PERIOD`, 33 ms by default.
-- **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
+- **GPU memory:** see "Inside the gpu module".
 - **Draw unit (#24):** the unit takes each draw task, but it draws only a fill without a radius and without a gradient. `emp_draw_box.c` collects boxes and draws them with one command. A second pipeline must call `emp_draw_boxes_flush` first, so that the order of overlapping items does not change. `emp_draw_unit.c` is the only file that includes a private LVGL header. After version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). A draw unit there has one function for each shape, with a layer, a clip area, a descriptor and an area. Thus the CI job for the newest LVGL code cannot compile this file. Give the functions of the shapes the same arguments, so that a later version changes only this file.
 - **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.

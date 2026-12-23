@@ -11,5 +11,6 @@ emp_add_module(gpu
     emp_gpu_pipeline.c
     emp_gpu_queue.c
     emp_gpu_texture.c
+    emp_gpu_upload.c
   DEPENDS core platform
   LIBRARIES lvgl::lvgl Vulkan::Headers)

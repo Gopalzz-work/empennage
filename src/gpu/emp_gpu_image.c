@@ -10,6 +10,21 @@ static const VkImageSubresourceRange full_image = {
     .layerCount = 1,
 };
 
+uint32_t emp_gpu_pixel_size(VkFormat format)
+{
+    switch (format) {
+    case VK_FORMAT_R8_UNORM:
+        return 1;
+    case VK_FORMAT_R8G8_UNORM:
+        return 2;
+    case VK_FORMAT_R8G8B8A8_UNORM:
+    case VK_FORMAT_B8G8R8A8_UNORM:
+        return 4;
+    default:
+        return 0;
+    }
+}
+
 static emp_result_t bind_memory(emp_gpu_image_t *image)
 {
     const VkDevice device = emp_gpu_device()->device;
@@ -42,6 +57,7 @@ emp_result_t emp_gpu_image_create(uint32_t width, uint32_t height, VkFormat form
     };
     image->width = width;
     image->height = height;
+    image->format = format;
     image->layout = VK_IMAGE_LAYOUT_UNDEFINED;
     emp_result_t result = emp_gpu_check(emp_vk.CreateImage(device, &info, NULL, &image->image), "vkCreateImage");
     if (result == EMP_OK) {
@@ -99,9 +115,24 @@ void emp_gpu_image_use(VkCommandBuffer commands, emp_gpu_image_t *image, VkImage
     image->access = access;
 }
 
-/* Records the copy of the full image to the start of the buffer. */
+void emp_gpu_image_end_use(VkCommandBuffer commands, emp_gpu_image_t *image)
+{
+    emp_gpu_image_use(commands, image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+}
+
+void emp_gpu_image_clear(VkCommandBuffer commands, emp_gpu_image_t *image)
+{
+    static const VkClearColorValue transparent = {0};
+    emp_gpu_image_use(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_CLEAR_BIT,
+                      VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    emp_vk.CmdClearColorImage(commands, image->image, image->layout, &transparent, 1, &full_image);
+}
+
+/* Records the copy of the full image to the start of the buffer. The image then has its last use again. */
 static void record_copy(VkCommandBuffer commands, emp_gpu_image_t *image, VkBuffer buffer)
 {
+    const emp_gpu_image_t last_use = *image;
     emp_gpu_image_use(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT,
                       VK_ACCESS_2_TRANSFER_READ_BIT);
     const VkBufferImageCopy region = {
@@ -109,6 +140,7 @@ static void record_copy(VkCommandBuffer commands, emp_gpu_image_t *image, VkBuff
         .imageExtent = {image->width, image->height, 1},
     };
     emp_vk.CmdCopyImageToBuffer(commands, image->image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer, 1, &region);
+    emp_gpu_image_use(commands, image, last_use.layout, last_use.stages, last_use.access);
     /* The CPU reads the buffer after the GPU completed the copy. */
     const VkMemoryBarrier2 barrier = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
@@ -127,24 +159,21 @@ static void record_copy(VkCommandBuffer commands, emp_gpu_image_t *image, VkBuff
 
 emp_result_t emp_gpu_image_read(emp_gpu_image_t *image, void *pixels, size_t size)
 {
-    if (size != (size_t)image->width * image->height * 4U) {
+    if (size != (size_t)image->width * image->height * emp_gpu_pixel_size(image->format)) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     emp_gpu_buffer_t buffer = {0};
-    emp_gpu_commands_t commands = {0};
-    emp_result_t result = emp_gpu_buffer_create(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &buffer);
+    VkCommandBuffer commands = NULL;
+    emp_result_t result = emp_gpu_upload_finish(); /* This returns an error if a frame is active. */
     if (result == EMP_OK) {
-        result = emp_gpu_commands_create(&commands);
+        result = emp_gpu_buffer_create(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, &buffer);
     }
     if (result == EMP_OK) {
-        result = emp_gpu_commands_begin(&commands);
+        result = emp_gpu_upload_commands(&commands);
     }
     if (result == EMP_OK) {
-        record_copy(commands.buffer, image, buffer.buffer);
-        result = emp_gpu_commands_submit(&commands);
-    }
-    if (result == EMP_OK) {
-        result = emp_gpu_commands_wait(&commands);
+        record_copy(commands, image, buffer.buffer);
+        result = emp_gpu_upload_finish();
     }
     if (result == EMP_OK) {
         result = emp_gpu_memory_invalidate(&buffer.memory);
@@ -152,7 +181,6 @@ emp_result_t emp_gpu_image_read(emp_gpu_image_t *image, void *pixels, size_t siz
     if (result == EMP_OK) {
         (void)memcpy(pixels, buffer.memory.data, size);
     }
-    emp_gpu_commands_destroy(&commands);
     emp_gpu_buffer_destroy(&buffer);
     return result;
 }
