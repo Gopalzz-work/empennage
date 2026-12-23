@@ -16,7 +16,6 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 
 **Build**
 
-- MSVC: an incremental build sometimes fails with `LNK1235` (a corrupt `empennage.lib`). Delete the library and build again. The cause is not known yet.
 - MinGW: the first configure step can take more than 5 minutes.
 - Only LVGL 9.6.1 is tested. The development version of LVGL after it does not compile with the Vulkan renderer.
 

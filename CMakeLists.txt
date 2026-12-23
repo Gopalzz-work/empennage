@@ -25,6 +25,11 @@ add_library(empennage STATIC)
 add_library(empennage::empennage ALIAS empennage)
 set_target_properties(empennage PROPERTIES LINKER_LANGUAGE C)
 target_link_libraries(empennage PUBLIC lvgl::lvgl)
+if(MSVC)
+  # An incremental link keeps data of the old library in an .ilk file. After a change of the library, link.exe then
+  # sometimes stops with LNK1235 or LNK1236, although the library is correct. An app has the same problem.
+  target_link_options(empennage INTERFACE /INCREMENTAL:NO)
+endif()
 
 # A module comes after the modules that it depends on.
 set(emp_modules core platform gpu text draw style theme component start)

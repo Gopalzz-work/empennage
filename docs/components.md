@@ -8,8 +8,8 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 
 | File | Task |
 | --- | --- |
-| `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data |
-| `emp_component_text.c` | Copies texts, and shows the visible text |
+| `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data, adds callbacks, and prepares a widget that is a part of the component |
+| `emp_component_text.c` | Copies texts, shows the visible text, and adds labels for other texts |
 | `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app |
 | `emp_component_focus.c` | Puts the widget into the focus group of its window or its dialog |
 | `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |

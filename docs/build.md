@@ -25,6 +25,7 @@ The result is in `build/<configure preset>`.
 - To run the tests of one module, use `ctest --preset <preset> -L <module>`.
 - To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
 - Do not put the source folder or the build folder below `AppData` on Windows if you use a Visual Studio preset. MSBuild does not track files there. It then does not build again after a change in a header or a library.
+- With MSVC, the target `empennage::empennage` turns off the incremental link (`/INCREMENTAL:NO`) of each program that uses it, thus also of an app. With an incremental link, `link.exe` keeps old data of the library and sometimes stops with `LNK1235` or `LNK1236`. "Edit and Continue" of Visual Studio needs the incremental link, thus it does not work.
 - The first configure step examines the system for SDL3. With MinGW it can take more than 5 minutes. Keep the build folder.
 
 ## Check the code rules

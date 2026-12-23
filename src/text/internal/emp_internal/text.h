@@ -18,8 +18,8 @@ void emp_text_stop(void);
 /* Writes the LVGL font for a family, a weight from 100 to 900 and a size from 1 to 1024 display pixels. The LVGL
  * software renderer can draw it. The font contains the fallback fonts and a visible replacement character.
  * Equal arguments give the same pointer, and the pointer is valid until emp_text_stop. For an unknown family, the
- * function writes a warning to the log and uses Inter. If 1024 different fonts exist, it writes a warning and gives the
- * most similar one of them, thus text never disappears.
+ * function writes a warning to the log and uses Inter. If 1024 different fonts or 256 different faces exist, it writes a
+ * warning and gives the most similar font that exists, thus text never disappears.
  * Returns EMP_ERROR_INVALID_ARGUMENT for a weight or a size outside the range. */
 emp_result_t emp_text_font(const char *family, uint32_t weight, int32_t size, const lv_font_t **font);
 
