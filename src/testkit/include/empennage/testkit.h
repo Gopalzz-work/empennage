@@ -60,7 +60,9 @@ emp_result_t emp_test_resize(int32_t width, int32_t height);
 emp_result_t emp_test_set_scale(float scale);
 
 /* Moves the fake clock by this time, in frames of 10 ms or less. Each frame handles the input, the timers and the
- * messages, and draws the changes. The time moves only here. 0 draws the changes without a time step. */
+ * messages, and draws the changes. The time moves only here. 0 draws the changes without a time step.
+ * If a callback calls emp_stop, the function ends after this frame and returns EMP_OK. The next call returns
+ * EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_test_run(uint32_t milliseconds);
 
 /* --- Input. Each function handles its event before it returns. Positions are logical pixels in the window. --- */
