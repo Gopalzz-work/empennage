@@ -127,6 +127,24 @@ static void check_delete(action_t action)
               "the test uses the first window again");
 }
 
+/* The stop starts after the callback, thus the callback can still read the text and the text input. */
+static void stop_app(lv_obj_t *input, const char *text, void *user_data)
+{
+    app_t *app = user_data;
+    const size_t length = read_text(text);
+    emp_check(emp_stop() == EMP_OK, "the callback stops the app");
+    app->calls += read_text(text) == length && strcmp(emp_text_input_text(input), text) == 0 ? 1U : 0U;
+}
+
+static void check_stop(action_t action)
+{
+    app_t app = {0};
+    emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
+    (void)add_input(emp_test_screen(), stop_app, &app);
+    (void)act(action); /* The release of the key comes after the end of the app, thus it is an error. */
+    emp_check(app.calls == 1U && emp_test_run(0) == EMP_ERROR_NOT_STARTED, "the callback can stop the app");
+}
+
 /* --- Change --- */
 
 /* Sets a longer text two times, then a part of the text of the callback. */
@@ -259,5 +277,8 @@ int main(void)
     check_idle();
     check_steady_typing();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+    for (int action = 0; action < ACTION_COUNT; action++) {
+        check_stop((action_t)action);
+    }
     return emp_check_exit_code();
 }
