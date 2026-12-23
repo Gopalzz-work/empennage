@@ -1,0 +1,283 @@
+/* The cells of a grid follow each change of the children and of the styles, in the same frame and without an allocation
+ * in a steady frame. */
+
+#include "layout_check.h"
+
+#include <empennage/empennage.h>
+#include <empennage/testkit.h>
+#include <stdbool.h>
+
+/* Three columns of 40 and rows of 20 logical pixels */
+static const emp_style_t grid_style = {.flow = EMP_GRID, .col_tracks = {10, 10, 10},
+                                       .row_tracks = {5, 5, 5, 5, 5}, .w = 30, .h = 50};
+static const emp_style_t cell_style = {.w = 10, .h = 5, .bg = EMP_BLUE_500};
+
+static void run_frame(void)
+{
+    emp_check(emp_test_run(0) == EMP_OK, "the app draws a frame");
+}
+
+static lv_obj_t *add_grid(uint32_t child_count)
+{
+    lv_obj_t *grid = layout_add(emp_test_screen(), &grid_style);
+    for (uint32_t i = 0; i < child_count; i++) {
+        (void)layout_add(grid, &cell_style);
+    }
+    return grid;
+}
+
+static bool is_in_cell(const lv_obj_t *child, int32_t column, int32_t row)
+{
+    return lv_obj_get_x(child) == column * 40 && lv_obj_get_y(child) == row * 20;
+}
+
+/* Each visible child is in the next cell. */
+static bool is_in_order(lv_obj_t *grid)
+{
+    bool in_order = true;
+    int32_t place = 0;
+    const int32_t child_count = (int32_t)lv_obj_get_child_count(grid);
+    for (int32_t i = 0; i < child_count; i++) {
+        const lv_obj_t *child = lv_obj_get_child(grid, i);
+        if (!lv_obj_is_hidden(child)) {
+            in_order = in_order && is_in_cell(child, place % 3, place / 3);
+            place++;
+        }
+    }
+    return in_order;
+}
+
+/* --- Changes of the children --- */
+
+static void check_children(void)
+{
+    lv_obj_t *grid = add_grid(5);
+    run_frame();
+    emp_check(is_in_order(grid), "the children fill the rows");
+    lv_obj_t *added = layout_add(grid, &cell_style);
+    run_frame();
+    emp_check(is_in_cell(added, 2, 1) && is_in_order(grid), "a new child gets the next cell");
+    lv_obj_move_to_index(added, 0);
+    run_frame();
+    emp_check(is_in_cell(added, 0, 0) && is_in_order(grid), "a child with a different index gets a different cell");
+    lv_obj_delete(lv_obj_get_child(grid, 1));
+    run_frame();
+    emp_check(is_in_order(grid), "the other children move after a deletion");
+    lv_obj_set_hidden(added, true);
+    run_frame();
+    emp_check(is_in_order(grid), "a hidden child has no cell");
+    lv_obj_set_hidden(added, false);
+    run_frame();
+    emp_check(is_in_cell(added, 0, 0) && is_in_order(grid), "a visible child has a cell again");
+
+    lv_obj_t *second = add_grid(1);
+    lv_obj_set_parent(added, second);
+    run_frame();
+    emp_check(is_in_cell(added, 1, 0) && is_in_order(grid) && is_in_order(second), "a child can move to another grid");
+    lv_obj_delete(second);
+    lv_obj_delete(grid);
+}
+
+/* --- Changes of the styles --- */
+
+static void check_later_style(void)
+{
+    static const emp_style_t third_column = {.col_start = 3};
+    static const emp_style_t cell = {.col_start = 2, .row_start = 3};
+    static const emp_style_t two_columns = {.col_tracks = {10, 10}};
+    static const emp_style_t automatic = {.col_start = EMP_ZERO, .row_start = EMP_ZERO};
+    lv_obj_t *grid = add_grid(3);
+    lv_obj_t *child = lv_obj_get_child(grid, 1);
+    run_frame();
+    emp_check(is_in_cell(child, 1, 0), "the placement gives the child a cell");
+    emp_check(emp_style_apply(child, &third_column) == EMP_OK, "the child accepts a column");
+    run_frame();
+    emp_check(is_in_cell(child, 2, 0) && is_in_cell(lv_obj_get_child(grid, 2), 0, 1),
+              "a later col_start replaces the cell of the placement");
+    emp_check(emp_style_apply(child, &cell) == EMP_OK, "the child accepts a cell");
+    run_frame();
+    emp_check(is_in_cell(child, 1, 2) && is_in_cell(lv_obj_get_child(grid, 2), 1, 0),
+              "a later cell replaces the cell of the placement");
+    emp_check(emp_style_apply(child, &automatic) == EMP_OK, "the child accepts the zeros");
+    run_frame();
+    emp_check(is_in_order(grid), "a forced zero gives the child the next cell again");
+    emp_check(emp_style_apply(grid, &two_columns) == EMP_OK, "the grid accepts other columns");
+    run_frame();
+    emp_check(is_in_cell(child, 1, 0) && is_in_cell(lv_obj_get_child(grid, 2), 0, 1), "the grid has two columns now");
+    lv_obj_delete(grid);
+}
+
+static bool has_cell(const lv_obj_t *child)
+{
+    return lv_obj_get_style_grid_cell_column_pos(child, LV_PART_MAIN) != 0 ||
+           lv_obj_get_style_grid_cell_row_pos(child, LV_PART_MAIN) != 0;
+}
+
+static void check_other_layout(void)
+{
+    static const emp_style_t others[] = {{.flow = EMP_ROW}, {.flow = EMP_FLOW_NONE}};
+    lv_obj_t *grid = add_grid(5);
+    lv_obj_t *app_child = lv_obj_get_child(grid, 4);
+    lv_obj_set_grid_cell(app_child, LV_GRID_ALIGN_START, 2, 1, LV_GRID_ALIGN_START, 2, 1);
+    for (size_t i = 0; i < sizeof(others) / sizeof(others[0]); i++) {
+        run_frame();
+        emp_check(is_in_cell(app_child, 2, 2) && is_in_cell(lv_obj_get_child(grid, 3), 0, 1), "the widget is a grid");
+        emp_check(emp_style_apply(grid, &others[i]) == EMP_OK, "the widget accepts a different layout");
+        run_frame();
+        bool any = false;
+        for (int32_t child = 0; child < 4; child++) {
+            any = any || has_cell(lv_obj_get_child(grid, child));
+        }
+        emp_check(!any, "the children lose the cells of the placement");
+        emp_check(has_cell(app_child), "a child keeps the cell of the app");
+        emp_check(emp_style_remove(grid, &others[i]) == EMP_OK, "the widget is a grid again");
+    }
+    run_frame();
+    emp_check(is_in_cell(lv_obj_get_child(grid, 3), 0, 1), "the children get cells again");
+    emp_check(emp_style_remove(grid, &grid_style) == EMP_OK, "the widget loses all styles");
+    run_frame();
+    emp_check(!has_cell(lv_obj_get_child(grid, 3)), "a plain widget leaves no cells");
+    lv_obj_delete(grid);
+}
+
+/* --- Cells of the app --- */
+
+static void check_app_cells(void)
+{
+    lv_obj_t *grid = add_grid(3);
+    lv_obj_t *child = lv_obj_get_child(grid, 1);
+    run_frame();
+    /* This is also the cell of the placement, but it must not change now. */
+    lv_obj_set_grid_cell(child, LV_GRID_ALIGN_START, 1, 1, LV_GRID_ALIGN_START, 0, 1);
+    lv_obj_move_to_index(layout_add(grid, &cell_style), 0);
+    run_frame();
+    emp_check(is_in_cell(child, 1, 0), "the placement does not change a cell of lv_obj_set_grid_cell");
+    emp_check(is_in_cell(lv_obj_get_child(grid, 0), 0, 0) && is_in_cell(lv_obj_get_child(grid, 1), 2, 0) &&
+                  is_in_cell(lv_obj_get_child(grid, 3), 0, 1),
+              "the other children do not use the cell of the app");
+    lv_obj_set_grid_cell(child, LV_GRID_ALIGN_START, 2, 1, LV_GRID_ALIGN_START, 4, 1);
+    run_frame();
+    emp_check(is_in_cell(child, 2, 4), "the app can change the cell again");
+    lv_obj_delete(grid);
+}
+
+/* --- Frames --- */
+
+static void count_event(lv_event_t *event)
+{
+    uint32_t *count = lv_event_get_user_data(event);
+    (*count)++;
+}
+
+/* Remembers a child that LVGL draws at a wrong place. */
+typedef struct drawing {
+    int32_t column;
+    int32_t row;
+    uint32_t count;
+    uint32_t wrong_count;
+} drawing_t;
+
+static void check_drawing(lv_event_t *event)
+{
+    drawing_t *drawing = lv_event_get_user_data(event);
+    drawing->count++;
+    if (!is_in_cell(lv_event_get_current_target_obj(event), drawing->column, drawing->row)) {
+        drawing->wrong_count++;
+    }
+}
+
+static void check_first_frame(void)
+{
+    lv_obj_t *grid = add_grid(4);
+    drawing_t drawing = {.column = 1, .row = 1};
+    lv_obj_t *child = layout_add(grid, &cell_style);
+    emp_check(lv_obj_add_event_cb(child, check_drawing, LV_EVENT_DRAW_MAIN, &drawing) != NULL, "the test sees the draws");
+    run_frame();
+    emp_check(drawing.count > 0U && drawing.wrong_count == 0U, "the first frame shows the child in its cell");
+    drawing = (drawing_t){.column = 0, .row = 1};
+    lv_obj_delete(lv_obj_get_child(grid, 0));
+    run_frame();
+    emp_check(drawing.count > 0U && drawing.wrong_count == 0U, "no frame shows the child in its old cell");
+    lv_obj_delete(grid);
+}
+
+static void check_steady_frames(void)
+{
+    lv_obj_t *grid = add_grid(8);
+    uint32_t layouts = 0;
+    emp_check(lv_obj_add_event_cb(grid, count_event, LV_EVENT_LAYOUT_CHANGED, &layouts) != NULL,
+              "the test counts the layouts");
+    run_frame();
+    emp_check(layouts > 0U && layouts <= 3U, "the first frame needs a small number of layouts");
+    layouts = 0;
+    uint64_t all = emp_test_allocation_count();
+    emp_check(emp_test_run(200) == EMP_OK, "the app runs without a change");
+    emp_check(layouts == 0U && emp_test_allocation_count() == all, "an idle frame has no layout and no allocation");
+
+    const uint64_t own = emp_test_own_allocation_count();
+    uint64_t frame_allocations = 0;
+    bool is_equal = true;
+    for (uint32_t i = 0; i < 20U; i++) {
+        layouts = 0;
+        all = emp_test_allocation_count();
+        lv_obj_mark_layout_as_dirty(grid);
+        (void)lv_obj_invalidate(grid);
+        emp_check(emp_test_run(10) == EMP_OK && layouts == 1U, "a layout without a change does not start another one");
+        const uint64_t allocations = emp_test_allocation_count() - all;
+        is_equal = is_equal && (i == 0U || allocations == frame_allocations);
+        frame_allocations = allocations;
+    }
+    emp_check(emp_test_own_allocation_count() == own, "Empennage allocates nothing in a steady frame");
+    emp_check(is_equal, "each frame needs the same number of allocations of LVGL");
+    lv_obj_delete(grid);
+}
+
+/* The placement has a limit of 128 rows. The other children stay in the last row. */
+static void check_row_limit(void)
+{
+    static const emp_style_t column = {.flow = EMP_GRID, .w = 10, .h = 50};
+    static const emp_style_t small = {.w = 1, .h = 1};
+    lv_obj_t *grid = layout_add(emp_test_screen(), &column);
+    for (int i = 0; i < 140; i++) {
+        (void)layout_add(grid, &small);
+    }
+    run_frame();
+    emp_check(lv_obj_get_y(lv_obj_get_child(grid, 127)) == 127 * 4, "a grid can have 128 rows");
+    emp_check(lv_obj_get_y(lv_obj_get_child(grid, 139)) == 127 * 4, "the last row has the other children");
+    lv_obj_delete(grid);
+}
+
+/* After each start, LVGL gives new numbers to properties. A property of the app must not be one of Empennage. */
+static void check_app_properties(void)
+{
+    lv_obj_t *grid = add_grid(4);
+    for (int i = 0; i < 3; i++) {
+        const lv_style_prop_t property = lv_style_register_prop(LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
+        emp_check(property != LV_STYLE_PROP_INV, "the app registers a property");
+        lv_obj_set_local_style_prop(lv_obj_get_child(grid, 0), property, (lv_style_value_t){.num = 770}, LV_PART_MAIN);
+        run_frame();
+        emp_check(is_in_order(grid), "a property of the app does not change the cells");
+    }
+    lv_obj_delete(grid);
+}
+
+static void check_all(void)
+{
+    emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
+    check_app_properties();
+    check_children();
+    check_later_style();
+    check_other_layout();
+    check_app_cells();
+    check_first_frame();
+    check_steady_frames();
+    check_row_limit();
+    emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+}
+
+int main(void)
+{
+    check_all();
+    check_all(); /* The style module registers its LVGL properties again. */
+    return emp_check_exit_code();
+}
