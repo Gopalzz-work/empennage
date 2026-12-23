@@ -58,6 +58,8 @@ static void check_focus(void)
     lv_obj_t *first = make_button(0, &received[0]);
     lv_obj_t *second = make_button(200, &received[1]);
 
+    emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK && lv_obj_has_state(first, LV_STATE_FOCUSED),
+              "the first Tab goes to the first widget");
     emp_check(emp_test_key(LV_KEY_NEXT, 0) == EMP_OK, "the user presses Tab");
     emp_check(lv_obj_has_state(second, LV_STATE_FOCUSED), "Tab moves the focus");
     emp_check(lv_obj_has_state(second, LV_STATE_FOCUS_KEY), "the focus ring shows after a key");
@@ -81,6 +83,7 @@ static void check_keys(void)
 {
     received_t received = {0};
     lv_obj_t *button = make_button(0, &received);
+    lv_group_focus_obj(button);
     emp_check(emp_test_key(EMP_KEY_COPY, EMP_MODIFIER_CONTROL) == EMP_OK, "the user presses Ctrl and C");
     emp_check(received.last_key == EMP_KEY_COPY, "the widget receives a key that LVGL does not have");
     emp_check(received.last_modifiers == EMP_MODIFIER_CONTROL, "the widget can read the modifiers");
@@ -96,6 +99,7 @@ static void check_held_character(void)
 {
     received_t received = {0};
     lv_obj_t *button = make_button(0, &received);
+    lv_group_focus_obj(button);
     emp_check(emp_test_hold_text(" ", 3) == EMP_OK, "the user holds Space");
     emp_check(received.presses == 1U && received.repeats == 3U && received.last_key == ' ',
               "the widget can see which characters come from the held key");
@@ -112,6 +116,7 @@ static void check_enter_moves_focus(void)
     lv_obj_t *first_button = make_button(0, &first);
     lv_obj_t *second_button = make_button(200, &second);
     first.next = second_button;
+    lv_group_focus_obj(first_button);
     emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK, "the user presses Enter");
     emp_check(lv_obj_has_state(second_button, LV_STATE_FOCUSED), "the callback moves the focus");
     emp_check(first.clicks == 0U && second.clicks == 0U, "the release of the key clicks no widget");
@@ -125,6 +130,7 @@ static void check_text(void)
 {
     lv_obj_t *text_area = lv_textarea_create(emp_test_screen());
     lv_group_add_obj(keyboard_group(), text_area);
+    lv_group_focus_obj(text_area);
     /* a, space, e with acute, euro sign, smiling face: characters of 1 to 4 bytes */
     static const char typed[] = "a \xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80";
     emp_check(emp_test_text(typed) == EMP_OK, "the user types UTF-8 text");

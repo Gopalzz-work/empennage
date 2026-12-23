@@ -13,6 +13,7 @@ endif()
 emp_add_module(platform
   SOURCES
     emp_clipboard.c
+    emp_focus.c
     emp_input.c
     emp_platform.c
     emp_post.c
