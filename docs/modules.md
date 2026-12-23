@@ -148,7 +148,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
 | #26 Fonts | `text` |
 | #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
-| #28 Subpixel text | The files of #27, a new fragment shader, and `text/emp_glyph.c` |
+| #28 Subpixel text | The files of #27, `draw/shaders/glyph_subpixel.frag`, `text/emp_glyph.c` and `platform/emp_sdl_pixel_order.c` |
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
@@ -156,7 +156,8 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 
 Notes for these tickets:
 
-- **Subpixel text (#28):** the key of the glyph texture is font, glyph and format, and each page has one format. `pixel_format` in `emp_glyph_texture.c` selects the Vulkan format of a page. `emp_text_glyph_image` gives 3 bytes for each subpixel, and the gpu module has no texture format with 3 bytes, thus the copy must add a fourth byte. The position of a glyph comes from `left` and `top` of its image, because a subpixel image is wider than a grayscale image. A font that the text module did not make has only grayscale images.
+- **Subpixel text (#28):** `emp_display_pixel_order` in `vulkan_surface.h` gives the order for the text of a display. The renderer reads it at the start of each frame. `emp_sdl_pixel_order.c` asks the system, and `EMP_INPUT_PIXEL_ORDER` brings a new order to the window. A test can send the same event. `select_format` in `emp_draw_text.c` has the rules for grayscale text. One rule is a contract with the layers (#25): `surface.texture` of a frame is NULL only for the image of the display, which is opaque. Dual-source blending writes the largest of its three alphas, thus an opaque image stays opaque, and no color is larger than its alpha. `emp_gpu_simulate_no_dual_source` starts a GPU without the function for a test.
+- **Images in the glyph texture:** the key is font, glyph and format, and each page has one format. A subpixel image has three texels side by side for each pixel. `is_subpixel` of an image can be false for a subpixel key, because a font of LVGL has only grayscale images.
 - **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
