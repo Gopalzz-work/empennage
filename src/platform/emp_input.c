@@ -1,29 +1,477 @@
+/* The rules for mouse, touch and keyboard input. The SDL3 code and the testkit send the same events. */
+
+#include "window_private.h"
+
+#include <emp_internal/core.h>
 #include <emp_internal/input.h>
+#include <emp_internal/log.h>
+#include <emp_internal/system.h>
 #include <empennage/key.h>
 
+#include <math.h>
 #include <stddef.h>
+#include <string.h>
+
+enum {
+    OUTSIDE = -30000,            /* A position where no widget is. LVGL then removes the hover state. */
+    WHEEL_STEP = 100,            /* logical pixels, as in web browsers */
+    FIRST_CHARACTER = 0x20,      /* Characters below it are control characters, and some are values of lv_key_t. */
+    LAST_CHARACTER = 0x10FFFF
+};
+
+/* The modifiers of the event that the app handles now */
+static uint32_t current_modifiers;
+
+uint32_t emp_key_modifiers(void)
+{
+    return current_modifiers;
+}
+
+/* --- Pointer --- */
+
+static void read_pointer(lv_indev_t *device, lv_indev_data_t *data)
+{
+    const emp_pointer_t *pointer = lv_indev_get_user_data(device);
+    data->point = pointer->position;
+    data->state = pointer->pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* Also accepts infinity and "not a number". */
+static int32_t to_coordinate(float value)
+{
+    if (!(value > (float)OUTSIDE)) {
+        return OUTSIDE;
+    }
+    return value < (float)-OUTSIDE ? (int32_t)floorf(value) : -OUTSIDE;
+}
+
+static void send_pointer(emp_pointer_t *pointer, float x, float y, bool pressed)
+{
+    pointer->position = (lv_point_t){.x = to_coordinate(x), .y = to_coordinate(y)};
+    pointer->pressed = pressed;
+    lv_indev_read(pointer->device);
+}
+
+static void move_mouse(emp_pointer_t *pointer, float x, float y)
+{
+    if (!pointer->has_finger) {
+        send_pointer(pointer, x, y, pointer->pressed);
+    }
+}
+
+/* A mouse with a pressed button can leave the window and come back, for example to move a slider. */
+static void leave_mouse(emp_pointer_t *pointer)
+{
+    if (!pointer->has_finger && !pointer->pressed) {
+        send_pointer(pointer, (float)OUTSIDE, (float)OUTSIDE, false);
+    }
+}
+
+static void press_mouse(emp_pointer_t *pointer, bool pressed)
+{
+    if (!pointer->has_finger && pointer->pressed != pressed) {
+        pointer->pressed = pressed;
+        lv_indev_read(pointer->device);
+    }
+}
+
+/* Remembers a finger that has no effect, or forgets it when it leaves the screen. Returns true if the finger was known
+ * already. */
+static bool track_other_finger(emp_pointer_t *pointer, uint64_t finger, bool pressed)
+{
+    for (uint32_t i = 0; i < pointer->other_finger_count; i++) {
+        if (pointer->other_fingers[i] == finger) {
+            if (!pressed) {
+                pointer->other_finger_count--;
+                pointer->other_fingers[i] = pointer->other_fingers[pointer->other_finger_count];
+            }
+            return true;
+        }
+    }
+    const bool is_busy = pointer->has_finger || pointer->pressed;
+    if (pressed && is_busy && pointer->other_finger_count < EMP_FINGERS_MAX) {
+        pointer->other_fingers[pointer->other_finger_count] = finger;
+        pointer->other_finger_count++;
+    }
+    return is_busy;
+}
+
+/* The first finger is the pointer. The mouse and the other fingers have no effect until it leaves the screen. */
+static void touch(emp_pointer_t *pointer, const emp_input_t *input)
+{
+    const bool is_first = pointer->has_finger && pointer->finger == input->contact;
+    if (!is_first) {
+        if (track_other_finger(pointer, input->contact, input->pressed) || !input->pressed) {
+            return;
+        }
+        pointer->has_finger = true;
+        pointer->finger = input->contact;
+        /* LVGL removes the hover state later only if the pointer was above the widget before the press. */
+        send_pointer(pointer, input->x, input->y, false);
+    }
+    send_pointer(pointer, input->x, input->y, input->pressed);
+    if (!input->pressed) {
+        /* A finger that left the screen is not above a widget. */
+        send_pointer(pointer, (float)OUTSIDE, (float)OUTSIDE, false);
+        pointer->has_finger = false;
+    }
+}
+
+/* --- Mouse wheel --- */
+
+/* Returns the widget that receives a click at the position of the mouse. */
+static lv_obj_t *widget_at_pointer(lv_display_t *display, const emp_pointer_t *pointer)
+{
+    lv_obj_t *const layers[] = {
+        lv_display_get_layer_sys(display),
+        lv_display_get_layer_top(display),
+        lv_display_get_screen_active(display),
+    };
+    lv_point_t position = pointer->position;
+    for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++) {
+        lv_obj_t *widget = layers[i] != NULL ? lv_indev_search_obj(layers[i], &position) : NULL;
+        if (widget != NULL) {
+            return widget;
+        }
+    }
+    return NULL;
+}
+
+/* A positive distance moves the content down or right, thus the user sees more of the top or of the left. */
+static bool can_scroll(lv_obj_t *widget, int32_t x, int32_t y)
+{
+    if (!lv_obj_is_scrollable(widget)) {
+        return false;
+    }
+    const lv_dir_t directions = lv_obj_get_scroll_dir(widget);
+    return (y > 0 && (directions & LV_DIR_TOP) != 0 && lv_obj_get_scroll_top(widget) > 0) ||
+           (y < 0 && (directions & LV_DIR_BOTTOM) != 0 && lv_obj_get_scroll_bottom(widget) > 0) ||
+           (x > 0 && (directions & LV_DIR_LEFT) != 0 && lv_obj_get_scroll_left(widget) > 0) ||
+           (x < 0 && (directions & LV_DIR_RIGHT) != 0 && lv_obj_get_scroll_right(widget) > 0);
+}
+
+/* Scrolls the first widget below the mouse that can move in this direction. If a list is at its end, its parent moves. */
+static void scroll(lv_display_t *display, const emp_pointer_t *pointer, int32_t x, int32_t y)
+{
+    lv_obj_t *widget = widget_at_pointer(display, pointer);
+    if (widget != NULL) {
+        lv_obj_update_layout(widget);
+    }
+    while (widget != NULL && !can_scroll(widget, x, y)) {
+        widget = lv_obj_get_parent(widget);
+    }
+    if (widget != NULL) {
+        lv_obj_scroll_by_bounded(widget, x, y, LV_ANIM_OFF);
+    }
+}
+
+/* Returns the full display pixels of a wheel movement and keeps the rest. A touchpad sends small parts of a step. */
+static int32_t wheel_pixels(float steps, float scale, float *rest)
+{
+    const float limit = 1000.0f;
+    const float used_steps = steps > limit ? limit : (steps >= -limit ? steps : -limit);
+    const float pixels = *rest + used_steps * (float)WHEEL_STEP * scale;
+    const float full = truncf(pixels);
+    *rest = pixels - full;
+    return (int32_t)full;
+}
+
+static void turn_wheel(emp_window_t *window, const emp_input_t *input)
+{
+    emp_pointer_t *pointer = &window->pointer;
+    const float scale = emp_display_scale(window->display);
+    /* A turn to the right shows more of the right side, thus the content moves left. */
+    const int32_t x = -wheel_pixels(input->x, scale, &pointer->wheel_rest_x);
+    const int32_t y = wheel_pixels(input->y, scale, &pointer->wheel_rest_y);
+    if (y != 0) {
+        scroll(window->display, pointer, 0, y);
+    }
+    if (x != 0 && !window->closing) {
+        scroll(window->display, pointer, x, 0);
+    }
+}
+
+/* --- Keyboard --- */
+
+static void read_keyboard(lv_indev_t *device, lv_indev_data_t *data)
+{
+    const emp_keyboard_t *keyboard = lv_indev_get_user_data(device);
+    data->key = keyboard->key;
+    data->state = keyboard->pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+/* LVGL has rules for Enter, Escape and Tab in its input device, for example the focus state of the keyboard. */
+static void send_key(emp_keyboard_t *keyboard, uint32_t key, bool pressed)
+{
+    keyboard->key = key;
+    keyboard->pressed = pressed;
+    lv_indev_read(keyboard->device);
+}
+
+static lv_obj_t *focused_widget(const emp_keyboard_t *keyboard)
+{
+    return keyboard->focus_group != NULL ? lv_group_get_focused(keyboard->focus_group) : NULL;
+}
+
+/* LVGL sends the release and the click to the widget that has the focus now. If this is not the widget that received
+ * the press, the click would be wrong, for example in a dialog that the press opened. */
+static void release_enter(emp_keyboard_t *keyboard, bool click)
+{
+    if (!keyboard->enter_pressed) {
+        return;
+    }
+    keyboard->enter_pressed = false;
+    const bool accepted = click && focused_widget(keyboard) == keyboard->enter_widget;
+    if (!accepted) {
+        lv_indev_wait_release(keyboard->device); /* LVGL ignores the release. */
+    }
+    send_key(keyboard, LV_KEY_ENTER, false);
+    if (!accepted && keyboard->enter_widget != NULL && lv_obj_is_in_widget_tree(keyboard->enter_widget)) {
+        (void)lv_obj_send_event(keyboard->enter_widget, LV_EVENT_PRESS_LOST, keyboard->device);
+    }
+}
+
+static void press_enter(emp_keyboard_t *keyboard)
+{
+    if (!keyboard->enter_pressed) {
+        keyboard->enter_pressed = true;
+        keyboard->enter_widget = focused_widget(keyboard);
+        send_key(keyboard, LV_KEY_ENTER, true);
+    } else if (keyboard->focus_group != NULL && focused_widget(keyboard) == keyboard->enter_widget) {
+        /* The user holds the key. A text input gets more lines, but a button gets no more clicks. */
+        (void)lv_group_send_data(keyboard->focus_group, LV_KEY_ENTER);
+    }
+}
+
+/* Only Enter has a pressed state. Each other key has its effect when the user presses it. */
+static void press_key(emp_keyboard_t *keyboard, uint32_t key)
+{
+    if (key == LV_KEY_NEXT || key == LV_KEY_PREV || key == LV_KEY_ESC) {
+        release_enter(keyboard, false);
+        send_key(keyboard, key, true);
+        send_key(keyboard, key, false);
+    } else if (keyboard->focus_group != NULL) {
+        (void)lv_group_send_data(keyboard->focus_group, key);
+    }
+}
+
+static void handle_key(emp_keyboard_t *keyboard, const emp_input_t *input)
+{
+    const bool is_back_tab = input->key == LV_KEY_NEXT && (input->modifiers & EMP_MODIFIER_SHIFT) != 0U;
+    const uint32_t key = is_back_tab ? (uint32_t)LV_KEY_PREV : input->key;
+    if (key == LV_KEY_ENTER) {
+        if (input->pressed) {
+            press_enter(keyboard);
+        } else {
+            release_enter(keyboard, true);
+        }
+    } else if (input->pressed) {
+        press_key(keyboard, key);
+    }
+}
+
+/* Returns the number of bytes that follow the first byte of a UTF-8 character, and writes the bits of the first byte.
+ * Returns -1 if the byte cannot be the first one. */
+static int start_character(uint8_t byte, uint32_t *bits)
+{
+    if (byte < 0x80U) {
+        *bits = byte;
+        return 0;
+    }
+    if (byte >= 0xC2U && byte < 0xE0U) {
+        *bits = byte & 0x1FU;
+        return 1;
+    }
+    if (byte >= 0xE0U && byte < 0xF0U) {
+        *bits = byte & 0x0FU;
+        return 2;
+    }
+    if (byte >= 0xF0U && byte < 0xF5U) {
+        *bits = byte & 0x07U;
+        return 3;
+    }
+    return -1;
+}
+
+/* Reads one UTF-8 character and moves text behind it. Writes the key: the bytes of the character in one number, the first
+ * byte in the lowest 8 bits. Returns the Unicode number. Returns 0 and moves one byte if the bytes are invalid. */
+static uint32_t next_character(const uint8_t **text, uint32_t *key)
+{
+    static const uint32_t smallest[] = {0, 0x80, 0x800, 0x10000};
+    const uint8_t *bytes = *text;
+    *text = bytes + 1;
+    uint32_t character = 0;
+    *key = bytes[0];
+    const int count = start_character(bytes[0], &character);
+    if (count < 0) {
+        return 0;
+    }
+    for (int i = 1; i <= count; i++) {
+        if ((bytes[i] & 0xC0U) != 0x80U) { /* This is also true for the terminator. */
+            return 0;
+        }
+        character = (character << 6U) | (bytes[i] & 0x3FU);
+        *key |= (uint32_t)bytes[i] << (8U * (unsigned int)i);
+    }
+    const bool is_surrogate = character >= 0xD800U && character <= 0xDFFFU;
+    if (character < smallest[count] || character > LAST_CHARACTER || is_surrogate) {
+        return 0;
+    }
+    *text = bytes + count + 1;
+    return character;
+}
+
+static void type_text(emp_window_t *window, const char *text)
+{
+    const uint8_t *position = (const uint8_t *)text;
+    while (*position != 0U && !window->closing) {
+        uint32_t key = 0;
+        const uint32_t character = next_character(&position, &key);
+        const bool is_control = character < FIRST_CHARACTER || (character >= 0x7FU && character < 0xA0U);
+        /* A callback can change the focus group, thus the code reads it for each character. */
+        lv_group_t *group = window->keyboard.focus_group;
+        if (!is_control && group != NULL) {
+            (void)lv_group_send_data(group, key);
+        }
+    }
+}
+
+/* --- Events --- */
+
+static void request_close(emp_window_t *window)
+{
+    if (window->on_close == NULL || window->on_close(window, window->user_data)) {
+        window->closing = true;
+    }
+}
+
+static emp_result_t handle_input(emp_window_t *window, const emp_input_t *input)
+{
+    switch (input->kind) {
+    case EMP_INPUT_MOUSE_MOVE:
+        move_mouse(&window->pointer, input->x, input->y);
+        return EMP_OK;
+    case EMP_INPUT_MOUSE_LEAVE:
+        leave_mouse(&window->pointer);
+        return EMP_OK;
+    case EMP_INPUT_MOUSE_BUTTON:
+        press_mouse(&window->pointer, input->pressed);
+        return EMP_OK;
+    case EMP_INPUT_MOUSE_WHEEL:
+        turn_wheel(window, input);
+        return EMP_OK;
+    case EMP_INPUT_TOUCH:
+        touch(&window->pointer, input);
+        return EMP_OK;
+    case EMP_INPUT_KEY:
+        handle_key(&window->keyboard, input);
+        return EMP_OK;
+    case EMP_INPUT_TEXT:
+        if (input->text == NULL) {
+            return EMP_ERROR_INVALID_ARGUMENT;
+        }
+        type_text(window, input->text);
+        return EMP_OK;
+    case EMP_INPUT_SIZE:
+        return emp_window_resized(window, to_coordinate(input->x), to_coordinate(input->y));
+    case EMP_INPUT_SCALE:
+        return emp_display_set_scale(window->display, input->x);
+    case EMP_INPUT_CLOSE:
+        request_close(window);
+        return EMP_OK;
+    default:
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+}
 
 emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
 {
-    (void)window;
-    (void)input;
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
+    if (input == NULL || !emp_window_is_open(window)) {
+        emp_log(EMP_LOG_ERROR, "The input is for a window that is not open.");
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    if (window->closing) {
+        return EMP_OK;
+    }
+    const uint32_t outer_modifiers = current_modifiers;
+    current_modifiers = input->modifiers;
+    /* LVGL 9.6.1 searches the widget below the mouse on the default display, not on the display of the device. */
+    lv_display_t *outer_display = lv_display_get_default();
+    lv_display_set_default(window->display);
+    emp_windows_begin_callbacks();
+    const emp_result_t result = handle_input(window, input);
+    lv_display_set_default(outer_display);
+    emp_windows_end_callbacks();
+    current_modifiers = outer_modifiers;
+    return result;
 }
+
+/* --- Focus group --- */
 
 lv_group_t *emp_display_focus_group(const lv_display_t *display)
 {
-    (void)display;
-    return NULL;
+    const emp_window_t *window = emp_window_of_display(display);
+    return window != NULL ? window->keyboard.focus_group : NULL;
 }
 
 emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *group)
 {
-    (void)display;
-    (void)group;
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
+    emp_window_t *window = emp_window_of_display(display);
+    if (window == NULL || group == NULL) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    window->keyboard.focus_group = group;
+    lv_indev_set_group(window->keyboard.device, group);
+    return EMP_OK;
 }
 
-uint32_t emp_key_modifiers(void)
+/* --- Start and stop --- */
+
+/* Makes a device that LVGL reads only after an event. While a button is pressed, LVGL also reads it with a timer to
+ * find a long press. */
+static lv_indev_t *make_device(lv_display_t *display, lv_indev_type_t type, lv_indev_read_cb_t read, void *user_data)
 {
-    return 0;
+    lv_indev_t *device = lv_indev_create();
+    if (device != NULL) {
+        lv_indev_set_type(device, type);
+        lv_indev_set_mode(device, LV_INDEV_MODE_EVENT);
+        lv_indev_set_display(device, display);
+        lv_indev_set_user_data(device, user_data);
+        lv_indev_set_read_cb(device, read);
+    }
+    return device;
+}
+
+emp_result_t emp_window_input_start(emp_window_t *window)
+{
+    emp_pointer_t *pointer = &window->pointer;
+    emp_keyboard_t *keyboard = &window->keyboard;
+    pointer->position = (lv_point_t){.x = OUTSIDE, .y = OUTSIDE};
+    pointer->device = make_device(window->display, LV_INDEV_TYPE_POINTER, read_pointer, pointer);
+    keyboard->device = make_device(window->display, LV_INDEV_TYPE_KEYPAD, read_keyboard, keyboard);
+    keyboard->own_group = lv_group_create();
+    keyboard->focus_group = keyboard->own_group;
+    if (pointer->device == NULL || keyboard->device == NULL || keyboard->own_group == NULL) {
+        emp_window_input_stop(window);
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    lv_indev_set_group(keyboard->device, keyboard->own_group);
+    return EMP_OK;
+}
+
+void emp_window_input_stop(emp_window_t *window)
+{
+    lv_indev_delete(window->pointer.device);
+    lv_indev_delete(window->keyboard.device);
+    lv_group_delete(window->keyboard.own_group);
+    window->pointer.device = NULL;
+    window->keyboard = (emp_keyboard_t){0};
 }

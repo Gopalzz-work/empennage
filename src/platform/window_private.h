@@ -1,0 +1,106 @@
+/* The data of a window. Only the sources of the platform module use it. */
+
+#ifndef EMP_WINDOW_PRIVATE_H
+#define EMP_WINDOW_PRIVATE_H
+
+#include <empennage/display.h>
+#include <empennage/window.h>
+#include <lvgl.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+enum { EMP_FINGERS_MAX = 10 };
+
+/* The mouse and the first finger are one pointer, because LVGL uses only one position. */
+typedef struct emp_pointer {
+    lv_indev_t *device;
+    lv_point_t position;
+    bool pressed;
+    bool has_finger; /* A finger uses the pointer, and the mouse has no effect. */
+    uint64_t finger;
+    uint64_t other_fingers[EMP_FINGERS_MAX]; /* These fingers have no effect until they leave the screen. */
+    uint32_t other_finger_count;
+    float wheel_rest_x; /* The part of a display pixel that did not scroll yet */
+    float wheel_rest_y;
+} emp_pointer_t;
+
+typedef struct emp_keyboard {
+    lv_indev_t *device;
+    lv_group_t *own_group;   /* The window makes it and deletes it. */
+    lv_group_t *focus_group; /* receives the keys. Usually it is own_group. */
+    uint32_t key;            /* The key that the device reports to LVGL */
+    bool pressed;
+    bool enter_pressed;
+    lv_obj_t *enter_widget; /* The widget that received the Enter key. It can be deleted: compare only the pointer. */
+} emp_keyboard_t;
+
+struct emp_window {
+    lv_display_t *display; /* NULL: this place is free. */
+    bool closing;          /* The window closes when the current event ends. */
+    emp_present_mode_t present_mode;
+    bool (*on_close)(emp_window_t *window, void *user_data);
+    void *user_data;
+    emp_pointer_t pointer;
+    emp_keyboard_t keyboard;
+};
+
+/* The content of a window in display pixels, and its scale */
+typedef struct emp_window_size {
+    int32_t width;
+    int32_t height;
+    float scale;
+} emp_window_size_t;
+
+/* The part of the platform module that depends on the window system. Windowless mode is one of them. */
+typedef struct emp_window_system {
+    /* Makes the window of the system. The description has no values 0 for the size. Writes the real size, which can be
+     * different. The display does not exist yet. */
+    emp_result_t (*open)(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size);
+    void (*close)(emp_window_t *window);
+
+    /* Changes the size in logical pixels. The new size comes to emp_window_resized. */
+    emp_result_t (*set_size)(emp_window_t *window, int32_t width, int32_t height);
+    emp_result_t (*set_title)(emp_window_t *window, const char *title);
+
+    /* Waits for an event, but not longer than max_wait_ms or until the next LVGL timer. Then handles all events. */
+    emp_result_t (*handle_events)(uint32_t max_wait_ms);
+
+    /* Draws the changes at the end of a step. NULL: the refresh timer of LVGL draws them. */
+    void (*draw)(void);
+
+    /* The renderer shows its image in a window of the system. */
+    bool visible;
+} emp_window_system_t;
+
+/* The window system of windowless mode, in emp_windowless.c */
+extern const emp_window_system_t emp_windowless_system;
+
+/* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
+const emp_window_system_t *emp_platform_window_system(void);
+
+/* Returns true for an open window, and also if it closes when the current event ends. */
+bool emp_window_is_open(const emp_window_t *window);
+
+/* Returns the open window of a display, or NULL. */
+emp_window_t *emp_window_of_display(const lv_display_t *display);
+
+/* Changes a length in logical pixels to display pixels. The result is a minimum of 1. */
+int32_t emp_to_display_pixels(int32_t length, float scale);
+
+/* Sets the size of the display in display pixels. A minimized window has the size 0: the display then does not change.
+ * Returns EMP_ERROR_INVALID_ARGUMENT if the size is too large. */
+emp_result_t emp_window_resized(emp_window_t *window, int32_t width, int32_t height);
+
+/* Widgets run callbacks between these two calls. A window that the app closes in a callback stays until the last
+ * emp_windows_end_callbacks. */
+void emp_windows_begin_callbacks(void);
+void emp_windows_end_callbacks(void);
+
+/* Closes all windows immediately. */
+void emp_windows_close_all(void);
+
+/* Makes and deletes the input devices and the focus group of a window. The display exists during both calls. */
+emp_result_t emp_window_input_start(emp_window_t *window);
+void emp_window_input_stop(emp_window_t *window);
+
+#endif

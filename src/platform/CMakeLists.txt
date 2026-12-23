@@ -13,6 +13,7 @@ emp_add_module(platform
     emp_software_driver.c
     emp_vulkan_surface.c
     emp_window.c
+    emp_windowless.c
     ${test_sources}
   DEPENDS core
   LIBRARIES lvgl::lvgl SDL3::SDL3)

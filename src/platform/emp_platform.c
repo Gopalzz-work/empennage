@@ -1,18 +1,30 @@
+#include "window_private.h"
+
+#include <emp_internal/core.h>
 #include <emp_internal/platform.h>
 
 #include <stddef.h>
 
 static const emp_render_driver_t *render_driver;
+static const emp_window_system_t *window_system;
+static bool windowless_requested;
 
 void emp_platform_set_windowless(bool windowless)
 {
-    (void)windowless;
+    windowless_requested = windowless;
 }
 
 emp_result_t emp_platform_start(const emp_config_t *config)
 {
     (void)config;
+    window_system = windowless_requested ? &emp_windowless_system : NULL;
+    windowless_requested = false;
     return EMP_OK;
+}
+
+const emp_window_system_t *emp_platform_window_system(void)
+{
+    return window_system;
 }
 
 void emp_platform_set_renderer(const emp_render_driver_t *driver)
@@ -27,17 +39,36 @@ const emp_render_driver_t *emp_platform_renderer(void)
 
 void emp_platform_close_windows(void)
 {
+    emp_windows_close_all();
+    /* Each round deletes one display, thus the loop ends. */
+    for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(NULL)) {
+        lv_display_delete(display);
+    }
 }
 
 void emp_platform_stop(void)
 {
     render_driver = NULL;
+    window_system = NULL;
 }
 
 emp_result_t emp_platform_step(uint32_t max_wait_ms)
 {
-    (void)max_wait_ms;
-    return EMP_ERROR_NOT_SUPPORTED;
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
+    if (window_system == NULL) {
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    emp_windows_begin_callbacks();
+    const emp_result_t result = window_system->handle_events(max_wait_ms);
+    (void)lv_timer_handler(); /* It returns the time until the next timer. */
+    if (window_system->draw != NULL) {
+        window_system->draw();
+    }
+    emp_windows_end_callbacks();
+    return result;
 }
 
 emp_result_t emp_run(void)

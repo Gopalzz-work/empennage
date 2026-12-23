@@ -1,0 +1,59 @@
+/* Windowless mode: a window is only an LVGL display. The testkit supplies the time and the input. */
+
+#include "window_private.h"
+
+#include <stddef.h>
+
+static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
+{
+    (void)window;
+    *size = (emp_window_size_t){.width = desc->width, .height = desc->height, .scale = 1.0f};
+    return EMP_OK;
+}
+
+static void close_window(emp_window_t *window)
+{
+    (void)window;
+}
+
+static emp_result_t set_size(emp_window_t *window, int32_t width, int32_t height)
+{
+    const float scale = emp_display_scale(window->display);
+    return emp_window_resized(window, emp_to_display_pixels(width, scale), emp_to_display_pixels(height, scale));
+}
+
+static emp_result_t set_title(emp_window_t *window, const char *title)
+{
+    (void)window;
+    (void)title;
+    return EMP_OK;
+}
+
+static emp_result_t handle_events(uint32_t max_wait_ms)
+{
+    /* The testkit sends its events directly to emp_window_input, thus no event can wait. */
+    (void)max_wait_ms;
+    return EMP_OK;
+}
+
+/* The refresh timer of LVGL draws each 33 ms, and it can run before the timers that change the widgets. A test must see
+ * all changes after each step, thus this function draws them. */
+static void draw_changes(void)
+{
+    for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
+        lv_timer_t *refresh = lv_display_get_refr_timer(display);
+        if (refresh != NULL && !lv_timer_get_paused(refresh)) { /* LVGL pauses the timer if nothing changed. */
+            lv_refr_now(display);
+        }
+    }
+}
+
+const emp_window_system_t emp_windowless_system = {
+    .open = open_window,
+    .close = close_window,
+    .set_size = set_size,
+    .set_title = set_title,
+    .handle_events = handle_events,
+    .draw = draw_changes,
+    .visible = false,
+};
