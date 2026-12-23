@@ -80,6 +80,7 @@ emp_result_t emp_start(const emp_config_t *config)
             return result;
         }
     }
+    emp_platform_accept_messages();
     return EMP_OK;
 }
 
