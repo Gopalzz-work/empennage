@@ -1,0 +1,93 @@
+# Tests
+
+A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract. An app can use the testkit for its own tests.
+
+## Write a test
+
+`src/testkit/tests/test_button_click.c` is a full example. It clicks a button of LVGL:
+
+```c
+emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
+lv_obj_t *button = lv_button_create(emp_test_screen());
+...
+emp_check(emp_test_run(100) == EMP_OK, "the app runs");
+emp_check(emp_test_click(button) == EMP_OK, "the test clicks the button");
+emp_check(app.clicks == 1U, "the callback of the button runs one time");
+emp_check_image("button_clicked");
+emp_check(emp_test_stop() == EMP_OK, "the test app stops");
+return emp_check_exit_code();
+```
+
+- **Time** moves only in `emp_test_run`. Each frame is 10 ms or less, and each frame draws the changes.
+- **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
+- **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
+- **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing.
+- **Keyboard:** a widget receives keys only if it is in the focus group of its window. A component adds itself. For a plain LVGL widget, use `lv_indev_get_group` of the keypad device, as in `src/platform/tests/test_keyboard.c`.
+
+`docs/build.md` describes the test list.
+
+## Renderers
+
+A test does not name its renderer. The environment variable `EMP_TEST_RENDERER` selects it: `software` (the default) or `vulkan`. To run all tests with a different renderer:
+
+```sh
+cmake -E env EMP_TEST_RENDERER=vulkan ctest --preset linux-gcc-debug
+```
+
+A test that is only for one renderer sets `config.renderer` in `emp_test_desc_t`.
+
+The Vulkan validation layers are on, and each of their messages is a failed check.
+
+## Golden images
+
+`emp_check_image("button_clicked")` compares the last frame with a golden image. The check fails if the golden image does not exist.
+
+| Path | Content |
+| --- | --- |
+| `src/<module>/tests/golden/<renderer>/<name>.png` | The golden image. Each module and renderer has its own folder. |
+| `build/<configure preset>/test-images/<module>/<renderer>/<name>.actual.png` | The frame of a failed check |
+| `<name>.expected.png` in the same folder | A copy of the golden image |
+| `<name>.difference.png` in the same folder | The frame in dark gray. Each pixel that is too different is red. |
+
+- Each golden image belongs to one test. The name contains only `a-z`, `0-9` and `_`.
+- Keep the window small. A typical image has 320 x 240 pixels.
+- **Tolerance:** each color channel of each pixel can have a difference of 2 from 255. No pixel can have more. This value accepts different rounding, but not a visible change: `testkit_image_change` proves that one light gray pixel on white fails. Do not increase the tolerance to make a test pass.
+- The software renderer uses only integer calculations for most shapes. CI compares the same golden images on MSVC, GCC, Clang and the sanitizer builds.
+
+### Update golden images
+
+Run the tests of the module with `EMP_TEST_UPDATE_IMAGES=1`. The command is the same on Windows and Linux:
+
+```sh
+cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --preset <preset> -L <module>
+```
+
+- The testkit writes only the images that are missing or different. It prints `UPDATED` and the path for each one if you add `-V` to the command.
+- To update one image, use `-R <test>` in place of `-L <module>`.
+- Add `EMP_TEST_RENDERER=vulkan` for the images of the Vulkan renderer. They come from Mesa's software Vulkan driver, because all computers can run it.
+- Then run the tests again without the variable.
+
+### Review a changed image
+
+1. Before the update, run the test and open the difference image. Each red pixel must have a reason in your change.
+2. After the update, run `git status`. Only images of your module can be in the list.
+3. Look at each new image. Do not commit an image that you did not look at.
+4. Name the reason for each changed image in the commit message.
+5. The reviewer compares the old and the new image. GitHub shows both in the diff.
+
+### A failure in CI
+
+A job with a failed test uploads its images as the artifact `test-images-<preset>`. Download it from the page of the run, or use this command:
+
+```sh
+gh run download <run> -n test-images-<preset>
+```
+
+## Use the testkit in an app
+
+Link `empennage::testkit`. The testkit reads two more environment variables. CTest sets them for the tests of this repo:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
+| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |

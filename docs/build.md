@@ -24,6 +24,7 @@ The result is in `build/<configure preset>`.
 
 - To run the tests of one module, use `ctest --preset <preset> -L <module>`.
 - To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
+- Do not put the source folder or the build folder below `AppData` on Windows if you use a Visual Studio preset. MSBuild does not track files there. It then does not build again after a change in a header or a library.
 - The first configure step examines the system for SDL3. With MinGW it can take more than 5 minutes. Keep the build folder.
 
 ## Check the code rules
@@ -130,7 +131,7 @@ emp_add_module(gpu
 
 A module that does not list SDL3 or the Vulkan headers cannot include them. A module without sources is permitted.
 
-The test list has one entry for each test program. The program passes if `main` returns 0. `empennage/testkit.h` has the check functions.
+The test list has one entry for each test program. The program passes if `main` returns 0. `empennage/testkit.h` has the check functions. `docs/testing.md` describes how to write a test and how to update golden images.
 
 ```cmake
 emp_add_test(gpu_memory
@@ -155,4 +156,4 @@ Tests of the build are in `tests/`, and examples are in `examples/`. `tests/head
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test.
