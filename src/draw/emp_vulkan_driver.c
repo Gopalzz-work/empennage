@@ -6,7 +6,10 @@
 #include <emp_internal/vulkan_surface.h>
 #include <empennage/limits.h>
 
-enum { AREAS_MAX = 32 }; /* LVGL has the same limit for the changed areas of a frame. */
+enum {
+    AREAS_MAX = 32,   /* LVGL has the same limit for the changed areas of a frame. */
+    RETRY_TIME = 250  /* milliseconds between two tries to show an image in a window that the system does not show */
+};
 
 typedef struct display {
     lv_display_t *display; /* NULL: this place is free. */
@@ -16,6 +19,7 @@ typedef struct display {
     emp_result_t result; /* the result of the last frame */
     VkRect2D changed[AREAS_MAX];
     uint32_t changed_count;
+    lv_timer_t *retry; /* It runs only while the window shows an older image. NULL: the display has no window. */
 } display_t;
 
 static display_t displays[EMP_WINDOWS_MAX];
@@ -121,6 +125,29 @@ emp_draw_frame_t *emp_draw_frame(lv_display_t *display, const lv_area_t *area)
     return state->frame.in_pass ? &state->frame : NULL;
 }
 
+/* Starts or stops the tries to show the last image. An idle app thus wakes only if its window is behind. */
+static void update_retry(const display_t *state)
+{
+    if (state->retry == NULL) {
+        return;
+    }
+    if (emp_gpu_target_is_behind(state->target)) {
+        lv_timer_resume(state->retry);
+    } else {
+        lv_timer_pause(state->retry);
+    }
+}
+
+static void show_again(lv_timer_t *timer)
+{
+    display_t *state = lv_timer_get_user_data(timer);
+    const emp_result_t result = emp_gpu_target_show(state->target);
+    if (result != EMP_OK) { /* A success does not correct an error of the frame before it. */
+        state->result = result;
+    }
+    update_retry(state);
+}
+
 /* LVGL calls it at the end of each changed area. */
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
@@ -140,6 +167,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
             state->result = state->result == EMP_OK ? result : state->result;
         }
         state->in_frame = false;
+        update_retry(state);
     }
     lv_display_flush_ready(display);
 }
@@ -172,11 +200,15 @@ static emp_result_t add_display(lv_display_t *display, emp_window_t *window)
     if (result != EMP_OK) {
         return result;
     }
-    if (lv_display_add_event_cb(display, change_size, LV_EVENT_RESOLUTION_CHANGED, NULL) == NULL) {
+    lv_timer_t *retry = window != NULL ? lv_timer_create(show_again, RETRY_TIME, state) : NULL;
+    if ((window != NULL && retry == NULL) ||
+        lv_display_add_event_cb(display, change_size, LV_EVENT_RESOLUTION_CHANGED, NULL) == NULL) {
+        lv_timer_delete(retry);
         emp_gpu_target_destroy(target);
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    *state = (display_t){.display = display, .target = target};
+    *state = (display_t){.display = display, .target = target, .retry = retry};
+    update_retry(state);
     lv_display_set_color_format(display, LV_COLOR_FORMAT_XRGB8888);
     lv_display_set_flush_cb(display, flush);
     set_size(display);
@@ -188,6 +220,9 @@ static void remove_display(lv_display_t *display)
     display_t *state = display != NULL ? find_display(display) : NULL;
     if (state != NULL) {
         set_pixel_order(state, EMP_SUBPIXEL_OFF);
+        if (state->retry != NULL) {
+            lv_timer_delete(state->retry);
+        }
         emp_gpu_target_destroy(state->target);
         *state = (display_t){0};
     }
