@@ -4,8 +4,9 @@
 
 #include <lvgl.h>
 
-#if !LV_VERSION_CHECK(9, 6, 1)
-#error "Empennage needs LVGL 9.6.1 or a later 9.x version."
+/* LV_VERSION_CHECK rejects a later major version, thus it is not used here. */
+#if LVGL_VERSION_MAJOR * 10000 + LVGL_VERSION_MINOR * 100 + LVGL_VERSION_PATCH < 90601
+#error "Empennage needs LVGL 9.6.1 or later."
 #endif
 
 #if LV_USE_STDLIB_MALLOC != LV_STDLIB_CUSTOM

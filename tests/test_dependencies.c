@@ -25,7 +25,8 @@ static void check_freetype(void)
 
 int main(void)
 {
-    emp_check(LV_VERSION_CHECK(9, 6, 1), "LVGL is 9.6.1 or later");
+    emp_check(lv_version_major() * 10000 + lv_version_minor() * 100 + lv_version_patch() >= 90601,
+              "LVGL is 9.6.1 or later");
     emp_check(SDL_GetVersion() >= SDL_VERSIONNUM(3, 4, 22), "SDL3 is 3.4.22 or later");
     emp_check(mi_version() >= 30703, "mimalloc is 3.7.3 or later");
     emp_check(VK_HEADER_VERSION_COMPLETE >= VK_MAKE_API_VERSION(0, 1, 4, 372),

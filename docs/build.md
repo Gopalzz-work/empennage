@@ -24,7 +24,7 @@ The result is in `build/<configure preset>`.
 
 - To run the tests of one module, use `ctest --preset <preset> -L <module>`.
 - To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
-- The first configure step examines the system for SDL3. With MinGW it can take some minutes. Keep the build folder.
+- The first configure step examines the system for SDL3. With MinGW it can take more than 5 minutes. Keep the build folder.
 
 | Option | Meaning |
 | --- | --- |
@@ -80,7 +80,7 @@ Empennage does not add a dependency if its target exists. Make the target before
 
 Your LVGL must obey these rules:
 
-- It is version 9.6.1 or a later 9.x version.
+- It is version 9.6.1 or later.
 - It is a static library.
 - Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
 
