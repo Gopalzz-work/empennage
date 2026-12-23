@@ -169,7 +169,10 @@ void emp_gpu_bind(emp_gpu_frame_t *frame, const emp_gpu_pipeline_t *pipeline, co
 void emp_gpu_push(emp_gpu_frame_t *frame, const void *data, size_t size);
 
 /* Reserves memory for the instances of this frame and selects it as the instance data. The caller writes size bytes to
- * data before the next emp_gpu function. The memory is valid for one frame, and it allocates no Vulkan memory. */
+ * data before the next emp_gpu function. The memory is valid for one frame.
+ * A target starts with 1 MB for each frame. If a frame needs more, the target takes 1 MB more and keeps it, thus only the
+ * first large frame allocates. Returns EMP_ERROR_LIMIT_REACHED if one call needs more than 1 MB or one frame needs more
+ * than 8 MB. The caller must then write an error to the log. */
 emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data);
 
 /* Ends the pass. */

@@ -34,7 +34,7 @@ A test does not name its renderer. The environment variable `EMP_TEST_RENDERER` 
 cmake -E env EMP_TEST_RENDERER=vulkan ctest --preset linux-gcc-debug
 ```
 
-One entry in the test list runs a test on both renderers:
+`docs/renderers.md` lists the visible differences of the two renderers. One entry in the test list runs a test on both renderers:
 
 ```cmake
 emp_add_test(draw_box MODULE draw SOURCES test_box.c VULKAN)
@@ -64,30 +64,44 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 
 ## Tests with a real window
 
-Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only the last one takes the keyboard focus.
+Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other.
 
 | Test | What it proves |
 | --- | --- |
 | `platform_real_window` | A window opens, shows the widgets, changes its size and closes. The app starts and stops two times. |
-| `platform_real_input` | SDL3 events for the mouse, the wheel, the keyboard and text reach the widgets. The test puts the events into the queue of SDL3. |
-| `platform_event_loop` | An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
+| `platform_real_input` | SDL3 events for the mouse, the wheel, fingers, the keyboard and text reach the widgets. The test puts the events into the queue of SDL3. |
+| `platform_real_windows` | `EMP_WINDOWS_MAX` windows show their own UI, get only their own events and close in different orders. |
+| `platform_real_clipboard` | The app exchanges text with a different program. Invalid text and an image do not damage the app. |
+| `platform_event_loop` | An animation draws more than 40 frames in one second. An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
 | `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
-| `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and closes the window. It reads the image from the X server. |
+| `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 
 What each system proves:
 
 | System | Proves | Does not prove |
 | --- | --- | --- |
-| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, a display scale other than 1 |
-| Windows CI jobs | All tests except the last one, with the Windows driver of SDL3 | Input from a real mouse and keyboard, the change of the size with the mouse |
+| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, monitors with different scales |
+| Windows CI jobs | All tests except `platform_x11_window` with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, the change of the size with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
+- `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
 - To test Wayland, use `cmake -E env SDL_VIDEO_DRIVER=wayland ctest --preset <preset> -R platform_real` on a Wayland desktop. CI does not do this.
 - The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
 - A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
+
+### Test with two monitors
+
+No test can change the monitor of a window. Do these steps on Windows with two monitors that have different scales, for example 100 % and 150 %. Each app with a window and some text is sufficient.
+
+1. Move a window slowly to the other monitor and back. The text has the same size as the text of other apps on each monitor, and the layout does not change. The window does not jump between the two sizes, also if you stop between the monitors.
+2. Do the same with a window that has a fixed size.
+3. Maximize a window, move it with Win+Shift+Right, and restore it. It has its old size in logical pixels.
+4. Put a window at the left edge with Win+Left, then use Win+Shift+Right. It fills one half of the other monitor.
+5. Change the scale of a monitor in the Windows settings while a window is open.
+6. If the monitors have different frequencies, move an animation to the faster monitor. It becomes smoother.
 
 ## Tests with more than one thread
 

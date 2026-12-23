@@ -1,31 +1,10 @@
-/* One golden image for each group of fields. Only the last image contains text, because a new font changes it. */
+/* One golden image for each group of fields. test_layer_images.c and test_text_image.c have the other groups. */
+
+#include "image_test.h"
 
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <stddef.h>
-
-/* Starts an empty screen without the styles of the LVGL theme. */
-static lv_obj_t *clear_screen(void)
-{
-    lv_obj_t *screen = emp_test_screen();
-    lv_obj_clean(screen);
-    lv_obj_remove_style_all(screen);
-    static const emp_style_t page = {.bg = EMP_ZINC_100};
-    emp_check(emp_style_apply(screen, &page) == EMP_OK, "the screen accepts a style");
-    return screen;
-}
-
-static lv_obj_t *add_box(lv_obj_t *parent, const emp_style_t *style, int32_t x, int32_t y, int32_t width,
-                         int32_t height)
-{
-    lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_remove_style_all(box);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_pos(box, x, y);
-    lv_obj_set_size(box, width, height);
-    emp_check(emp_style_apply(box, style) == EMP_OK, "the box accepts the style");
-    return box;
-}
 
 /* Puts one box for each style in rows. */
 static void add_boxes(const emp_style_t *styles, size_t count, int32_t columns, int32_t width, int32_t height,
@@ -107,15 +86,8 @@ static void check_shape(void)
         {.bg = EMP_BLUE_500, .radius = EMP_RADIUS_2XL},  {.bg = EMP_BLUE_500, .radius = EMP_RADIUS_3XL},
         {.bg = EMP_BLUE_500, .radius = EMP_RADIUS_4XL},  {.bg = EMP_BLUE_500, .radius = EMP_RADIUS_FULL},
     };
-    static const emp_style_t clips[] = {{.bg = EMP_WHITE, .radius = EMP_RADIUS_2XL, .clip = EMP_CLIP_SQUARE},
-                                        {.bg = EMP_WHITE, .radius = EMP_RADIUS_2XL, .clip = EMP_CLIP_ROUNDED}};
-    static const emp_style_t bar = {.bg = EMP_ZINC_800};
-    lv_obj_t *screen = clear_screen();
+    (void)clear_screen();
     add_boxes(styles, sizeof(styles) / sizeof(styles[0]), 4, 65, 48, 12);
-    for (size_t i = 0; i < sizeof(clips) / sizeof(clips[0]); i++) {
-        lv_obj_t *box = add_box(screen, &clips[i], 166 + (int32_t)i * 77, 132, 65, 96);
-        (void)add_box(box, &bar, 0, 0, 65, 24);
-    }
     emp_check_image("style_shape");
 }
 
@@ -138,56 +110,6 @@ static void check_shadow(void)
     emp_check_image("style_shadow");
 }
 
-static void check_effects(void)
-{
-    static const emp_style_t groups[] = {{.bg = EMP_BLUE_500}, {.bg = EMP_BLUE_500, .opacity = 50}, {.opacity = 25}};
-    static const emp_style_t child = {.bg = EMP_ZINC_900};
-    static const emp_style_t stripes[] = {{.bg = EMP_RED_500}, {.bg = EMP_WHITE}};
-    static const emp_style_t glass[] = {{.bg = EMP_WHITE, .bg.opacity = 20, .backdrop_blur = EMP_BLUR_NONE},
-                                        {.bg = EMP_WHITE, .bg.opacity = 20, .backdrop_blur = EMP_BLUR_SM},
-                                        {.bg = EMP_WHITE, .bg.opacity = 20, .backdrop_blur = EMP_BLUR_XL}};
-    lv_obj_t *screen = clear_screen();
-    for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
-        lv_obj_t *group = add_box(screen, &groups[i], 12 + (int32_t)i * 100, 12, 88, 80);
-        (void)add_box(group, &child, 8, 8, 48, 40);
-        (void)add_box(group, &stripes[0], 32, 28, 48, 40);
-    }
-    for (int32_t i = 0; i < 20; i++) {
-        (void)add_box(screen, &stripes[i % 2], i * 16, 104, 16, 136);
-    }
-    for (size_t i = 0; i < sizeof(glass) / sizeof(glass[0]); i++) {
-        (void)add_box(screen, &glass[i], 12 + (int32_t)i * 100, 128, 88, 88);
-    }
-    emp_check_image("style_effects");
-}
-
-static void add_text(lv_obj_t *parent, const char *text, const emp_style_t *style, int32_t x, int32_t y)
-{
-    lv_obj_t *label = lv_label_create(parent);
-    lv_label_set_text_static(label, text);
-    lv_obj_set_pos(label, x, y);
-    lv_obj_set_width(label, 140);
-    emp_check(emp_style_apply(label, style) == EMP_OK, "the label accepts the style");
-}
-
-static void check_text(void)
-{
-    static const emp_style_t card = {.bg = EMP_CARD, .text_color = EMP_BLUE_700, .text_size = EMP_TEXT_SM};
-    static const emp_style_t styles[] = {
-        {.weight = EMP_WEIGHT_BOLD},
-        {.text_size = EMP_TEXT_XL, .text_color = EMP_FOREGROUND},
-        {.text_align = EMP_TEXT_CENTER, .leading = EMP_LEADING_NONE},
-        {.text_align = EMP_TEXT_RIGHT, .leading = EMP_LEADING_LOOSE},
-        {.decoration = EMP_UNDERLINE, .tracking = EMP_TRACKING_WIDEST},
-        {.decoration = EMP_LINE_THROUGH, .text_color = EMP_DANGER, .text_color.opacity = 50, .font = EMP_FONT_MONO},
-    };
-    lv_obj_t *box = add_box(clear_screen(), &card, 8, 8, 304, 224);
-    for (size_t i = 0; i < sizeof(styles) / sizeof(styles[0]); i++) {
-        add_text(box, "Save the file\nand close it", &styles[i], 8 + (int32_t)(i % 2) * 148, 8 + (int32_t)(i / 2) * 72);
-    }
-    emp_check_image("style_text");
-}
-
 int main(void)
 {
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
@@ -196,8 +118,6 @@ int main(void)
     check_lines();
     check_shape();
     check_shadow();
-    check_effects();
-    check_text();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }

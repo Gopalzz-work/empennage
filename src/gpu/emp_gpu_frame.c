@@ -8,15 +8,17 @@
 
 enum {
     FRAMES_IN_FLIGHT = 2,           /* The CPU records one frame while the GPU draws the other frame. */
-    INSTANCES_SIZE = 1024 * 1024,   /* bytes for the instances of one frame */
+    INSTANCES_SIZE = 1024 * 1024,   /* bytes of one buffer for instances */
+    INSTANCE_BUFFERS_MAX = 8,       /* the buffers of one frame. Most frames need one. */
     INSTANCE_ALIGNMENT = 16         /* bytes. No component of an attribute is larger. */
 };
 
 /* The objects that the GPU uses until it completed the frame */
 typedef struct frame_objects {
     emp_gpu_commands_t commands;
-    emp_gpu_buffer_t instances;
-    size_t instances_used;
+    emp_gpu_buffer_t instances[INSTANCE_BUFFERS_MAX]; /* A buffer stays here after the frame that needed it. */
+    size_t instance_buffer;                           /* the index of the buffer with free space */
+    size_t instances_used;                            /* bytes in this buffer */
 } frame_objects_t;
 
 struct emp_gpu_target {
@@ -30,6 +32,11 @@ struct emp_gpu_target {
 };
 
 /* --- Target --- */
+
+static emp_result_t create_instances(emp_gpu_buffer_t *buffer)
+{
+    return emp_gpu_buffer_create(INSTANCES_SIZE, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, buffer);
+}
 
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target)
 {
@@ -45,8 +52,7 @@ emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **targ
     for (size_t i = 0; i < FRAMES_IN_FLIGHT && result == EMP_OK; i++) {
         result = emp_gpu_commands_create(&made->frames[i].commands);
         if (result == EMP_OK) {
-            result = emp_gpu_buffer_create(INSTANCES_SIZE, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-                                           &made->frames[i].instances);
+            result = create_instances(&made->frames[i].instances[0]);
         }
     }
     if (result != EMP_OK) {
@@ -64,7 +70,9 @@ void emp_gpu_target_destroy(emp_gpu_target_t *target)
     }
     for (size_t i = 0; i < FRAMES_IN_FLIGHT; i++) {
         emp_gpu_commands_destroy(&target->frames[i].commands); /* This waits for the frame. */
-        emp_gpu_buffer_destroy(&target->frames[i].instances);
+        for (size_t j = 0; j < INSTANCE_BUFFERS_MAX; j++) {
+            emp_gpu_buffer_destroy(&target->frames[i].instances[j]);
+        }
     }
     emp_gpu_image_destroy(&target->image);
     emp_free(target);
@@ -126,6 +134,7 @@ emp_result_t emp_gpu_frame_begin(emp_gpu_target_t *target, uint32_t width, uint3
     if (result != EMP_OK) {
         return result;
     }
+    objects->instance_buffer = 0;
     objects->instances_used = 0;
     emp_gpu_upload_set_frame(objects->commands.buffer);
     if (new_image) {
@@ -233,16 +242,43 @@ void emp_gpu_push(emp_gpu_frame_t *frame, const void *data, size_t size)
     }
 }
 
+/* Selects the next buffer. The first frame that needs it makes it. */
+static emp_result_t next_instances(frame_objects_t *objects)
+{
+    const size_t next = objects->instance_buffer + 1U;
+    if (next == INSTANCE_BUFFERS_MAX) {
+        return EMP_ERROR_LIMIT_REACHED;
+    }
+    emp_gpu_buffer_t *buffer = &objects->instances[next];
+    if (buffer->buffer == VK_NULL_HANDLE) {
+        const emp_result_t result = create_instances(buffer);
+        if (result != EMP_OK) {
+            emp_gpu_buffer_destroy(buffer);
+            return result;
+        }
+    }
+    objects->instance_buffer = next;
+    objects->instances_used = 0;
+    return EMP_OK;
+}
+
 emp_result_t emp_gpu_instances(emp_gpu_frame_t *frame, size_t size, void **data)
 {
     frame_objects_t *objects = &frame->target->frames[frame->target->current];
     *data = NULL;
-    if (size > INSTANCES_SIZE - objects->instances_used) {
+    if (size > INSTANCES_SIZE) {
         return EMP_ERROR_LIMIT_REACHED;
     }
+    if (size > INSTANCES_SIZE - objects->instances_used) {
+        const emp_result_t result = next_instances(objects);
+        if (result != EMP_OK) {
+            return result;
+        }
+    }
+    const emp_gpu_buffer_t *buffer = &objects->instances[objects->instance_buffer];
     const VkDeviceSize offset = objects->instances_used;
-    *data = (unsigned char *)objects->instances.memory.data + offset;
-    emp_vk.CmdBindVertexBuffers(frame->commands, 0, 1, &objects->instances.buffer, &offset);
+    *data = (unsigned char *)buffer->memory.data + offset;
+    emp_vk.CmdBindVertexBuffers(frame->commands, 0, 1, &buffer->buffer, &offset);
     const size_t end = objects->instances_used + size;
     objects->instances_used = (end + INSTANCE_ALIGNMENT - 1U) / INSTANCE_ALIGNMENT * INSTANCE_ALIGNMENT;
     return EMP_OK;

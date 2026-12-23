@@ -144,9 +144,7 @@ static void write_grid(const emp_sheet_key_t *key, const emp_style_values_t *val
     const int32_t row_share = values->h == EMP_FIT ? LV_GRID_CONTENT : LV_GRID_FR(1);
     write_tracks(key, values->col_tracks, values->cols, column_share, column_share, block->columns);
     write_tracks(key, values->row_tracks, values->rows, row_share, LV_GRID_CONTENT, block->rows);
-    lv_style_set_grid_column_dsc_array(&block->style, block->columns);
-    lv_style_set_grid_row_dsc_array(&block->style, block->rows);
-    emp_grid_write_rows(&block->style, block->rows);
+    emp_grid_write_tracks(&block->style, block->columns, block->rows);
 }
 
 static void write_gap(const emp_sheet_key_t *key, const emp_style_values_t *values, lv_style_t *style)
