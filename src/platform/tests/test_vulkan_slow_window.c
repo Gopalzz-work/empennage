@@ -74,7 +74,7 @@ static void check_slow(vulkan_spy_t *spy, test_window_t *fast, test_window_t *sl
     spy->watch.period = SLOW_PERIOD;
     rates_t rates = measure(spy, fast, slow, is_late ? "Beside a slow window with late images" : "Beside a slow window");
     emp_check(rates.fast >= enough, "a slow window does not stop the other window");
-    emp_check(rates.slow >= 1000.0F / SLOW_PERIOD * 0.6F, "the slow window also shows new images");
+    emp_check(rates.slow >= 1000.0F / (float)SLOW_PERIOD * 0.6F, "the slow window also shows new images");
     emp_check(emp_test_shows(slow), "the slow window shows its last change");
 
     spy->watch.period = HIDDEN_PERIOD;
