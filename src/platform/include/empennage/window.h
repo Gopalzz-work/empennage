@@ -36,7 +36,8 @@ typedef struct emp_window_desc {
 } emp_window_desc_t;
 
 /* Opens a window and writes its pointer to window. NULL is a description with all values 0. The function copies the
- * description. Returns EMP_ERROR_LIMIT_REACHED if EMP_WINDOWS_MAX windows are open. */
+ * description. Returns EMP_ERROR_LIMIT_REACHED if EMP_WINDOWS_MAX windows are open, and EMP_ERROR_NOT_STARTED during
+ * emp_stop. */
 emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **window);
 
 /* Closes the window and deletes its widgets. It does not call on_close. An app can call it in a callback of a widget

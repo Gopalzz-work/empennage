@@ -95,6 +95,12 @@ function(emp_add_test name)
     emp_add_test_run(${name}_vulkan test_${name} "${arg_MODULE};vulkan"
       "${environment};EMP_TEST_RENDERER=vulkan")
   endif()
+  # Windows on one monitor cover each other, and only one of them has the keyboard focus and the mouse.
+  foreach(run IN ITEMS ${name} ${name}_vulkan)
+    if(arg_WINDOW AND TEST ${run})
+      set_tests_properties(${run} PROPERTIES RESOURCE_LOCK emp_monitor)
+    endif()
+  endforeach()
 endfunction()
 
 # Adds one run of a test program to CTest.

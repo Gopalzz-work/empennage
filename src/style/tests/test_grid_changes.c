@@ -239,8 +239,8 @@ static void check_steady_frames(void)
     uint32_t changes = 0;
     count_style_changes(grid, &changes);
     run_frame();
-    /* The first child is in its cell already. The rows of the grid are one more change. */
-    emp_check(changes == 7U * 2U + 1U, "the first frame writes the column and the row of each child one time");
+    /* The first child is in its cell already, and the grid has its tracks since emp_style_apply. */
+    emp_check(changes == 7U * 2U, "the first frame writes the column and the row of each child one time");
     changes = 0;
     uint64_t all = emp_test_allocation_count();
     emp_check(emp_test_run(200) == EMP_OK, "the app runs without a change");
@@ -352,8 +352,148 @@ static void check_hover_columns(void)
     lv_obj_delete(grid);
 }
 
+static const lv_state_t states[] = {LV_STATE_HOVERED, LV_STATE_FOCUS_KEY, LV_STATE_PRESSED, LV_STATE_DISABLED};
+
+enum { STATE_COUNT = sizeof(states) / sizeof(states[0]) };
+
+#define STATE_COLORS .hover = {.bg = EMP_BLUE_600}, .focus = {.bg = EMP_BLUE_700}, .pressed = {.bg = EMP_BLUE_800}, \
+                     .disabled = {.bg = EMP_ZINC_400}
+
+/* A state block that does not name the layout must not change it. */
+static void check_added_rows(void)
+{
+    static const emp_style_t automatic = {.flow = EMP_GRID, .cols = 2, .w = 50, .h = EMP_FIT, .gap = 1, STATE_COLORS};
+    static const emp_style_t one_row = {.row_tracks = {10}};
+    static const emp_style_t child_style = {.w = 10, .h = 5};
+    lv_obj_t *grid = layout_add(emp_test_screen(), &automatic);
+    for (int i = 0; i < 3; i++) {
+        (void)layout_add(grid, &child_style);
+    }
+    const lv_obj_t *third = lv_obj_get_child(grid, 2);
+    run_frame();
+    emp_check(lv_obj_get_y(third) == 24 && lv_obj_get_height(grid) == 44, "the grid adds a second row");
+    uint32_t changes = 0;
+    count_style_changes(grid, &changes);
+    for (size_t i = 0; i < STATE_COUNT; i++) {
+        lv_obj_add_state(grid, states[i]);
+        run_frame();
+        emp_check(lv_obj_get_y(third) == 24 && lv_obj_get_height(grid) == 44, "the added row stays in each state");
+        check_no_more_changes(&changes, "a state of the grid does not start more layouts");
+    }
+    emp_check(emp_style_apply(grid, &one_row) == EMP_OK, "the grid accepts one row");
+    run_frame();
+    emp_check(lv_obj_get_y(third) == 44 && lv_obj_get_height(grid) == 64, "a state also has the rows of a later style");
+    for (size_t i = 0; i < STATE_COUNT; i++) {
+        lv_obj_remove_state(grid, states[i]);
+        run_frame();
+        emp_check(lv_obj_get_y(third) == 44 && lv_obj_get_height(grid) == 64, "the rows stay after each state");
+    }
+    lv_obj_delete(grid);
+}
+
+/* The widget is a grid only in a state. */
+static void check_grid_in_state(void)
+{
+    static const emp_style_t style = {.flow = EMP_COLUMN, .hover = {.flow = EMP_GRID, .cols = 2}, .w = 20, .h = 50};
+    lv_obj_t *widget = layout_add(emp_test_screen(), &style);
+    for (int i = 0; i < 5; i++) {
+        (void)layout_add(widget, &cell_style);
+    }
+    lv_obj_add_state(widget, LV_STATE_HOVERED);
+    run_frame();
+    emp_check(fills_columns(widget, 2), "the first frame shows the grid of the hover state");
+    for (int i = 0; i < 2; i++) {
+        lv_obj_remove_state(widget, LV_STATE_HOVERED);
+        run_frame();
+        emp_check(fills_columns(widget, 1), "the widget is a column in the base state");
+        lv_obj_add_state(widget, LV_STATE_HOVERED);
+        run_frame();
+        emp_check(fills_columns(widget, 2), "the widget is a grid in the hover state");
+    }
+    lv_obj_delete(widget);
+}
+
+/* A child with a state block that does not name a cell */
+static void check_child_states(void)
+{
+    static const emp_style_t colored = {STATE_COLORS};
+    lv_obj_t *grid = add_grid(5);
+    for (int32_t i = 0; i < 5; i++) {
+        emp_check(emp_style_apply(lv_obj_get_child(grid, i), &colored) == EMP_OK, "the child accepts the states");
+    }
+    for (size_t i = 0; i < STATE_COUNT; i++) {
+        for (int32_t child = 0; child < 5; child++) {
+            lv_obj_add_state(lv_obj_get_child(grid, child), states[i]);
+        }
+        run_frame();
+        emp_check(is_in_order(grid), "the children keep their cells in each state");
+    }
+    lv_obj_delete(lv_obj_get_child(grid, 0));
+    run_frame();
+    emp_check(is_in_order(grid), "children with states get new cells");
+    lv_obj_set_grid_cell(lv_obj_get_child(grid, 1), LV_GRID_ALIGN_START, 2, 1, LV_GRID_ALIGN_START, 3, 1);
+    run_frame();
+    emp_check(is_in_cell(lv_obj_get_child(grid, 1), 2, 3) && is_in_cell(lv_obj_get_child(grid, 2), 1, 0),
+              "a child with states keeps the cell of the app");
+    lv_obj_delete(grid);
+}
+
+/* The app gives the tracks, also if the grid has state blocks. */
+static void check_app_tracks(void)
+{
+    static const int32_t columns[] = {40, 80, LV_GRID_TEMPLATE_LAST};
+    static const int32_t rows[] = {60, 20, 20, LV_GRID_TEMPLATE_LAST};
+    static const emp_style_t colored = {STATE_COLORS};
+    static const emp_style_t two_rows = {.col_tracks = {5, 5, 5}, .hover = {.row_tracks = {5, 5}}};
+    lv_obj_t *grid = add_grid(4);
+    const lv_obj_t *last = lv_obj_get_child(grid, 3);
+    emp_check(emp_style_apply(grid, &colored) == EMP_OK, "the grid accepts the states");
+    run_frame();
+    lv_obj_set_grid_dsc_array(grid, columns, rows);
+    run_frame();
+    emp_check(lv_obj_get_x(last) == 40 && lv_obj_get_y(last) == 60, "the grid uses the tracks of the app");
+    for (size_t i = 0; i < STATE_COUNT; i++) {
+        lv_obj_add_state(grid, states[i]);
+        run_frame();
+        emp_check(lv_obj_get_x(last) == 40 && lv_obj_get_y(last) == 60, "each state uses the tracks of the app");
+    }
+    emp_check(emp_style_apply(grid, &two_rows) == EMP_OK, "the grid accepts a later style with tracks");
+    run_frame();
+    emp_check(lv_obj_get_x(last) == 40 && lv_obj_get_y(last) == 60, "the tracks of the app stay after a later style");
+    (void)lv_obj_remove_local_style_prop(grid, LV_STYLE_GRID_COLUMN_DSC_ARRAY, LV_PART_MAIN);
+    (void)lv_obj_remove_local_style_prop(grid, LV_STYLE_GRID_ROW_DSC_ARRAY, LV_PART_MAIN);
+    run_frame();
+    emp_check(lv_obj_get_x(last) == 0 && lv_obj_get_y(last) == 20, "without the tracks of the app, the style applies");
+    lv_obj_delete(grid);
+}
+
+/* An app can make a plain grid of LVGL after it removed the styles. */
+static void check_no_tracks_left(void)
+{
+    lv_obj_t *grid = add_grid(5);
+    run_frame();
+    emp_check(emp_style_remove(grid, &grid_style) == EMP_OK, "the app removes the style");
+    emp_check(lv_obj_get_style_grid_column_dsc_array(grid, LV_PART_MAIN) == NULL &&
+                  lv_obj_get_style_grid_row_dsc_array(grid, LV_PART_MAIN) == NULL,
+              "the widget keeps no tracks");
+    emp_check(emp_style_apply(grid, &grid_style) == EMP_OK, "the app applies the style again");
+    run_frame();
+    emp_check(is_in_order(grid), "the widget is a grid again");
+    lv_obj_remove_style_all(grid);
+    run_frame();
+    emp_check(emp_style_apply(grid, &grid_style) == EMP_OK, "the app applies the style after lv_obj_remove_style_all");
+    run_frame();
+    emp_check(is_in_order(grid), "the widget is a grid after lv_obj_remove_style_all");
+    lv_obj_delete(grid);
+}
+
 static void check_states(void)
 {
+    check_added_rows();
+    check_grid_in_state();
+    check_child_states();
+    check_app_tracks();
+    check_no_tracks_left();
     static const emp_style_t plain = {.justify_self = EMP_STRETCH, .self = EMP_STRETCH, .hover = {.col_start = 3}};
     static const emp_style_t shadow = {.justify_self = EMP_STRETCH, .self = EMP_STRETCH, .shadow = EMP_SHADOW_MD,
                                        .hover = {.col_start = 3}};
@@ -381,7 +521,7 @@ static void check_row_limit(void)
 static void check_app_properties(void)
 {
     lv_obj_t *grid = add_grid(4);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
         const lv_style_prop_t property = lv_style_register_prop(LV_STYLE_PROP_FLAG_LAYOUT_UPDATE);
         emp_check(property != LV_STYLE_PROP_INV, "the app registers a property");
         lv_obj_set_local_style_prop(lv_obj_get_child(grid, 0), property, (lv_style_value_t){.num = 770}, LV_PART_MAIN);

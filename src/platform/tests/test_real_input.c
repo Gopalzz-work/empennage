@@ -1,4 +1,4 @@
-/* Events of SDL3 reach the widgets in a window of the system: mouse, mouse wheel, keyboard and text. */
+/* Events of SDL3 reach the widgets in a window of the system: mouse, mouse wheel, touch, keyboard and text. */
 
 #include "real_window.h"
 
@@ -105,6 +105,39 @@ static void press_button(Uint8 button, bool down)
     });
 }
 
+/* x and y are display pixels. */
+static void touch(SDL_EventType type, SDL_TouchID device, SDL_FingerID finger, float x, float y)
+{
+    int width = 0;
+    int height = 0;
+    emp_check(SDL_GetWindowSizeInPixels(emp_test_system_window(), &width, &height), "the size of the window is known");
+    push((SDL_Event){
+        .tfinger = {.type = type,
+                    .windowID = window_id(),
+                    .touchID = device,
+                    .fingerID = finger,
+                    .x = x / (float)width,
+                    .y = y / (float)height},
+    });
+}
+
+/* SDL3 also sends the mouse events of the first finger. */
+static void press_with_finger_as_mouse(bool down)
+{
+    push((SDL_Event){
+        .motion = {.type = SDL_EVENT_MOUSE_MOTION, .windowID = window_id(), .which = SDL_TOUCH_MOUSEID, .x = 1, .y = 1},
+    });
+    push((SDL_Event){
+        .button = {.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP,
+                   .windowID = window_id(),
+                   .which = SDL_TOUCH_MOUSEID,
+                   .button = SDL_BUTTON_LEFT,
+                   .down = down,
+                   .x = 1,
+                   .y = 1},
+    });
+}
+
 static void press_key(SDL_Keycode key, SDL_Keymod modifiers)
 {
     SDL_Event event = {
@@ -136,6 +169,37 @@ static void check_mouse(ui_t *ui)
     emp_check(ui->clicks == 1U, "the user clicks one time");
     push((SDL_Event){.window = {.type = SDL_EVENT_WINDOW_MOUSE_LEAVE, .windowID = window_id()}});
     emp_check(!lv_obj_has_state(ui->button, LV_STATE_HOVERED), "the hover state ends when the mouse leaves the window");
+}
+
+static void check_touch(ui_t *ui)
+{
+    enum { SCREEN = 5, OTHER_SCREEN = 6 };
+    ui->clicks = 0;
+    press_with_finger_as_mouse(true);
+    emp_check(!lv_obj_has_state(ui->button, LV_STATE_PRESSED), "the mouse events of a finger have no effect");
+    touch(SDL_EVENT_FINGER_DOWN, SCREEN, 1, 99, 39);
+    emp_check(lv_obj_has_state(ui->button, LV_STATE_PRESSED), "a finger presses the widget below it");
+    touch(SDL_EVENT_FINGER_DOWN, SCREEN, 2, 10, 10);
+    touch(SDL_EVENT_FINGER_DOWN, OTHER_SCREEN, 1, 10, 10);
+    touch(SDL_EVENT_FINGER_MOTION, OTHER_SCREEN, 1, 12, 10);
+    touch(SDL_EVENT_FINGER_UP, OTHER_SCREEN, 1, 12, 10);
+    emp_check(ui->clicks == 0U && lv_obj_has_state(ui->button, LV_STATE_PRESSED), "other fingers have no effect");
+    touch(SDL_EVENT_FINGER_MOTION, SCREEN, 1, 98, 38);
+    press_with_finger_as_mouse(false);
+    touch(SDL_EVENT_FINGER_UP, SCREEN, 1, 98, 38);
+    emp_check(ui->clicks == 1U, "the first finger clicks when it leaves before the second one");
+    touch(SDL_EVENT_FINGER_MOTION, SCREEN, 2, 12, 10);
+    touch(SDL_EVENT_FINGER_UP, SCREEN, 2, 12, 10);
+    emp_check(ui->clicks == 1U && !lv_obj_has_state(ui->button, LV_STATE_HOVERED), "the second finger clicks nothing");
+
+    touch(SDL_EVENT_FINGER_DOWN, SCREEN, 3, 10, 10);
+    touch(SDL_EVENT_FINGER_CANCELED, SCREEN, 3, 10, 10);
+    emp_check(ui->clicks == 1U && !lv_obj_has_state(ui->button, LV_STATE_PRESSED), "a canceled touch is not a click");
+    touch(SDL_EVENT_FINGER_DOWN, SCREEN, 3, 101, 10);
+    touch(SDL_EVENT_FINGER_UP, SCREEN, 3, 101, 10);
+    touch(SDL_EVENT_FINGER_DOWN, SDL_PEN_TOUCHID, 1, 10, 10);
+    touch(SDL_EVENT_FINGER_UP, SDL_PEN_TOUCHID, 1, 10, 10);
+    emp_check(ui->clicks == 1U, "a pen is only a mouse, because SDL3 sends both events for it");
 }
 
 static void check_wheel(const ui_t *ui)
@@ -244,6 +308,7 @@ int main(void)
               "a window opens");
     make_ui(&ui, emp_window_screen(window));
     check_mouse(&ui);
+    check_touch(&ui);
     check_wheel(&ui);
     check_keys(&ui);
     check_held_keys(&ui);

@@ -1,5 +1,5 @@
 /* A different X11 program acts as the user and as the window manager: it moves the mouse, presses keys, changes the size
- * and closes the window. It reads the image from the X server. Thus the test includes the X11 code of SDL3.
+ * and the scale, and closes the window. It reads the image from the X server. Thus the test includes the X11 code of SDL3.
  * The test needs the keyboard focus. Xvfb gives it, because Xvfb has no window manager. */
 
 #include "real_window.h"
@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <X11/X.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/extensions/XTest.h>
@@ -156,12 +157,80 @@ static void check_input(const user_t *user, const ui_t *ui)
 static void check_size(const user_t *user, lv_display_t *display)
 {
     emp_check(shows_color(user, 319, 239, 0x2040C0), "the X server has the image of the UI");
-    emp_check(XResizeWindow(user->display, user->window, 500, 400) != 0, "the user changes the size");
+    emp_check(XResizeWindow(user->display, user->window, 501, 401) != 0, "the user changes the size");
     finish(user);
     finish(user);
-    emp_check(lv_display_get_horizontal_resolution(display) == 500 && lv_display_get_vertical_resolution(display) == 400,
+    emp_check(lv_display_get_horizontal_resolution(display) == 501 && lv_display_get_vertical_resolution(display) == 401,
               "the display gets the new size");
-    emp_check(shows_color(user, 499, 399, 0x2040C0), "the UI fills the new size");
+    emp_check(shows_color(user, 500, 400, 0x2040C0), "the UI fills the new size");
+}
+
+/* --- Scale --- */
+
+/* Writes the settings of a desktop in the format of the XSETTINGS specification: a header with the byte order, the serial
+ * number and the number of settings, and then the setting Xft/DPI. Its unit is 1/1024 DPI. */
+static void write_dpi(const user_t *user, Window manager, uint32_t dpi)
+{
+    static uint32_t serial;
+    serial++;
+    const uint32_t order_test = 1;
+    const uint32_t number = 1;
+    const uint32_t value = dpi * 1024U;
+    const uint16_t name_length = 7;
+    unsigned char data[32] = {0};
+    data[0] = *(const unsigned char *)&order_test == 1U ? LSBFirst : MSBFirst;
+    (void)memcpy(&data[4], &serial, 4);
+    (void)memcpy(&data[8], &number, 4);
+    (void)memcpy(&data[14], &name_length, 2);
+    (void)memcpy(&data[16], "Xft/DPI", 7);
+    (void)memcpy(&data[24], &serial, 4);
+    (void)memcpy(&data[28], &value, 4);
+    const Atom settings = XInternAtom(user->display, "_XSETTINGS_SETTINGS", False);
+    XChangeProperty(user->display, manager, settings, settings, 8, PropModeReplace, data, (int)sizeof(data));
+}
+
+/* Becomes the program that tells the settings of the desktop to all other programs. It must be there before the app starts.
+ * Returns None if the X server has such a program already, because the user needs it. */
+static Window start_desktop(const user_t *user)
+{
+    const Atom selection = XInternAtom(user->display, "_XSETTINGS_S0", False);
+    if (XGetSelectionOwner(user->display, selection) != None) {
+        return None;
+    }
+    const Window manager = XCreateSimpleWindow(user->display, DefaultRootWindow(user->display), 0, 0, 1, 1, 0, 0, 0);
+    write_dpi(user, manager, 96);
+    XSetSelectionOwner(user->display, selection, manager, CurrentTime);
+    (void)XSync(user->display, False);
+    return manager;
+}
+
+static void check_scale(const user_t *user, Window desktop, lv_display_t *display)
+{
+    static const struct {
+        uint32_t dpi;
+        float scale;
+        int width;
+        int height;
+        int min_width;
+    } steps[] = {
+        {120, 1.25F, 626, 501, 250},
+        {144, 1.5F, 752, 602, 300},
+        {96, 1.0F, 501, 401, 200},
+    };
+    for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+        write_dpi(user, desktop, steps[i].dpi);
+        finish(user);
+        finish(user);
+        emp_check(emp_display_scale(display) == steps[i].scale, "the display gets the new scale");
+        emp_check(lv_display_get_horizontal_resolution(display) == steps[i].width &&
+                      lv_display_get_vertical_resolution(display) == steps[i].height,
+                  "the size in logical pixels stays the same");
+        emp_check(shows_color(user, steps[i].width - 1, steps[i].height - 1, 0x2040C0), "the UI fills the window");
+        int min_width = 0;
+        emp_check(SDL_GetWindowMinimumSize(emp_test_system_window(), &min_width, NULL) &&
+                      min_width == steps[i].min_width,
+                  "the minimum size has the new scale");
+    }
 }
 
 static void check_close(const user_t *user)
@@ -183,20 +252,20 @@ int main(void)
     if (!emp_test_has_monitor()) {
         return emp_check_exit_code();
     }
+    static const emp_window_desc_t desc = {.title = "Empennage X11 test", .width = 320, .height = 240, .min_width = 200};
+    user_t user = {.display = XOpenDisplay(NULL)};
+    const Window desktop = user.display != NULL && !is_wayland(user.display) ? start_desktop(&user) : None;
     ui_t ui = {0};
     emp_window_t *window = NULL;
     emp_check(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11"), "SDL3 accepts the hint for X11");
     emp_check(emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE}) == EMP_OK, "the app starts");
-    emp_check(emp_window_open(&(emp_window_desc_t){.title = "Empennage X11 test", .width = 320, .height = 240},
-                              &window) == EMP_OK,
-              "a window opens");
+    emp_check(emp_window_open(&desc, &window) == EMP_OK, "a window opens");
     lv_display_t *display = lv_obj_get_display(emp_window_screen(window));
     make_ui(&ui, emp_window_screen(window));
 
-    user_t user = {.display = XOpenDisplay(NULL)};
-    if (user.display == NULL || is_wayland(user.display) || !has_focus() || emp_display_scale(display) != 1.0f) {
+    if (desktop == None || !has_focus() || emp_display_scale(display) != 1.0f) {
         emp_check(getenv("CI") == NULL, "CI has an X server that is sufficient for this test");
-        emp_check_skip("The test needs an X server without Wayland, the keyboard focus and a scale of 1.");
+        emp_check_skip("The test needs the keyboard focus, a scale of 1 and an X server without Wayland and a desktop.");
     } else {
         SDL_Window *system_window = emp_test_system_window();
         user.window = (Window)SDL_GetNumberProperty(SDL_GetWindowProperties(system_window),
@@ -204,6 +273,7 @@ int main(void)
         emp_check(SDL_GetWindowPosition(system_window, &user.x, &user.y), "the position is known");
         check_input(&user, &ui);
         check_size(&user, display);
+        check_scale(&user, desktop, display);
         check_close(&user);
     }
     if (user.display != NULL) {

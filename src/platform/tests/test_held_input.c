@@ -1,5 +1,5 @@
-/* A user holds a key, or moves the mouse out of the window. The testkit has no function for this, thus the test sends the
- * events itself. The SDL3 code sends the same events. */
+/* A user holds a key or moves the mouse out of the window, or the system cancels a touch. The testkit has no function for
+ * this, thus the test sends the events itself. The SDL3 code sends the same events. */
 
 #include <emp_internal/input.h>
 #include <empennage/testkit.h>
@@ -106,6 +106,42 @@ static void check_leave(emp_window_t *window)
     lv_obj_delete(button);
 }
 
+static void count_lost_press(lv_event_t *event)
+{
+    unsigned int *lost_presses = lv_event_get_user_data(event);
+    (*lost_presses)++;
+}
+
+/* The system takes a finger away, for example for its own gesture. */
+static void cancel_touch(emp_window_t *window, uint32_t finger)
+{
+    const emp_input_t input = {.kind = EMP_INPUT_TOUCH_CANCEL, .contact = finger};
+    emp_check(emp_window_input(window, &input) == EMP_OK, "the window accepts the end of the touch");
+}
+
+static void check_canceled_touch(emp_window_t *window)
+{
+    unsigned int clicks = 0;
+    unsigned int lost_presses = 0;
+    lv_obj_t *button = make_button(window, 0, &clicks);
+    emp_check(lv_obj_add_event_cb(button, count_lost_press, LV_EVENT_PRESS_LOST, &lost_presses) != NULL,
+              "the button accepts a callback");
+    cancel_touch(window, 1);
+    emp_check(emp_test_touch(1, true, 20, 20) == EMP_OK && emp_test_touch(2, true, 50, 20) == EMP_OK,
+              "two fingers touch the button");
+    cancel_touch(window, 2);
+    emp_check(lv_obj_has_state(button, LV_STATE_PRESSED) && lost_presses == 0U,
+              "the end of the second finger has no effect");
+    cancel_touch(window, 1);
+    emp_check(!lv_obj_has_state(button, LV_STATE_PRESSED) && lost_presses == 1U, "the button loses the press");
+    emp_check(clicks == 0U, "a canceled touch is not a click");
+    emp_check(!lv_obj_has_state(button, LV_STATE_HOVERED), "the button has no hover state after the touch");
+    emp_check(emp_test_run(1000) == EMP_OK && clicks == 0U && lost_presses == 1U, "nothing happens later");
+    emp_check(emp_test_touch(2, true, 20, 20) == EMP_OK && emp_test_touch(2, false, 20, 20) == EMP_OK && clicks == 1U,
+              "the next touch is a click");
+    lv_obj_delete(button);
+}
+
 int main(void)
 {
     emp_window_t *window = NULL;
@@ -116,6 +152,7 @@ int main(void)
     check_fast_text(window);
     check_dialog_group(window);
     check_leave(window);
+    check_canceled_touch(window);
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }

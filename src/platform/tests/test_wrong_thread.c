@@ -44,6 +44,16 @@ static emp_result_t set_window_title(void)
     return emp_window_set_title(window, "title");
 }
 
+static emp_result_t write_clipboard(void)
+{
+    return emp_clipboard_set_text("text");
+}
+
+static emp_result_t read_clipboard(void)
+{
+    return emp_clipboard_text(NULL, 0, NULL);
+}
+
 static emp_result_t apply_style(void)
 {
     return emp_style_apply(widget, &style);
@@ -86,6 +96,8 @@ static const call_t calls[] = {
     {"emp_window_close", close_window},
     {"emp_window_set_size", set_window_size},
     {"emp_window_set_title", set_window_title},
+    {"emp_clipboard_set_text", write_clipboard},
+    {"emp_clipboard_text", read_clipboard},
     {"emp_run", emp_run},
     {"emp_quit", emp_quit},
     {"emp_stop", emp_stop},

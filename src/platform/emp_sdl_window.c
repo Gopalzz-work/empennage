@@ -46,12 +46,13 @@ static void send_input(emp_window_t *window, const emp_input_t *input)
     }
 }
 
-/* Reads the size from the window, because the size in an old event can be out of date. */
+/* Reads the scale and the size from the window, because the size in an old event can be out of date. */
 static void update_size(emp_window_t *window)
 {
     /* The system can lose the image of the window also if the size is the same. The active screen fills the window.
      * After a failure, there is no visible widget. */
     (void)lv_obj_invalidate(lv_display_get_screen_active(window->display));
+    emp_sdl_follow_scale(window);
     int width = 0;
     int height = 0;
     if (!SDL_GetWindowSizeInPixels(window->system_window, &width, &height)) {
@@ -59,6 +60,14 @@ static void update_size(emp_window_t *window)
         return;
     }
     send_input(window, &(emp_input_t){.kind = EMP_INPUT_SIZE, .x = (float)width, .y = (float)height});
+}
+
+/* A move changes nothing if the window stays on its monitor. */
+static void update_position(emp_window_t *window)
+{
+    if (emp_sdl_window_scale(window->system_window) != emp_display_scale(window->display)) {
+        update_size(window);
+    }
 }
 
 /* Returns the key of a text command such as Ctrl+C, or 0. */
@@ -157,8 +166,43 @@ static void move_mouse(emp_window_t *window, float x, float y)
                        });
 }
 
+/* SDL3 also sends mouse events for the first finger. */
+static bool is_finger(const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_EVENT_MOUSE_MOTION:
+        return event->motion.which == SDL_TOUCH_MOUSEID;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        return event->button.which == SDL_TOUCH_MOUSEID;
+    default:
+        return false;
+    }
+}
+
+static void handle_touch(emp_window_t *window, const SDL_TouchFingerEvent *event)
+{
+    /* SDL3 also sends mouse events for a pen, and they include the hover position. */
+    if (event->touchID == SDL_PEN_TOUCHID || event->touchID == SDL_MOUSE_TOUCHID) {
+        return;
+    }
+    const float width = (float)lv_display_get_horizontal_resolution(window->display);
+    const float height = (float)lv_display_get_vertical_resolution(window->display);
+    send_input(window, &(emp_input_t){
+                           .kind = event->type == SDL_EVENT_FINGER_CANCELED ? EMP_INPUT_TOUCH_CANCEL : EMP_INPUT_TOUCH,
+                           .contact = event->fingerID ^ (event->touchID << 32U), /* Two touch screens can use one number. */
+                           .pressed = event->type != SDL_EVENT_FINGER_UP,
+                           .x = event->x * width,
+                           .y = event->y * height,
+                           .modifiers = to_modifiers(SDL_GetModState()),
+                       });
+}
+
 static void handle_mouse_event(emp_window_t *window, const SDL_Event *event)
 {
+    if (is_finger(event)) {
+        return;
+    }
     const uint32_t modifiers = to_modifiers(SDL_GetModState());
     switch (event->type) {
     case SDL_EVENT_MOUSE_MOTION:
@@ -194,7 +238,15 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
     switch (event->type) {
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_EXPOSED:
+    case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
         update_size(window);
+        break;
+    case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+        emp_window_set_frame_period(window, emp_sdl_frame_period(window->system_window));
+        update_position(window);
+        break;
+    case SDL_EVENT_WINDOW_MOVED:
+        update_position(window);
         break;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         send_input(window, &(emp_input_t){.kind = EMP_INPUT_CLOSE, .modifiers = to_modifiers(SDL_GetModState())});
@@ -209,14 +261,35 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
     case SDL_EVENT_TEXT_INPUT:
         send_text(window, event->text.text);
         break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
+        handle_touch(window, &event->tfinger);
+        break;
     default:
         handle_mouse_event(window, event);
         break;
     }
 }
 
+/* The user changed the frequency of a monitor. */
+static void update_frame_periods(void)
+{
+    for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
+        emp_window_t *window = emp_window_of_display(display);
+        if (window != NULL) {
+            emp_window_set_frame_period(window, emp_sdl_frame_period(window->system_window));
+        }
+    }
+}
+
 static void handle_event(const SDL_Event *event)
 {
+    if (event->type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) {
+        update_frame_periods();
+        return;
+    }
     if (event->type == SDL_EVENT_QUIT) {
         /* The connection to the display server ended. The user closes a window with a different event. */
         (void)emp_quit(); /* It cannot fail on the UI thread. */
@@ -274,41 +347,24 @@ static void wake(void)
 
 /* --- Windows --- */
 
-/* Returns the scale, or 1 if the system does not know it. */
-static float valid_scale(float scale)
-{
-    return scale >= 0.5f && scale <= 8.0f ? scale : 1.0f;
-}
-
-/* SDL3 has its own unit of length for windows. On Windows and X11 it is a display pixel, and on Wayland it is a logical
- * pixel. Returns the number of these units for one logical pixel. */
-static float window_units(SDL_Window *system_window)
-{
-    return valid_scale(SDL_GetWindowDisplayScale(system_window) / SDL_GetWindowPixelDensity(system_window));
-}
-
 static void close_window(emp_window_t *window)
 {
     SDL_DestroyWindow(window->system_window);
     window->system_window = NULL;
 }
 
-static bool set_up_window(emp_window_t *window, const emp_window_desc_t *desc)
+static bool set_up_window(emp_window_t *window)
 {
     SDL_Window *system_window = window->system_window;
-    const float units = window_units(system_window);
-    const int min_width = desc->min_width > 0 ? emp_to_display_pixels(desc->min_width, units) : 0;
-    const int min_height = desc->min_height > 0 ? emp_to_display_pixels(desc->min_height, units) : 0;
     /* SDL3 sends the characters that the user types only after SDL_StartTextInput. */
     return SDL_SetPointerProperty(SDL_GetWindowProperties(system_window), window_property, window) &&
-           SDL_SetWindowMinimumSize(system_window, min_width, min_height) && SDL_ShowWindow(system_window) &&
-           SDL_StartTextInput(system_window);
+           emp_sdl_set_min_size(window) && SDL_ShowWindow(system_window) && SDL_StartTextInput(system_window);
 }
 
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
-    /* The window opens on the primary monitor. */
-    const float units = valid_scale(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
+    /* The window opens on the primary monitor. If the system selects a different one, the first event corrects the size. */
+    const float units = emp_sdl_valid_scale(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
     const SDL_WindowFlags flags =
         SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | (desc->fixed_size ? 0U : SDL_WINDOW_RESIZABLE);
     window->system_window =
@@ -316,23 +372,26 @@ static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *d
                          emp_to_display_pixels(desc->height, units), flags);
     int width = 0;
     int height = 0;
-    if (window->system_window == NULL || !set_up_window(window, desc) ||
+    if (window->system_window == NULL || !set_up_window(window) ||
         !SDL_GetWindowSizeInPixels(window->system_window, &width, &height)) {
         const emp_result_t result = system_error("open a window");
         close_window(window);
         return result;
     }
+    window->floating =
+        (emp_floating_size_t){.width = (float)desc->width, .height = (float)desc->height, .scale = units};
     *size = (emp_window_size_t){
         .width = width,
         .height = height,
-        .scale = valid_scale(SDL_GetWindowDisplayScale(window->system_window)),
+        .scale = emp_sdl_window_scale(window->system_window),
+        .frame_period = emp_sdl_frame_period(window->system_window),
     };
     return EMP_OK;
 }
 
 static emp_result_t set_size(emp_window_t *window, int32_t width, int32_t height)
 {
-    const float units = window_units(window->system_window);
+    const float units = emp_sdl_window_units(window->system_window);
     const bool changed = SDL_SetWindowSize(window->system_window, emp_to_display_pixels(width, units),
                                            emp_to_display_pixels(height, units));
     return changed ? EMP_OK : system_error("change the size of a window");
@@ -432,6 +491,8 @@ const emp_window_system_t emp_sdl_window_system = {
     .set_title = set_title,
     .handle_events = handle_events,
     .wake = wake,
+    .set_clipboard = emp_sdl_set_clipboard,
+    .read_clipboard = emp_sdl_read_clipboard,
     .draw = NULL,
     .visible = true,
 };

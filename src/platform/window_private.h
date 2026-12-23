@@ -7,6 +7,7 @@
 #include <empennage/window.h>
 #include <lvgl.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 enum { EMP_FINGERS_MAX = 10 };
@@ -36,6 +37,14 @@ typedef struct emp_keyboard {
 
 struct SDL_Window;
 
+/* The last size of a window that was not maximized, in logical pixels. A window of the system keeps it when the scale
+ * changes. */
+typedef struct emp_floating_size {
+    float width;
+    float height;
+    float scale; /* The scale of the window at that time */
+} emp_floating_size_t;
+
 struct emp_window {
     lv_display_t *display; /* NULL: this place is free. */
     struct SDL_Window *system_window; /* NULL in windowless mode */
@@ -43,17 +52,22 @@ struct emp_window {
     bool show_failed;                 /* The window did not show the last image of the software renderer. */
     bool closing;          /* The window closes when the current event ends. */
     emp_present_mode_t present_mode;
+    int32_t min_width;  /* logical pixels. 0: no limit */
+    int32_t min_height; /* logical pixels. 0: no limit */
+    emp_floating_size_t floating;
+    uint32_t frame_period; /* milliseconds. 0: the period of LVGL */
     bool (*on_close)(emp_window_t *window, void *user_data);
     void *user_data;
     emp_pointer_t pointer;
     emp_keyboard_t keyboard;
 };
 
-/* The content of a window in display pixels, and its scale */
+/* The content of a window in display pixels, and the facts about its monitor */
 typedef struct emp_window_size {
     int32_t width;
     int32_t height;
     float scale;
+    uint32_t frame_period; /* milliseconds between two frames. 0: the period of LVGL */
 } emp_window_size_t;
 
 /* The part of the platform module that depends on the window system. Windowless mode is one of them. */
@@ -77,6 +91,12 @@ typedef struct emp_window_system {
      * way to wake the event loop from a different thread. */
     void (*wake)(void);
 
+    /* Puts text on the clipboard. The text is valid UTF-8. An empty text empties the clipboard. */
+    emp_result_t (*set_clipboard)(const char *text);
+
+    /* Copies the text of the clipboard with emp_copy_clipboard_text. Without a text, the result is an empty text. */
+    emp_result_t (*read_clipboard)(char *buffer, size_t size, size_t *length);
+
     /* Draws the changes at the end of a step. NULL: the refresh timer of LVGL draws them. */
     void (*draw)(void);
 
@@ -93,6 +113,29 @@ extern const emp_window_system_t emp_sdl_window_system;
 /* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. pixels is the start
  * of the full image in LV_COLOR_FORMAT_XRGB8888, without padding between the rows. The log contains an error. */
 void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row);
+
+/* The monitor of a window, in emp_sdl_monitor.c.
+ * emp_sdl_valid_scale returns the scale, or 1 if the system does not know it. */
+float emp_sdl_valid_scale(float scale);
+float emp_sdl_window_scale(struct SDL_Window *system_window);
+
+/* SDL3 has its own unit of length for windows. On Windows and X11 it is a display pixel, and on Wayland it is a logical
+ * pixel. Returns the number of these units for one logical pixel. */
+float emp_sdl_window_units(struct SDL_Window *system_window);
+
+/* Gives the window its minimum size for the current scale. Returns false after an error of SDL3. */
+bool emp_sdl_set_min_size(const emp_window_t *window);
+
+/* Call it when the size, the position or the monitor of the window can be different. If the scale changed, the display
+ * gets the new scale, and the system gets a new size: the size in logical pixels stays the same. */
+void emp_sdl_follow_scale(emp_window_t *window);
+
+/* Returns the time between two frames of the monitor in milliseconds. */
+uint32_t emp_sdl_frame_period(struct SDL_Window *system_window);
+
+/* The clipboard of the operating system, in emp_sdl_clipboard.c. The comments are in emp_window_system_t. */
+emp_result_t emp_sdl_set_clipboard(const char *text);
+emp_result_t emp_sdl_read_clipboard(char *buffer, size_t size, size_t *length);
 
 /* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
 const emp_window_system_t *emp_platform_window_system(void);
@@ -113,6 +156,10 @@ int32_t emp_to_display_pixels(int32_t length, float scale);
  * Returns EMP_ERROR_INVALID_ARGUMENT if the size is too large. */
 emp_result_t emp_window_resized(emp_window_t *window, int32_t width, int32_t height);
 
+/* Sets the time between two frames of a window. 0 has no effect. All animations of the app run with the shortest period of
+ * the open windows, because LVGL has one timer for them. */
+void emp_window_set_frame_period(emp_window_t *window, uint32_t milliseconds);
+
 /* Widgets run callbacks between these two calls. A window that the app closes in a callback stays until the last
  * emp_windows_end_callbacks. */
 void emp_windows_begin_callbacks(void);
@@ -120,6 +167,17 @@ void emp_windows_end_callbacks(void);
 
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
+
+/* Reads one UTF-8 character and moves text behind it. Writes the key: the bytes of the character in one number, the first
+ * byte in the lowest 8 bits. Returns the Unicode number. Returns 0 and moves one byte if the bytes are invalid. */
+uint32_t emp_next_character(const uint8_t **text, uint32_t *key);
+
+/* Also returns true for 0, thus for invalid bytes. Some numbers of control characters are values of lv_key_t. */
+bool emp_is_control_character(uint32_t character);
+
+/* Copies a text as emp_clipboard_text describes it: without invalid bytes, and with a line feed for each line end. The
+ * text can come from a different program. */
+emp_result_t emp_copy_clipboard_text(const char *text, char *buffer, size_t size, size_t *length);
 
 /* Makes and deletes the input devices and the focus group of a window. The display exists during both calls. */
 emp_result_t emp_window_input_start(emp_window_t *window);
