@@ -128,7 +128,6 @@ static emp_result_t finish(lv_obj_t *widget, const emp_component_desc_t *desc)
         emp_log(EMP_LOG_WARNING, "A %s has no text and no accessible_name, thus a screen reader has no name for it.",
                 component->type->name);
     }
-    /* LVGL gives the focus to the first widget of a group, but not if it is disabled. */
     lv_obj_set_state(widget, LV_STATE_DISABLED, desc->disabled);
     return component->type->focusable ? emp_component_join_focus(widget) : EMP_OK;
 }

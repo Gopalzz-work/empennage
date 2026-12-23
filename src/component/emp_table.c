@@ -39,9 +39,9 @@ static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
 };
 
 const emp_style_t emp_table_line_sizes[EMP_SIZE_COUNT] = {
-    [EMP_SIZE_SM] = {.name = "table line sm", .min_h = EMP_CONTROL_SM},
-    [EMP_SIZE_MD] = {.name = "table line md", .min_h = EMP_CONTROL_MD},
-    [EMP_SIZE_LG] = {.name = "table line lg", .min_h = EMP_CONTROL_LG},
+    [EMP_SIZE_SM] = {.name = "table line sm", .min_h = EMP_COMPONENT_HEIGHT_SM},
+    [EMP_SIZE_MD] = {.name = "table line md", .min_h = EMP_COMPONENT_HEIGHT_MD},
+    [EMP_SIZE_LG] = {.name = "table line lg", .min_h = EMP_COMPONENT_HEIGHT_LG},
 };
 
 static const emp_style_t header_style = {

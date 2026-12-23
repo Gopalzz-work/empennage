@@ -17,7 +17,7 @@ cmake -P tools/code-rules/check.cmake
 | 5 | An assertion is necessary where a real invariant exists. | Reviewer |
 | 6 | Each variable has the smallest possible scope. | Reviewer |
 | 7 | The caller checks each return value. | Tool, and reviewer for `(void)` |
-| 8 | Macros are for constants, simple initializers and platform selection only. | Reviewer |
+| 8 | Macros are for constants, simple initializers and platform selection only. Exceptions: `examples/tests/run_example.h` replaces the functions of an unchanged `main.c`, and a list in an `.inc` file, such as `gallery_pages.inc` or `style_fields.inc`, makes declarations. | Reviewer |
 | 9 | Function pointers are permitted for callbacks and driver tables only. | Reviewer |
 | 10 | The code has zero compiler and static analysis warnings. | Tool |
 | | Only `src/draw` includes private LVGL headers (ADR-0003). | Tool |

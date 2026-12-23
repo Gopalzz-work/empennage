@@ -1,4 +1,5 @@
-/* Facts about the system. The platform module writes them, and the style and text modules read them. */
+/* Facts about the system. The platform module writes them, and the style and text modules read them. In a test, the
+ * testkit writes the setting for reduced motion. */
 
 #ifndef EMP_INTERNAL_SYSTEM_H
 #define EMP_INTERNAL_SYSTEM_H

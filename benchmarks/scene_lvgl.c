@@ -78,7 +78,8 @@ static void set_background(style_id_t id, uint32_t color)
     lv_style_set_bg_opa(&styles[id], LV_OPA_COVER);
 }
 
-/* The colors of a button in all states. hover and pressed are the part of the text color in percent. */
+/* The colors of a button in all states. hover is the part of the text color in percent for the hover state,
+ * and the pressed state has two times this part. */
 static void set_button_colors(style_id_t first, const colors_t *colors, uint32_t area, uint32_t text, uint32_t hover)
 {
     const lv_color_t mix = lv_color_hex(colors->text);

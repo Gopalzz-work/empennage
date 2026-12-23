@@ -100,9 +100,9 @@ extern const emp_style_t emp_focus_ring;
 
 /* Sizes in spacing steps. A button, a text input and a select with the same emp_size_t have the same height, thus they
  * are equal in a row. */
-#define EMP_CONTROL_SM 8.0f
-#define EMP_CONTROL_MD 9.0f
-#define EMP_CONTROL_LG 11.0f
+#define EMP_COMPONENT_HEIGHT_SM 8.0f
+#define EMP_COMPONENT_HEIGHT_MD 9.0f
+#define EMP_COMPONENT_HEIGHT_LG 11.0f
 
 /* The smallest target for a finger or a mouse: 24 logical pixels (WCAG 2.2, success criterion 2.5.8). It is the minimum
  * for each side of each widget that reacts to a click. */

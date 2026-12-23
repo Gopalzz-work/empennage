@@ -25,5 +25,5 @@ emp_add_module(component
     emp_text_input_content.c
     emp_text_input_view.c
     emp_toggle.c
-  DEPENDS core platform style theme
+  DEPENDS core platform style
   LIBRARIES lvgl::lvgl)

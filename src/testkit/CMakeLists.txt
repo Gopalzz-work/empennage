@@ -5,5 +5,5 @@ emp_add_module(testkit
     emp_check_image.c
     emp_test_app.c
     emp_test_input.c
-  DEPENDS core platform style theme component
+  DEPENDS core platform
   LIBRARIES lvgl::lvgl)

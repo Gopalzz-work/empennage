@@ -248,7 +248,6 @@ void emp_write_field_text(emp_value_kind_t kind, const emp_style_values_t *value
                           size_t size)
 {
     text[0] = '\0';
-    emp_color_t color = {0};
     switch (kind) {
     case EMP_VALUE_STEPS:
     case EMP_VALUE_LENGTH:
@@ -260,10 +259,12 @@ void emp_write_field_text(emp_value_kind_t kind, const emp_style_values_t *value
     case EMP_VALUE_MILLISECONDS:
         (void)snprintf(text, size, "%.4g ms", (double)emp_number(read_number(values, offset, 0)));
         break;
-    case EMP_VALUE_COLOR:
+    case EMP_VALUE_COLOR: {
+        emp_color_t color = {0};
         (void)memcpy(&color, place_of(values, offset), sizeof(color));
         write_color_name(color, text, size);
         break;
+    }
     default:
         if (!write_token(kind, values, offset, text, size)) {
             write_keyword(kind, values, offset, text, size);

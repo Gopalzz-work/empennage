@@ -64,9 +64,9 @@ static const emp_style_t error_style = {
 };
 
 static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
-    [EMP_SIZE_SM] = {.name = "text input sm", .h = EMP_CONTROL_SM, .pad_x = 2.5f, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_MD] = {.name = "text input md", .h = EMP_CONTROL_MD, .pad_x = 3, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_LG] = {.name = "text input lg", .h = EMP_CONTROL_LG, .pad_x = 4, .text_size = EMP_TEXT_BASE},
+    [EMP_SIZE_SM] = {.name = "text input sm", .h = EMP_COMPONENT_HEIGHT_SM, .pad_x = 2.5f, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_MD] = {.name = "text input md", .h = EMP_COMPONENT_HEIGHT_MD, .pad_x = 3, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_LG] = {.name = "text input lg", .h = EMP_COMPONENT_HEIGHT_LG, .pad_x = 4, .text_size = EMP_TEXT_BASE},
 };
 
 static emp_result_t show_error(lv_obj_t *widget, text_input_t *input, bool error)

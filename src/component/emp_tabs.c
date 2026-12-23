@@ -61,9 +61,9 @@ static const emp_style_t button_style = {
 };
 
 static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
-    [EMP_SIZE_SM] = {.name = "tab sm", .h = EMP_CONTROL_SM, .pad_x = 3, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_MD] = {.name = "tab md", .h = EMP_CONTROL_MD, .pad_x = 4, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_LG] = {.name = "tab lg", .h = EMP_CONTROL_LG, .pad_x = 5, .text_size = EMP_TEXT_BASE},
+    [EMP_SIZE_SM] = {.name = "tab sm", .h = EMP_COMPONENT_HEIGHT_SM, .pad_x = 3, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_MD] = {.name = "tab md", .h = EMP_COMPONENT_HEIGHT_MD, .pad_x = 4, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_LG] = {.name = "tab lg", .h = EMP_COMPONENT_HEIGHT_LG, .pad_x = 5, .text_size = EMP_TEXT_BASE},
 };
 
 typedef struct look {

@@ -1,4 +1,4 @@
-/* The select component: the closed control and its value. select_private.h describes the other parts. */
+/* The select component: the closed component and its value. select_private.h describes the other parts. */
 
 #include "select_private.h"
 
@@ -35,9 +35,9 @@ static const emp_style_t base_style = {
 };
 
 static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
-    [EMP_SIZE_SM] = {.name = "select sm", .h = EMP_CONTROL_SM, .pad_x = 2.5f, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_MD] = {.name = "select md", .h = EMP_CONTROL_MD, .pad_x = 3, .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_LG] = {.name = "select lg", .h = EMP_CONTROL_LG, .pad_x = 4, .text_size = EMP_TEXT_BASE},
+    [EMP_SIZE_SM] = {.name = "select sm", .h = EMP_COMPONENT_HEIGHT_SM, .pad_x = 2.5f, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_MD] = {.name = "select md", .h = EMP_COMPONENT_HEIGHT_MD, .pad_x = 3, .text_size = EMP_TEXT_SM},
+    [EMP_SIZE_LG] = {.name = "select lg", .h = EMP_COMPONENT_HEIGHT_LG, .pad_x = 4, .text_size = EMP_TEXT_BASE},
 };
 
 static const emp_style_t label_style = {.name = "select text", .grow = 1};

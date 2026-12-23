@@ -13,16 +13,16 @@ This document describes the interfaces between the modules and the reasons for t
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
-| component | core, platform, style, theme | `component.h` and one header for each component | none |
+| component | core, platform, style | `component.h` and one header for each component | none |
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | none |
-| testkit | core, platform, style, theme, component | `testkit.h` | none |
+| testkit | core, platform | `testkit.h` | none |
 
 Four points are different from the table in the spec:
 
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
-- **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h` and `input.h`.
+- **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h`, `input.h` and `utf8.h`.
 - **devtools uses platform** for the key codes, the files and the input.
 
 ## Start and stop
@@ -68,7 +68,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
-**Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale` for each new display, also for a scale of 1, and other modules read `emp_display_scale`. The call sets the DPI of LVGL to 160 * scale. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. Only the style module changes logical pixels into display pixels. The text module receives display pixels.
+**Display scale.** Styles, themes and window sizes are in logical pixels. LVGL uses display pixels. The platform calls `emp_display_set_scale` for each new display, also for a scale of 1, and other modules read `emp_display_scale`. The call sets the DPI of LVGL to 160 * scale. LVGL sends `LV_EVENT_RESOLUTION_CHANGED` for a new size and for a new scale. The style module changes the logical pixels of a style into display pixels, and `emp_to_display_pixels` of the platform module changes the size of a window. The text module receives display pixels.
 
 **Styles and themes.** `docs/styles.md` lists the differences from Tailwind CSS. A style contains names of tokens (ADR-0005). The theme module joins a theme with its base themes and gives a full `emp_tokens_t` to `emp_style_set_tokens`. The style module then calculates its LVGL styles again. No other module keeps a color value.
 
@@ -92,7 +92,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
 
-**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
+**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `docs/renderers.md` describes the behavior for the user.
 
@@ -144,15 +144,15 @@ LVGL has style transitions (`lv_style_transition_dsc_t`), but they are not suffi
 
 The old values can come from the LVGL theme, a parent or the app, but LVGL reads values only for the current state. Thus `emp_transition.c` disables the new blocks for a moment and reads the values then. `lv_obj_get_style_prop` also accepts more states in its part argument, because LVGL joins the part and the state with OR. If a later LVGL version changes this, the tests `style_transitions` fail.
 
-Each of these tickets has its own file and one connection point:
+Each of these parts has its own file and one connection point:
 
-| Ticket | Connection point |
+| Part | Connection point |
 | --- | --- |
-| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
-| #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
-| #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
-| #10 Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
-| #35 Inspector | The table in `emp_style_describe.c` has a line for each final value. A new field needs a line there, and a new name needs one in `emp_style_value_text.c`. |
+| Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
+| States and widths | `emp_style_blocks.c` has three functions. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
+| Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
+| Transitions | `emp_sheet_fill` calls `emp_write_motion`. `change_state` in `emp_style.c` calls `emp_transition_change_state`. |
+| Inspector | The table in `emp_style_describe.c` has a line for each final value. A new field needs a line there, and a new name needs one in `emp_style_value_text.c`. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
 
@@ -179,61 +179,61 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 | Images of a swapchain | 16 |
 | Changed areas of one image of a swapchain | 32. With more areas, the image gets all pixels. |
 
-## Who changes which file
+## Where the code is
 
-A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The start functions return `EMP_OK`, because `emp_start` must work now. The ticket replaces the body and does not change the declaration. A change to a declaration is a contract change.
+The first comment of each file describes its purpose. A change to a declaration in a header is a change of the contract between the modules.
 
-| Ticket | Files |
+| Subject | Files |
 | --- | --- |
-| #5 Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
-| #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
-| #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
-| #8 States and window widths | `style/emp_style_blocks.c` |
-| #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
-| #10 Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
-| #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c` and the shared parts, `emp_component*.c`. #12 also has `emp_toggle.c`, the shared part of the checkbox and the switch. #15 also has `emp_overlay.c`. #16 also has `emp_select_list.c` and `emp_select_search.c`. #18 also has `emp_table_rows.c` and `emp_table_text.c`. `docs/components.md` shows how to add a component. |
-| #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
-| #20 More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
-| #21 Messages | `platform/emp_post.c`, `post_private.h` |
-| #43 Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
-| #44 Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
-| #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
-| #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
-| #24 Boxes | `draw/emp_draw_unit.c`, `emp_draw_batch.c`, `emp_draw_box.c`, `draw/shaders` |
-| #25 Images, lines and layers | `draw/emp_draw_image*.c`, `emp_draw_line.c`, `emp_draw_layer.c`, `emp_draw_blur.c`, `emp_draw_texture_pool.c` |
-| #26 Fonts | `text` |
-| #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
-| #28 Subpixel text | The files of #27, `draw/shaders/glyph_subpixel.frag`, `text/emp_glyph.c` and `platform/emp_sdl_pixel_order.c` |
-| #29 Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
-| #30 More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
-| #31 Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
-| #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
-| #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
+| Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
+| Basic styles | `style`, without the files of the next four rows. See "Inside the style module". |
+| Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
+| States and window widths | `style/emp_style_blocks.c` |
+| Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
+| Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
+| Components | `component/emp_<component>*.c` and one header for each component. `emp_component*.c` and `emp_accessibility.c` are the shared parts of all components, `emp_toggle.c` is the shared part of the checkbox and the switch, and `emp_overlay.c` is that of the dialog and the select. `docs/components.md` shows how to add a component. |
+| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
+| More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
+| Messages | `platform/emp_post.c`, `post_private.h` |
+| Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
+| Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
+| First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
+| GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
+| Boxes | `draw/emp_draw_unit.c`, `emp_draw_batch.c`, `emp_draw_box.c`, `draw/shaders` |
+| Images, lines and layers | `draw/emp_draw_image*.c`, `emp_draw_line.c`, `emp_draw_layer.c`, `emp_draw_blur.c`, `emp_draw_texture_pool.c` |
+| Fonts | `text` |
+| Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
+| Subpixel text | The files of the row above, `draw/shaders/glyph_subpixel.frag`, `text/emp_glyph.c` and `platform/emp_sdl_pixel_order.c` |
+| Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
+| More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
+| Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
+| Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
+| Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
-Notes for these tickets:
+## Rules and reasons for changes
 
-- **Subpixel text (#28):** `emp_display_pixel_order` in `vulkan_surface.h` gives the order for the text of a display. The renderer reads it at the start of each frame. `emp_sdl_pixel_order.c` asks the system, and `EMP_INPUT_PIXEL_ORDER` brings a new order to the window. A test can send the same event. `select_format` in `emp_draw_text.c` has the rules for grayscale text. One rule is a contract with the layers (#25): `surface.texture` of a frame is NULL only for the image of the display, which is opaque. Dual-source blending writes the largest of its three alphas, thus an opaque image stays opaque, and no color is larger than its alpha. `emp_gpu_simulate_no_dual_source` starts a GPU without the function for a test.
+- **Subpixel text:** `emp_display_pixel_order` in `vulkan_surface.h` gives the order for the text of a display. The renderer reads it at the start of each frame. `emp_sdl_pixel_order.c` asks the system, and `EMP_INPUT_PIXEL_ORDER` brings a new order to the window. A test can send the same event. `select_format` in `emp_draw_text.c` has the rules for grayscale text. One rule is a contract with the layers: `surface.texture` of a frame is NULL only for the image of the display, which is opaque. Dual-source blending writes the largest of its three alphas, thus an opaque image stays opaque, and no color is larger than its alpha. `emp_gpu_simulate_no_dual_source` starts a GPU without the function for a test.
 - **Images in the glyph texture:** the key is font, glyph and format, and each page has one format. A subpixel image has three texels side by side for each pixel. `is_subpixel` of an image can be false for a subpixel key, because a font of LVGL has only grayscale images.
 - **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
 - **Keys:** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. An app that uses one must handle these keys before the class of LVGL does: add an event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **Enter:** LVGL sends the press and the release as two events. A callback can delete, disable or move the widget at the press. `emp_input.c` then sends no click, and the widget gets `LV_EVENT_PRESS_LOST` if it still exists. Do not use `lv_obj_is_in_widget_tree` or `lv_obj_is_valid` to find a deleted widget: they read its memory. Use an `LV_EVENT_DELETE` callback.
-- **Text input (#14):** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
-- **First letters (#16):** a select finds an item by the first letters that the user types. `emp_select_search.c` decodes the UTF-8 bytes of the key with `emp_internal/utf8.h`. It has its own table for upper and lower case, only for Latin letters.
-- **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
+- **Text input:** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
+- **First letters:** a select finds an item by the first letters that the user types. `emp_select_search.c` decodes the UTF-8 bytes of the key with `emp_internal/utf8.h`. It has its own table for upper and lower case, only for Latin letters.
+- **Window system:** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
-- **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
+- **Clipboard:** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
-- **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. With `EMP_RENDERER_AUTO`, both cases give the software renderer.
+- **Vulkan window:** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. With `EMP_RENDERER_AUTO`, both cases give the software renderer.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
-- **Objects of the GPU (#31):** each object that a new file in `draw` makes must have a stop function that also works after a failed start, because each step of a restart can fail. Add it to `start_objects` and `stop_objects` in `emp_vulkan_driver.c`. Keep no Vulkan handle and no `emp_gpu_texture_t` pointer in a widget or in a different module. `draw_reset` compares the images before and after a reset, and `draw_failed_restarts` returns an error from each Vulkan function: add a new function to `src/platform/tests/vulkan_faults.c` and to the list in the test.
+- **Objects of the GPU:** each object that a new file in `draw` makes must have a stop function that also works after a failed start, because each step of a restart can fail. Add it to `start_objects` and `stop_objects` in `emp_vulkan_driver.c`. Keep no Vulkan handle and no `emp_gpu_texture_t` pointer in a widget or in a different module. `draw_reset` compares the images before and after a reset, and `draw_failed_restarts` returns an error from each Vulkan function: add a new function to `src/platform/tests/vulkan_faults.c` and to the list in the test.
 - **GPU memory:** see "Inside the gpu module".
-- **Draw unit:** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It must stay small, because it includes private headers of the LVGL draw units: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. `emp_draw_image_source.c` is the only other file with a private LVGL header: the header of the image decoders. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
+- **Private parts of LVGL:** only `emp_draw_unit.c` and `emp_draw_image_source.c` depend on parts of LVGL that are private, or that LVGL changed after version 9.6.1. The CI job for the newest LVGL code cannot compile these two files. It must compile all others.
+- **Draw unit:** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It must stay small, because it includes private headers of the LVGL draw units: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). `emp_draw_image_source.c` uses the private header of the image decoders, and `LV_IMAGE_FLAGS_MODIFIABLE`, which LVGL 10 removed. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
 - **Layers:** `emp_draw_frame` starts the pass for the layer of a task. A child layer has a texture of `emp_draw_texture_pool.c`, and the image of the display is `texture == NULL` in `emp_draw_surface_t`. LVGL uses positions on the display in all layers. `emp_draw_unit.c` moves the area and the clip area of a task into the image of its layer. A drawing function must move all other positions of a descriptor itself, with `frame->surface.origin`: for example, the points of a line. Test each new draw type in a layer. The colors in a layer are multiplied by their alpha.
 - **Order of the items:** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.
 - **Instance memory:** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, `emp_draw_batch.c` counts the missing items of all pipelines and writes one error at the end of the frame.
 - **Textures in a frame:** the gpu functions for textures work only outside a pass. Call `emp_draw_pass_end` before them and `emp_draw_pass_resume` after them. The image of the pass keeps its content.
 - **Tests on Vulkan:** all tests with golden images of a style, a theme, a component or a gallery page run on both renderers. `gallery_keyboard` runs only on the software renderer, because it has no image, and `component_*_images` draw the focus rings on Vulkan. `text_damaged` starts the app many times and is too slow with Vulkan.
-
-- **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. `theme_contrast` checks the colors with the formula of WCAG 2.2. A new color token needs a pair in that test. `emp_theme_light` must set each value, because it completes all other themes. It uses `EMP_ZERO` for 0, thus a reader of `emp_theme_tokens` must handle `EMP_ZERO`.
-- **Window background (#42):** `emp_theme_screen.c` has an LVGL theme that gives each screen the background and the text color of the active theme. `emp_start` connects it to the platform with `emp_platform_set_display_setup`. It uses a plain LVGL style, thus an app can replace it with a style, with `lv_obj_remove_style_all` or with its own LVGL theme.
+- **Theme values:** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. `theme_contrast` checks the colors with the formula of WCAG 2.2. A new color token needs a pair in that test. `emp_theme_light` must set each value, because it completes all other themes. It uses `EMP_ZERO` for 0, thus a reader of `emp_theme_tokens` must handle `EMP_ZERO`.
+- **Window background:** `emp_theme_screen.c` has an LVGL theme that gives each screen the background and the text color of the active theme. `emp_start` connects it to the platform with `emp_platform_set_display_setup`. It uses a plain LVGL style, thus an app can replace it with a style, with `lv_obj_remove_style_all` or with its own LVGL theme.

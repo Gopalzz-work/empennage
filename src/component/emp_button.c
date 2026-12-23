@@ -73,11 +73,11 @@ enum { VARIANT_COUNT = sizeof(variant_styles) / sizeof(variant_styles[0]) };
 
 /* A button without a text is a square, or wider if it has children. */
 static const emp_style_t size_styles[EMP_SIZE_COUNT] = {
-    [EMP_SIZE_SM] = {.name = "button sm", .h = EMP_CONTROL_SM, .min_w = EMP_CONTROL_SM, .pad_x = 3,
+    [EMP_SIZE_SM] = {.name = "button sm", .h = EMP_COMPONENT_HEIGHT_SM, .min_w = EMP_COMPONENT_HEIGHT_SM, .pad_x = 3,
                      .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_MD] = {.name = "button md", .h = EMP_CONTROL_MD, .min_w = EMP_CONTROL_MD, .pad_x = 4,
+    [EMP_SIZE_MD] = {.name = "button md", .h = EMP_COMPONENT_HEIGHT_MD, .min_w = EMP_COMPONENT_HEIGHT_MD, .pad_x = 4,
                      .text_size = EMP_TEXT_SM},
-    [EMP_SIZE_LG] = {.name = "button lg", .h = EMP_CONTROL_LG, .min_w = EMP_CONTROL_LG, .pad_x = 5,
+    [EMP_SIZE_LG] = {.name = "button lg", .h = EMP_COMPONENT_HEIGHT_LG, .min_w = EMP_COMPONENT_HEIGHT_LG, .pad_x = 5,
                      .text_size = EMP_TEXT_BASE},
 };
 

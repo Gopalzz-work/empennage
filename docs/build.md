@@ -141,7 +141,7 @@ LVGL and Empennage allocate through mimalloc. The `malloc` of the app does not c
 
 ## Modules
 
-Each module in the spec has one folder in `src/`. A ticket changes only the folder of its module. The folder `src/start` puts the modules together. `docs/modules.md` describes the interfaces between the modules.
+Each module has one folder in `src/`. The folder `src/start` puts the modules together. `docs/modules.md` describes the interfaces between the modules.
 
 | Path in `src/<module>/` | Content |
 | --- | --- |

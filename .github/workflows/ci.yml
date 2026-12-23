@@ -167,6 +167,8 @@ jobs:
         shell: pwsh
         run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
 
+  # LVGL changed parts that Empennage uses in src/draw/emp_draw_unit.c and src/draw/emp_draw_image_source.c. This job must
+  # have errors only in these two files. docs/modules.md describes the reason.
   newest-lvgl:
     name: Newest LVGL code (does not block a merge)
     runs-on: ubuntu-24.04

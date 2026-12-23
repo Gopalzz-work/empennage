@@ -19,7 +19,7 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_table.c`, `emp_table_rows.c`, `emp_table_text.c`, `table_private.h` | Only for the table. See "The table". |
 | `emp_select.c`, `emp_select_list.c`, `emp_select_search.c`, `select_private.h` | Only for the select. See "The select". |
 | `row_height_private.h` | The largest height of a row in a list that scrolls. The table and the select use it. |
-| `component_private.h` | Also has the sizes: `EMP_CONTROL_SM`, `EMP_CONTROL_MD`, `EMP_CONTROL_LG`, `EMP_TARGET_MIN` |
+| `component_private.h` | Also has the sizes: `EMP_COMPONENT_HEIGHT_SM`, `EMP_COMPONENT_HEIGHT_MD`, `EMP_COMPONENT_HEIGHT_LG`, `EMP_TARGET_MIN` |
 
 ## 1. Describe the component
 

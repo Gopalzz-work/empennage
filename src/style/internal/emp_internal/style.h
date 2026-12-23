@@ -14,7 +14,8 @@
 /* Prepares the module. The tokens have no values until emp_style_set_tokens. Only emp_start calls it. */
 emp_result_t emp_style_start(const emp_config_t *config);
 
-/* Releases all shared styles. No widget exists at this time. */
+/* Releases all shared styles. The windows are closed, but widgets on a display that the app made with LVGL can still
+ * exist. They lose their styles. */
 void emp_style_stop(void);
 
 /* Replaces the values of all design tokens, and then updates all widgets of all windows. The function copies the

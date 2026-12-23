@@ -17,7 +17,8 @@ struct VkSurfaceKHR_T;
 typedef void (*emp_vulkan_fn_t)(void);
 
 /* Loads the Vulkan library of the system and writes the address of vkGetInstanceProcAddr. It also works in windowless
- * mode. The library stays loaded until emp_stop. Returns EMP_ERROR_NO_VULKAN if the system has no Vulkan library. */
+ * mode. The library stays loaded until the program ends. Thus a change of SDL_HINT_VULKAN_LIBRARY after the first
+ * start has no effect. Returns EMP_ERROR_NO_VULKAN if the system has no Vulkan library. */
 emp_result_t emp_vulkan_load(emp_vulkan_fn_t *get_instance_proc_addr);
 
 /* For tests: EMP_RENDERER_VULKAN also accepts a Vulkan driver that draws with the CPU, because the computers of CI have no GPU.
