@@ -90,6 +90,8 @@ static emp_result_t create_layout(uint32_t push_constant_size, VkPipelineLayout 
     };
     const VkPipelineLayoutCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+        .setLayoutCount = 1,
+        .pSetLayouts = emp_gpu_texture_set_layout(),
         .pushConstantRangeCount = push_constant_size > 0U ? 1U : 0U,
         .pPushConstantRanges = &range,
     };

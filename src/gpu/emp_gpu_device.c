@@ -272,7 +272,14 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
         result = make_device();
     }
     if (result == EMP_OK) {
+        emp_gpu_memory_start();
         result = emp_gpu_queue_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_gpu_upload_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_gpu_textures_start();
     }
     if (result != EMP_OK) {
         emp_gpu_stop();
@@ -287,6 +294,8 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
 void emp_gpu_stop(void)
 {
     if (gpu.device != NULL && emp_vk.DestroyDevice != NULL) {
+        emp_gpu_textures_stop();
+        emp_gpu_upload_stop();
         emp_gpu_queue_stop();
         emp_gpu_memory_stop();
         emp_vk.DestroyDevice(gpu.device, NULL);

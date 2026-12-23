@@ -4,8 +4,9 @@
 #   cmake -P tools/shaders/compile.cmake               writes the C data
 #   cmake -D CHECK=ON -P tools/shaders/compile.cmake   fails if the C data in the repo is not equal to the result
 #
-# Each src/<module>/shaders/<name>.<stage> gives src/<module>/shaders/generated/<name>_<stage>.h. Set GLSLC to the path
-# of the compiler if it is not in PATH and not in the folder of the VULKAN_SDK variable.
+# Each src/<module>/shaders/<name>.<stage> gives src/<module>/shaders/generated/<name>_<stage>.h. The shaders of the tests
+# are in src/<module>/tests/shaders. Set GLSLC to the path of the compiler if it is not in PATH and not in the folder of
+# the VULKAN_SDK variable.
 
 cmake_minimum_required(VERSION 3.28)
 
@@ -45,8 +46,10 @@ static const uint32_t ${array}[] = ${data};
 endfunction()
 
 file(MAKE_DIRECTORY "${work_folder}")
-file(GLOB shaders LIST_DIRECTORIES false "${repo}/src/*/shaders/*.vert" "${repo}/src/*/shaders/*.frag")
-file(GLOB old_files LIST_DIRECTORIES false "${repo}/src/*/shaders/generated/*")
+file(GLOB shaders LIST_DIRECTORIES false "${repo}/src/*/shaders/*.vert" "${repo}/src/*/shaders/*.frag"
+  "${repo}/src/*/tests/shaders/*.vert" "${repo}/src/*/tests/shaders/*.frag")
+file(GLOB old_files LIST_DIRECTORIES false "${repo}/src/*/shaders/generated/*"
+  "${repo}/src/*/tests/shaders/generated/*")
 if(NOT shaders)
   message(FATAL_ERROR "There are no shaders in ${repo}/src.")
 endif()
