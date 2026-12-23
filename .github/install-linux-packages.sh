@@ -6,4 +6,5 @@ sudo apt-get update
 sudo apt-get install --yes --no-install-recommends \
   ninja-build pkg-config \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
-  libwayland-dev libxkbcommon-dev libegl-dev libdecor-0-dev
+  libwayland-dev libxkbcommon-dev libegl-dev libdecor-0-dev \
+  xvfb
