@@ -1,12 +1,14 @@
-# lvgl-tailwind
+# Empennage
 
-License: GPL-3.0-or-later. Copyright (C) 2026 Gopalzz.
+A C11 UI framework on LVGL and Vulkan, with utility styles like those of Tailwind CSS.
+
+License: MIT. Copyright (c) 2026 Gopalzz.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues are GitHub issues in `wkt-work/lvgl-tailwind`. See `docs/agents/issue-tracker.md`.
+Issues are GitHub issues in `wkt-work/empennage`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
