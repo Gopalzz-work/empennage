@@ -70,6 +70,11 @@ static emp_result_t add_font(void)
     return emp_font_add(&(emp_font_desc_t){.family = "Test", .path = "missing.ttf"});
 }
 
+static emp_result_t set_theme(void)
+{
+    return emp_theme_set(&emp_theme_light);
+}
+
 typedef struct call {
     const char *name;
     emp_result_t (*function)(void);
@@ -89,6 +94,7 @@ static const call_t calls[] = {
     {"emp_style_remove", remove_style},
     {"emp_color_resolve", resolve_color},
     {"emp_font_add", add_font},
+    {"emp_theme_set", set_theme},
 };
 
 enum { CALL_COUNT = sizeof(calls) / sizeof(calls[0]) };

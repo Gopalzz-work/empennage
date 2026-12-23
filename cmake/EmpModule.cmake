@@ -60,6 +60,7 @@ endfunction()
 # emp_add_test(<name>
 #   MODULE <module>          the label of the test: ctest -L <module>
 #   SOURCES <file>...
+#   [VULKAN | VULKAN_ONLY]   run the test also, or only, on the Vulkan renderer
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
 #   [WINDOW]                 the test opens a window of the system
@@ -67,10 +68,12 @@ endfunction()
 # Without WINDOW, the test gets the dummy video driver of SDL3. Thus it can call emp_start without a monitor.
 # The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
 # The golden images of the test are in the folder golden/<renderer> next to the test list.
+# CTest shows the run on the Vulkan renderer as <name>_vulkan, with the additional label "vulkan". The option
+# EMP_TEST_VULKAN adds these runs. The program always compiles.
 function(emp_add_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "WINDOW" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
-  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES)
-    message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>...")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY;WINDOW" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES OR (arg_VULKAN AND arg_VULKAN_ONLY))
+    message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>... [VULKAN | VULKAN_ONLY]")
   endif()
   add_executable(test_${name} ${arg_SOURCES})
   emp_target_defaults(test_${name})
@@ -78,13 +81,27 @@ function(emp_add_test name)
   foreach(module IN LISTS arg_INTERNALS)
     target_link_libraries(test_${name} PRIVATE empennage::${module}_headers)
   endforeach()
-  add_test(NAME ${name} COMMAND test_${name})
   # docs/testing.md describes the golden images. CI uploads the output folder after a failure.
-  set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60 SKIP_RETURN_CODE 77
-    ENVIRONMENT "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${arg_MODULE}")
+  set(environment
+    "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden"
+    "EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${arg_MODULE}")
   if(NOT arg_WINDOW)
-    set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
+    list(APPEND environment SDL_VIDEO_DRIVER=dummy)
   endif()
+  if(NOT arg_VULKAN_ONLY)
+    emp_add_test_run(${name} test_${name} "${arg_MODULE}" "${environment}")
+  endif()
+  if(EMP_TEST_VULKAN AND (arg_VULKAN OR arg_VULKAN_ONLY))
+    emp_add_test_run(${name}_vulkan test_${name} "${arg_MODULE};vulkan"
+      "${environment};EMP_TEST_RENDERER=vulkan")
+  endif()
+endfunction()
+
+# Adds one run of a test program to CTest.
+function(emp_add_test_run name program labels environment)
+  add_test(NAME ${name} COMMAND ${program})
+  set_tests_properties(${name} PROPERTIES
+    LABELS "${labels}" ENVIRONMENT "${environment}" TIMEOUT 60 SKIP_RETURN_CODE 77)
 endfunction()
 
 # emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)

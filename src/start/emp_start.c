@@ -25,6 +25,12 @@ static emp_result_t start_driver(const emp_render_driver_t *driver, const emp_co
 
 static emp_result_t start_renderer(const emp_config_t *config)
 {
+    if (config->renderer == EMP_RENDERER_AUTO) {
+        /* docs/modules.md describes when this rule ends. */
+        emp_log(EMP_LOG_WARNING, "The Vulkan renderer cannot draw a full UI yet. The slower software renderer draws the "
+                                 "UI. EMP_RENDERER_VULKAN selects Vulkan.");
+        return start_driver(&emp_software_driver, config);
+    }
     if (config->renderer != EMP_RENDERER_SOFTWARE) {
         const emp_result_t result = start_driver(&emp_vulkan_driver, config);
         if (result == EMP_OK || config->renderer == EMP_RENDERER_VULKAN) {

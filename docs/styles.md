@@ -13,6 +13,12 @@ The names and values of a style follow Tailwind CSS v4. `src/style/include/empen
 | `backdrop_blur` | LVGL uses the value as the strength of a fast filter. The result is not equal to a Gaussian blur, and it can be different at the left and the right side. |
 | `from`, `to` | LVGL mixes sRGB values. Tailwind mixes in the OKLab color space, thus the middle of a gradient can have a different color. |
 
+## States
+
+- `focus` is `:focus-visible` of CSS. A mouse click on a button does not show it.
+- LVGL gives the hover state and the pressed state only to the top clickable widget at the pointer. In CSS, the parents also get them. A label is not clickable, thus a button with a label works as in CSS. For other children, call `lv_obj_set_clickable(child, false)`.
+- A child without its own text fields inherits the text of the state of its parent. A child that sets a font field, such as `weight`, inherits the other font fields only from the base and width blocks of its parent.
+
 ## Colors
 
 Tailwind defines its palette as OKLCH values. Empennage contains the nearest sRGB colors. Some palette colors are outside sRGB, and a monitor with more colors shows them stronger in a browser.
@@ -21,4 +27,6 @@ Tailwind defines its palette as OKLCH values. Empennage contains the nearest sRG
 
 - A field with the value 0 is not set. `EMP_ZERO` forces 0. For a token, use its value for "nothing", such as `EMP_RADIUS_NONE` or `EMP_TRANSPARENT`.
 - A style of Empennage is stronger than the theme of LVGL. A local style, such as from `lv_obj_set_style_pad_top`, is stronger than Empennage. An LVGL style that the app adds after the first Empennage style also stays stronger.
+- The order of the blocks is base, `sm`, `md`, `lg`, `hover`, `focus`, `pressed`, `disabled`. It comes before the order of the styles: the `hover` block of an earlier style is stronger than the base block of a later style.
+- LVGL compares the state before the source of a value. Thus a value of the LVGL theme for a state, such as its outline for the keyboard focus, can be stronger than a base value of Empennage. Set the field in the block of that state also, or call `lv_obj_remove_style_all` before the first style.
 - The children inherit each text field separately. A child can set only `weight` and inherit `text_size`. If the app moves a widget with `lv_obj_set_parent`, the widget and its children keep the old inherited font, line height and letter space until the next style change or display change.
