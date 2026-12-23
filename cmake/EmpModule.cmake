@@ -60,15 +60,18 @@ endfunction()
 # emp_add_test(<name>
 #   MODULE <module>          the label of the test: ctest -L <module>
 #   SOURCES <file>...
+#   [VULKAN | VULKAN_ONLY]   run the test also, or only, on the Vulkan renderer
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
 # )
 # The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
 # The golden images of the test are in the folder golden/<renderer> next to the test list.
+# CTest shows the run on the Vulkan renderer as <name>_vulkan, with the additional label "vulkan". The option
+# EMP_TEST_VULKAN adds these runs. The program always compiles.
 function(emp_add_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
-  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES)
-    message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>...")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES OR (arg_VULKAN AND arg_VULKAN_ONLY))
+    message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>... [VULKAN | VULKAN_ONLY]")
   endif()
   add_executable(test_${name} ${arg_SOURCES})
   emp_target_defaults(test_${name})
@@ -76,10 +79,22 @@ function(emp_add_test name)
   foreach(module IN LISTS arg_INTERNALS)
     target_link_libraries(test_${name} PRIVATE empennage::${module}_headers)
   endforeach()
-  add_test(NAME ${name} COMMAND test_${name})
+  if(NOT arg_VULKAN_ONLY)
+    emp_add_test_run(${name} test_${name} ${arg_MODULE})
+  endif()
+  if(EMP_TEST_VULKAN AND (arg_VULKAN OR arg_VULKAN_ONLY))
+    emp_add_test_run(${name}_vulkan test_${name} "${arg_MODULE};vulkan")
+    set_property(TEST ${name}_vulkan APPEND PROPERTY ENVIRONMENT EMP_TEST_RENDERER=vulkan)
+  endif()
+endfunction()
+
+# Adds one run of a test program to CTest. The first label is the module.
+function(emp_add_test_run name program labels)
+  list(GET labels 0 module)
+  add_test(NAME ${name} COMMAND ${program})
   # docs/testing.md describes the golden images. CI uploads the output folder after a failure.
-  set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60 SKIP_RETURN_CODE 77
-    ENVIRONMENT "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${arg_MODULE}")
+  set_tests_properties(${name} PROPERTIES LABELS "${labels}" TIMEOUT 60 SKIP_RETURN_CODE 77
+    ENVIRONMENT "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${PROJECT_BINARY_DIR}/test-images/${module}")
 endfunction()
 
 # emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)
