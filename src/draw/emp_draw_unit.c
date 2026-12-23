@@ -3,6 +3,7 @@
 #include "draw_private.h"
 
 #include <emp_internal/log.h>
+#include <emp_internal/render_driver.h>
 
 #include <src/draw/lv_draw_label_private.h>
 #include <src/draw/lv_draw_private.h>
@@ -241,7 +242,7 @@ static void report_unsupported(const lv_draw_task_t *task)
     const uint32_t type_bit = 1U << ((uint32_t)task->type & 31U);
     if ((reported_types & type_bit) == 0U) {
         reported_types |= type_bit;
-        emp_log(EMP_LOG_ERROR, "The Vulkan renderer cannot draw an LVGL draw task of the type %d or one of its values.",
+        emp_log(EMP_LOG_ERROR, EMP_UNSUPPORTED_PREFIX "an LVGL draw task of the type %d, or one of its values.",
                 (int)task->type);
     }
 #endif

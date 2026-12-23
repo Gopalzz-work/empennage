@@ -13,6 +13,10 @@
 /* A message of the Vulkan validation layers starts with this text in the log. The testkit makes it a failed check. */
 #define EMP_VALIDATION_PREFIX "Vulkan validation: "
 
+/* A debug build writes an error with this start if the Vulkan renderer cannot draw an LVGL draw task. The testkit makes
+ * it a failed check. */
+#define EMP_UNSUPPORTED_PREFIX "Vulkan cannot draw: "
+
 /* There are two drivers: software (platform module) and Vulkan (draw module). emp_start selects one of them, and all
  * windows use it. LVGL calculates the changed areas and calls the flush function that the driver sets. Thus an idle
  * display draws no frame. */

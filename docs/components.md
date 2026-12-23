@@ -225,7 +225,7 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 | Golden images | `test_button_images.c` |
 
 - `check_state_table` in `src/component/tests/state_table.h` makes the golden images. Each row is a variant, and the columns are the states and the sizes. You write only the names of the rows and a function that makes one component.
-- Do not use a feature that only one renderer has. The tests of the components also run on the Vulkan renderer when it can draw a full UI (ticket #33).
+- Do not use a feature that only one renderer has. Add the word `VULKAN` to the `emp_add_test` entry of the golden images. The test then runs on both renderers, and a debug build fails if Vulkan cannot draw a part of the component.
 - To hold a key, use `emp_test_hold_text(" ", 5)`.
 - Look at both images. The variants must look different. You must see hover and pressed, and a disabled component must be clearly disabled.
 - Run the tests with the address sanitizer: `linux-gcc-asan`. It finds a callback that is not the last step.
@@ -236,7 +236,7 @@ The app in `examples/gallery` shows each component. A new page is one file and o
 
 1. `examples/gallery/pages/chip.c` has the constant `gallery_page_chip`: the name, the title, a short text, and the function that adds the content. `pages/button.c` is the pattern. `gallery_add_states` adds one variant with all states and sizes.
 2. `PAGE(chip)` in `gallery_pages.inc` adds the page to the navigation and to the tests.
-3. Make the golden images with `EMP_TEST_UPDATE_IMAGES=1` and `ctest -L gallery`, and look at them.
+3. Make the golden images for both renderers with `EMP_TEST_UPDATE_IMAGES=1` and `ctest -L gallery`, and look at them. "Update golden images" in `docs/testing.md` describes the driver for the Vulkan images.
 
 - If Enter on the first component of the page opens something above the UI, set `.opens = true`. The tests then also check this image.
 - The gallery uses only public headers, because app developers copy its code.
