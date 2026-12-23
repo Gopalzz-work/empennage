@@ -5,6 +5,7 @@
 
 #include <emp_internal/render_driver.h>
 #include <empennage/core.h>
+#include <lvgl.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -22,6 +23,13 @@ void emp_platform_set_renderer(const emp_render_driver_t *driver);
 
 /* Returns the active renderer, or NULL before emp_start. The testkit reads the frames through it. */
 const emp_render_driver_t *emp_platform_renderer(void);
+
+/* Changes a new display before the app gets its window. The first screen exists already. */
+typedef void (*emp_display_setup_fn_t)(lv_display_t *display);
+
+/* Sets the function that emp_window_open calls for each new display. NULL selects none. The platform module does not
+ * know the theme module, thus emp_start connects them. */
+void emp_platform_set_display_setup(emp_display_setup_fn_t setup);
 
 /* Handles the waiting messages, then closes all windows. It also deletes the displays that the app made with LVGL.
  * After this call no widget exists. emp_stop calls it before it stops the other modules. */
