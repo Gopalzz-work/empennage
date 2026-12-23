@@ -64,7 +64,7 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 
 ## Tests with a real window
 
-Most tests use the windowless app. Only these tests of the platform module open a window of the system. They are short, and the first four do not take the keyboard focus.
+Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only the last one takes the keyboard focus.
 
 | Test | What it proves |
 | --- | --- |
@@ -72,14 +72,15 @@ Most tests use the windowless app. Only these tests of the platform module open 
 | `platform_real_input` | SDL3 events for the mouse, the wheel, the keyboard and text reach the widgets. The test puts the events into the queue of SDL3. |
 | `platform_event_loop` | An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
 | `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. |
+| `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and closes the window. It reads the image from the X server. |
 
 What each system proves:
 
 | System | Proves | Does not prove |
 | --- | --- | --- |
-| Linux CI jobs | All five tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, a display scale other than 1 |
-| Windows CI jobs | The first four tests with the Windows driver of SDL3 | Input from a real mouse and keyboard, the change of the size with the mouse |
+| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, a display scale other than 1 |
+| Windows CI jobs | All tests except the last one, with the Windows driver of SDL3 | Input from a real mouse and keyboard, the change of the size with the mouse |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
@@ -90,12 +91,12 @@ What each system proves:
 
 ## Tests with more than one thread
 
-The CI job `linux-clang-tsan` runs the tests of the message queue with the thread sanitizer. To run them on your computer:
+The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run them on your computer:
 
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R "platform_messages|platform_wrong_thread"
+ctest --preset linux-clang-tsan -R "platform_messages|platform_wrong_thread|theme_file_threads"
 ```
 
 | Test | What it proves |
@@ -103,6 +104,7 @@ ctest --preset linux-clang-tsan -R "platform_messages|platform_wrong_thread"
 | `platform_messages` | Several threads send messages at the same time. Each accepted message runs one time, in the order of its thread. Threads that send during `emp_start` and `emp_stop` lose no accepted message. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
+| `theme_file_threads` | Two threads read theme files at the same time, before `emp_start`. |
 
 - A new test with threads must be in the `tests` value of this job in `ci.yml`.
 - The sanitizer reports no false errors of SDL3, mimalloc or the system libraries, thus there is no list of ignored errors. If you must add one, give the reason for each line.
