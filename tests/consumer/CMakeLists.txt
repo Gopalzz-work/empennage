@@ -45,3 +45,5 @@ target_link_libraries(consumer PRIVATE empennage::empennage SDL3::SDL3)
 
 enable_testing()
 add_test(NAME consumer COMMAND consumer)
+# The app opens no window. With this driver of SDL3, the test does not need a monitor.
+set_tests_properties(consumer PROPERTIES ENVIRONMENT SDL_VIDEO_DRIVER=dummy)
