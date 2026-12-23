@@ -168,7 +168,7 @@ A get function returns 0 if `emp_component_data` returns NULL.
 | Golden images | `test_button_images.c` |
 
 - `check_state_table` in `src/component/tests/state_table.h` makes the golden images. Each row is a variant, and the columns are the states and the sizes. You write only the names of the rows and a function that makes one component.
-- Add `VULKAN` to the `emp_add_test` entry, so that the test also runs on the Vulkan renderer.
+- Do not use a feature that only one renderer has. The tests of the components also run on the Vulkan renderer when it can draw a full UI (ticket #33).
 - To hold a key, use `emp_test_hold_text(" ", 5)`.
 - Look at both images. The variants must look different. You must see hover and pressed, and a disabled component must be clearly disabled.
 - Run the tests with the address sanitizer: `linux-gcc-asan`. It finds a callback that is not the last step.
