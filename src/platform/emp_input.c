@@ -297,6 +297,18 @@ static void press_enter(emp_keyboard_t *keyboard)
     }
 }
 
+/* LVGL sends Escape only to the widget with the focus. */
+static void press_escape(emp_keyboard_t *keyboard)
+{
+    const uint32_t changes = keyboard->cancel_changes;
+    send_key(keyboard, LV_KEY_ESC, true);
+    send_key(keyboard, LV_KEY_ESC, false);
+    /* The widget with the focus can close a dialog, and the next dialog must stay open. */
+    if (keyboard->cancel_widget != NULL && keyboard->cancel_changes == changes && !current_repeated) {
+        (void)lv_obj_send_event(keyboard->cancel_widget, LV_EVENT_CANCEL, keyboard->device);
+    }
+}
+
 /* key is LV_KEY_NEXT or LV_KEY_PREV. Each round goes to the next widget. */
 static void move_focus(emp_keyboard_t *keyboard, uint32_t key)
 {
@@ -321,8 +333,7 @@ static void press_key(emp_keyboard_t *keyboard, uint32_t key)
         move_focus(keyboard, key);
     } else if (key == LV_KEY_ESC) {
         release_enter(keyboard, false);
-        send_key(keyboard, key, true);
-        send_key(keyboard, key, false);
+        press_escape(keyboard);
     } else if (keyboard->focus_group != NULL) {
         (void)lv_group_send_data(keyboard->focus_group, key);
     }
@@ -532,6 +543,45 @@ emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *grou
     return EMP_OK;
 }
 
+/* --- Escape --- */
+
+static void forget_cancel_widget(lv_event_t *event)
+{
+    emp_keyboard_t *keyboard = lv_event_get_user_data(event);
+    keyboard->cancel_widget = NULL;
+    keyboard->cancel_changes++;
+}
+
+static void clear_cancel_widget(emp_keyboard_t *keyboard)
+{
+    if (keyboard->cancel_widget != NULL) {
+        (void)lv_obj_remove_event_cb(keyboard->cancel_widget, forget_cancel_widget); /* It is always there. */
+        keyboard->cancel_widget = NULL;
+    }
+    keyboard->cancel_changes++;
+}
+
+emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget)
+{
+    const emp_result_t check = emp_check_ui_call();
+    if (check != EMP_OK) {
+        return check;
+    }
+    emp_window_t *window = emp_window_of_display(display);
+    if (window == NULL) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    clear_cancel_widget(&window->keyboard);
+    if (widget == NULL) {
+        return EMP_OK;
+    }
+    if (lv_obj_add_event_cb(widget, forget_cancel_widget, LV_EVENT_DELETE, &window->keyboard) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    window->keyboard.cancel_widget = widget;
+    return EMP_OK;
+}
+
 /* --- Start and stop --- */
 
 /* Makes a device that LVGL reads only after an event. While a button is pressed, LVGL also reads it with a timer to
@@ -568,6 +618,7 @@ emp_result_t emp_window_input_start(emp_window_t *window)
 
 void emp_window_input_stop(emp_window_t *window)
 {
+    clear_cancel_widget(&window->keyboard);
     lv_indev_delete(window->pointer.device);
     lv_indev_delete(window->keyboard.device);
     lv_group_t *group = window->keyboard.own_group;

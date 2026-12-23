@@ -34,6 +34,8 @@ typedef struct emp_keyboard {
     bool pressed;
     bool enter_pressed;
     lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
+    lv_obj_t *cancel_widget; /* receives LV_EVENT_CANCEL after Escape, or NULL */
+    uint32_t cancel_changes; /* counts the changes of cancel_widget */
 } emp_keyboard_t;
 
 struct SDL_Window;

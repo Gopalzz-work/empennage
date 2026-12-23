@@ -9,7 +9,8 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data |
 | `emp_component_text.c` | Copies texts, and shows the visible text |
 | `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app |
-| `emp_component_focus.c` | Puts the widget into the focus group of its window |
+| `emp_component_focus.c` | Puts the widget into the focus group of its window or its dialog |
+| `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
 | `emp_accessibility.c` | Role and name |
 | `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
@@ -151,7 +152,22 @@ Space is a character without a release (`empennage/key.h`). SDL3 repeats a key w
 
 `emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`, or ignore the events of the keypad device as `emp_toggle.c` does.
 
-A component joins the focus group that its window has at the time of the create call. While a dialog is open, this is the group of the dialog.
+The place of a component in the widget tree selects its Tab order. A component in a dialog joins the Tab order of the dialog, and all others join the Tab order of the window, also while a dialog is open. A widget that is not a component, for example an LVGL button, joins it with `emp_focus_join` of `component.h`. If `lv_obj_set_parent` moves a widget to a different window or dialog, it stays in the old Tab order. This is not supported.
+
+### Open something above the UI
+
+A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widget in the top layer of LVGL, and it fills one window. `emp_dialog.c` is the example.
+
+1. `emp_overlay_create(owner)` makes the overlay in the window of the owner. It is not open yet. Apply a style with `.w = EMP_FULL, .h = EMP_FULL`, and add the content as children. A component in the overlay joins its Tab order.
+2. `emp_overlay_open` is the last step: the overlay gets the keyboard. Before this step, the app sees no change if there is an error.
+3. The callback `on_dismiss` runs for Escape and for a click beside the content. The overlay does not close itself: the callback closes it.
+4. To close the overlay, call `lv_obj_delete`. The focus returns to the widget that had it.
+
+- **Order:** the newest overlay of a window is above all others, and only it gets input. The app can delete the overlays in each order.
+- **Owner:** LVGL deletes the overlay together with its owner. If your component keeps a pointer to the overlay, set it to NULL in an `LV_EVENT_DELETE` callback of the overlay.
+- **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
+- **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.
+- The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
 
 A component does not handle the start of the focus. In a new window or a new dialog, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
 

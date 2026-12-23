@@ -101,6 +101,11 @@ static emp_result_t set_theme(void)
     return emp_theme_set(&emp_theme_light);
 }
 
+static emp_result_t join_focus(void)
+{
+    return emp_focus_join(widget);
+}
+
 typedef struct call {
     const char *name;
     emp_result_t (*function)(void);
@@ -126,6 +131,7 @@ static const call_t calls[] = {
     {"emp_color_resolve", resolve_color},
     {"emp_font_add", add_font},
     {"emp_theme_set", set_theme},
+    {"emp_focus_join", join_focus},
 };
 
 enum { CALL_COUNT = sizeof(calls) / sizeof(calls[0]) };
