@@ -65,7 +65,11 @@ emp_result_t emp_window_set_size(emp_window_t *window, int32_t width, int32_t he
 emp_result_t emp_window_set_title(emp_window_t *window, const char *title);
 
 /* Runs the event loop until all windows are closed or a callback calls emp_quit or emp_stop. An idle app waits and uses
- * almost no CPU time. Returns an error if the renderer or the system cannot continue. */
+ * almost no CPU time. Returns an error if the renderer or the system cannot continue.
+ *
+ * After a reset of the GPU driver, the renderer repairs itself, and the app sees nothing. If 10 tries in approximately 26 s
+ * fail, emp_run returns the error one time. The app can then call emp_stop, or call emp_run again: the windows stay open,
+ * and after a pause of 10 s the renderer starts a new series of tries. docs/renderers.md describes the rules. */
 emp_result_t emp_run(void);
 
 /* Ends emp_run after the current event. The windows stay open until emp_stop. To end emp_run and also close the windows, a

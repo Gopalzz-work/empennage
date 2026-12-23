@@ -62,6 +62,16 @@ ctest --preset linux-gcc-debug -R gpu_device_report -V
 
 A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`.
 
+These tests are about a reset of the GPU driver and other errors of Vulkan:
+
+| Test | What it proves |
+| --- | --- |
+| `start_fallback` | `EMP_RENDERER_AUTO` and `EMP_RENDERER_VULKAN` without a Vulkan library, with an old one, without a suitable GPU, with a CPU driver and after a failed start |
+| `draw_reset` | `emp_test_reset_gpu` changes no pixel and no value of an app with two windows. Many resets do not increase the memory that Empennage uses. The test does not see the memory of the driver. |
+| `draw_failures` | Each Vulkan function returns an error, one after the other, during a repair and in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
+
+A real reset of the driver needs a person. On Windows, open an app with Vulkan and press Win+Ctrl+Shift+B. The monitor becomes black for a short time, and the app then shows its UI again. All other programs that use the GPU also see this reset.
+
 ## Tests with a real window
 
 Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other.
@@ -87,6 +97,9 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_vulkan_window_order_vulkan` | Up to `EMP_WINDOWS_MAX` windows open, close and change their size and scale in a random order with a fixed seed, also in callbacks. All of them use one GPU device and one glyph texture. |
 | `platform_vulkan_components_vulkan` | A window shows a button, a checkbox and a slider. The image is equal to the golden image of the software renderer, except for the differences in `docs/renderers.md`. |
 | `platform_vulkan_pixel_order_vulkan` | The pixel order of the monitor changes, and each image of the window then has the text for the new order. |
+| `platform_vulkan_fallback_vulkan` | Vulkan cannot show images in the first window. With `EMP_RENDERER_AUTO`, the software renderer draws the window, and Vulkan stops. |
+| `platform_vulkan_reset_vulkan` | Each Vulkan function for windows returns a lost device, a lost surface or a different error one time. Two windows show their UI again. A lost surface changes only its own window. |
+| `platform_vulkan_reset_windows_vulkan` | The driver resets while the windows are idle, minimized, hidden or new, while an image is late, during a drag, and before the app stops. An idle app uses almost no CPU time. |
 
 What each system proves:
 
@@ -96,7 +109,7 @@ What each system proves:
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
-- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback` and `draw_failures` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
 - **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.

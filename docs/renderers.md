@@ -1,6 +1,40 @@
 # The two renderers
 
-An app looks almost equal with the software renderer of LVGL and with the Vulkan renderer. This document lists the differences that you can see, and what the Vulkan renderer cannot draw. `docs/testing.md` describes how to run a test on both renderers.
+An app looks almost equal with the software renderer of LVGL and with the Vulkan renderer. This document describes which renderer an app gets, the differences that you can see, what the Vulkan renderer cannot draw, and what occurs after a reset of the GPU driver. `docs/testing.md` describes how to run a test on both renderers.
+
+## Selection of the renderer
+
+The app selects the renderer with `renderer` of `emp_config_t`.
+
+| `emp_renderer_t` | Renderer | If Vulkan is not available |
+| --- | --- | --- |
+| `EMP_RENDERER_AUTO`, the default | Vulkan on a GPU, or the software renderer of LVGL | The software renderer draws the UI. The log contains one warning with the reason. |
+| `EMP_RENDERER_VULKAN` | Vulkan | `emp_start` or `emp_window_open` returns an error. The log contains the reason. |
+| `EMP_RENDERER_SOFTWARE` | The software renderer of LVGL | The app does not use Vulkan. |
+
+`emp_renderer_info` gives the active renderer, for example to show the user that the slower one is active.
+
+- **Vulkan is not available** if the computer has no Vulkan library, no Vulkan 1.3, or no GPU with the necessary functions, or if the start of the GPU fails.
+- **First window:** Vulkan can start and then not show images in a window. With `EMP_RENDERER_AUTO`, the first `emp_window_open` stops Vulkan and starts the software renderer, and the window opens. The theme, the fonts and the settings of the app stay. Thus call `emp_renderer_info` after the first window opened. While a window is open, the renderer does not change, and `emp_window_open` returns the error.
+- **More GPUs:** Empennage selects a discrete GPU, then an integrated GPU, then a virtual GPU, then a device of an unknown type.
+- **Drivers that draw with the CPU:** `EMP_RENDERER_AUTO` does not use them, because the software renderer of LVGL is faster and needs less memory. `EMP_RENDERER_VULKAN` accepts such a driver if the computer has no GPU, for example for tests.
+
+This table compares the software renderer with lavapipe, the CPU driver of Mesa. An app without a GPU would get one of them.
+
+| Measurement | Software renderer | Vulkan with lavapipe |
+| --- | --- | --- |
+| Start of the app | 1 ms | 40 ms |
+| First frame | 26 ms | 48 ms |
+| Memory of the process | 27 MB | 134 MB |
+| Full frame, 1920 x 1080, windowless | 3.8 ms, 3.8 ms of CPU time | 8.8 ms, 51.7 ms of CPU time |
+| Full frame, 1920 x 1080, windowless, lavapipe with 4 threads | | 12.0 ms, 33.4 ms of CPU time |
+| Change of one label, windowless | 0.04 ms, 0.04 ms of CPU time | 0.7 ms, 1.8 ms of CPU time |
+| Window of 1920 x 1080 with full frames at 62 Hz | 374 ms of CPU time in one second | 4785 ms |
+| The same window, one label changes in each frame | 23 ms | 426 ms |
+| Window of 800 x 600 with full frames at 62 Hz | 89 ms | 1109 ms |
+| The same window, one label changes in each frame | 21 ms | 301 ms |
+
+Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubuntu in WSL 2 on an Intel Core i9-10850K with 20 threads, and X11 windows. The UI has 60 cards (12 cards in the small window), each with a border, a shadow, a label and a button.
 
 ## Differences
 
@@ -118,6 +152,38 @@ The Vulkan renderer keeps one image for each window and draws only the changed a
 - **Minimized and hidden windows** show nothing. The app does not wait for them, and it submits a frame only if its UI changes. Some systems do not tell the app that a window is hidden, but only give no image to it. The app then tries again each 4 ms, and after 100 ms each 250 ms, until the window is visible.
 - **More windows:** all windows use one device, one queue, one glyph texture, one set of textures for images and layers, and one UI thread. Thus no window waits for the image of a different window. If the app has one window, a frame waits up to 100 ms for the next image. With more windows it waits 2 ms or less, and it shows the image later. A submission to the GPU never waits for an image, because the submissions of all windows are in one queue.
 - **A new size** needs a new swapchain, and the driver makes it on the UI thread. On an AMD GPU with Windows this needs 10 ms to 20 ms. While the user changes the size of one window, the others thus show fewer frames, but they do not stop.
+
+## Driver reset
+
+Windows and Linux stop a GPU driver that does not answer, and start it again. An update of the driver or a computer that wakes from sleep can have the same effect. All objects on the GPU are then lost.
+
+The Vulkan renderer finds the reset, starts Vulkan again, makes all of its objects again and draws a full frame for each window. The app does nothing. The widgets, their text and values, the focus, open dialogs, scroll positions and transitions do not change. The log contains one warning at the start of the repair and one message at its end.
+
+- **Images:** the renderer reads each visible image again, from its file or from the memory of the app. This is the rule for an image that lost its texture, see "Images". The text module keeps the images of the glyphs, thus FreeType does not run again.
+- **Time:** the windows show their last image, or black, until the repair is complete. On an AMD GPU with Windows, the repair of two windows blocks the UI thread for approximately 65 ms. On a busy computer, single repairs needed more than 1 second. The time that the driver needs for its own start is not in these numbers.
+- **Memory:** a repair does not increase the memory of the app. After 200 resets of an app with two windows, the memory of the process and of the GPU was equal to the values after 10 resets. Some programs that record or draw over other windows add a layer to Vulkan, and such a layer can lose memory with each new Vulkan instance. The first try thus keeps the instance.
+- **Idle app:** an idle app draws nothing, thus it does not see the reset in a frame. While the user can see a window, the renderer asks the driver each 2 seconds after the last frame if the GPU still works. This is one call without a submission and without a wait. An app whose windows are all minimized does not ask. Its next frame finds the reset.
+- **All errors of Vulkan** use the same repair, for example a failed submission or a full memory of the GPU. If only a part of a frame is missing, the renderer keeps its objects and draws the frame again.
+
+### Limit for the tries
+
+If the repair fails, the renderer tries again. The app handles its input and its messages between two tries, and the user can close the windows.
+
+| Rule | Value |
+| --- | --- |
+| Delay before each try | 0, 50, 100, 200, 400, 800, 1600, 3200, 6400 and 12800 ms |
+| Tries in one series | 10, in approximately 26 seconds |
+| After the last try | `emp_run` returns the error one time, for example `EMP_ERROR_GPU_LOST`. |
+| If the app calls `emp_run` again | The windows stay open. After a pause of 10 seconds, a new series starts. |
+| New series | The count starts at 0 again if the last try is 10 seconds or more in the past. Thus errors that come again and again also end with an error of `emp_run`, also if each repair works. |
+
+After the error, `emp_stop` works as usual. An app that ignores the error does not use much CPU time, because of the pause.
+
+Version 1.0 does not change to the software renderer after these tries, because windows are open.
+
+### Lost surface
+
+The system can also take the connection between Vulkan and one window away (`VK_ERROR_SURFACE_LOST_KHR`). The next frame then makes a new surface and a new swapchain for this window. The other windows and the objects on the GPU do not change. After three lost surfaces one after the other, the renderer uses the repair for a driver reset.
 
 ## Limits of a frame
 

@@ -32,7 +32,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
 3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, with one exception until ticket #31: `EMP_RENDERER_AUTO` selects the software renderer and writes a warning to the log, because Vulkan cannot draw a full UI yet. Only `EMP_RENDERER_VULKAN` selects Vulkan.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
@@ -94,7 +94,16 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
-**Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
+**Driver reset.** `docs/renderers.md` describes the behavior for the user.
+
+1. After an error that makes the content of the GPU objects wrong, `emp_gpu_is_lost` is true, and each function of the frame returns `EMP_ERROR_GPU_LOST`. This is `VK_ERROR_DEVICE_LOST` of each function, and each failed submission: the commands contained new content and new image layouts. The Vulkan objects stay valid until the restart destroys them.
+2. The frame ends without a submission. `emp_draw_repair_later` starts a timer of LVGL, because LVGL does not permit a change of its displays while it draws. A new window gets its target from the repair if Vulkan does not run at this time, thus `target` of a display can be NULL.
+3. The timer calls `emp_draw_restart`. It destroys all objects of `draw`, calls `emp_gpu_restart`, and makes the objects again. An error starts the timer again with a longer delay. The first try keeps the Vulkan instance, because some Vulkan layers of other programs lose memory with each instance. The later tries make a new one, because the old one can know a GPU that does not exist now. `emp_draw_repair.c` has the numbers.
+4. All displays draw a full frame. The other modules see nothing.
+
+If 10 tries fail, `emp_draw_take_final_error` gives the error to `check` of `render_driver.h`. `emp_platform_step` calls this function at the end of each step, and `emp_run` returns the error. If a Vulkan function fails in a frame without a lost device, for example because the memory is full, the frame is `incomplete`, and the timer only draws again.
+
+A lost surface (`VK_ERROR_SURFACE_LOST_KHR`) is no error of the device. `emp_gpu_window.c` makes a new surface and a new swapchain for this window in the next frame. After three lost surfaces one after the other, the restart does it.
 
 ## Inside the style module
 
@@ -197,7 +206,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #28 Subpixel text | The files of #27, `draw/shaders/glyph_subpixel.frag`, `text/emp_glyph.c` and `platform/emp_sdl_pixel_order.c` |
 | #29 Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #30 More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
-| #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
+| #31 Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
 | #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
 | #35 Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
@@ -215,8 +224,9 @@ Notes for these tickets:
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
 - **Clipboard (#14):** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
-- **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. The error `VK_ERROR_SURFACE_LOST_KHR` is `EMP_ERROR_GPU` in each frame, and nothing makes a new surface yet. After a failed submission, the areas of this frame stay old until LVGL draws them again.
+- **Vulkan window (#31):** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. With `EMP_RENDERER_AUTO`, both cases give the software renderer.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
+- **Objects of the GPU (#31):** each object that a new file in `draw` makes must have a stop function that also works after a failed start, because each step of a restart can fail. Add it to `start_objects` and `stop_objects` in `emp_vulkan_driver.c`. Keep no Vulkan handle and no `emp_gpu_texture_t` pointer in a widget or in a different module. `draw_reset` compares the images before and after a reset, and `draw_failures` returns an error from each Vulkan function: add a new function to `src/platform/tests/vulkan_faults.c` and to the list in the test.
 - **GPU memory:** see "Inside the gpu module".
 - **Draw unit:** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It must stay small, because it includes private headers of the LVGL draw units: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. `emp_draw_image_source.c` is the only other file with a private LVGL header: the header of the image decoders. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
 - **Layers:** `emp_draw_frame` starts the pass for the layer of a task. A child layer has a texture of `emp_draw_texture_pool.c`, and the image of the display is `texture == NULL` in `emp_draw_surface_t`. LVGL uses positions on the display in all layers. `emp_draw_unit.c` moves the area and the clip area of a task into the image of its layer. A drawing function must move all other positions of a descriptor itself, with `frame->surface.origin`: for example, the points of a line. Test each new draw type in a layer. The colors in a layer are multiplied by their alpha.
