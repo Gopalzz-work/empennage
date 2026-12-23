@@ -43,6 +43,7 @@ typedef struct emp_dialog_desc {
 
 /* Opens the dialog immediately. parent is any widget of the window: the dialog covers the full window. The returned
  * widget fills the window, and the visible panel is in its center. A panel that is higher than the window scrolls.
+ * Then it is the first stop of Tab: Up, Down, Page Up, Page Down, Home and End scroll it.
  * - Until the dialog closes, the UI behind it gets no mouse, touch or keys, and Tab stays in the dialog.
  * - When the dialog closes, LVGL deletes it, and the focus returns to the widget that had it before.
  * - The dialog also closes when LVGL deletes parent. If a dialog opens a second dialog that must stay after it, use a

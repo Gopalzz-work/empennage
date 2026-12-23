@@ -25,7 +25,6 @@ typedef struct emp_select_search {
 typedef struct emp_select {
     emp_component_t component; /* always the first member */
     lv_obj_t *widget;          /* NULL while LVGL deletes it */
-    lv_obj_t *arrow;           /* NULL after the app deletes it */
     const char **items;        /* They point into texts. */
     char *texts;               /* one block with the texts of all items */
     char *placeholder;         /* never NULL */

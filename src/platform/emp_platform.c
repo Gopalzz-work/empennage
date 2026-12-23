@@ -77,6 +77,7 @@ void emp_platform_stop(void)
     render_driver = NULL;
     emp_platform_set_renderer_fallback(NULL);
     emp_platform_set_input_filter(NULL);
+    emp_platform_on_end_callbacks(NULL);
     window_system->stop();
     window_system = NULL;
 }

@@ -140,6 +140,44 @@ static void check_windows(void)
               "the close of a different window does not close the inspector");
 }
 
+static void stop_inspector(lv_event_t *event)
+{
+    unsigned int *calls = lv_event_get_user_data(event);
+    (*calls)++;
+    emp_check(emp_inspector_stop() == EMP_OK, "a callback stops the inspector");
+}
+
+/* The app gets the position of the mouse again. LVGL accepts no new event of a device while it handles one. */
+static void check_stop_of_inspector(void)
+{
+    static const lv_event_code_t codes[] = {LV_EVENT_KEY, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_CLICKED,
+                                            LV_EVENT_PRESS_LOST};
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+        unsigned int calls = 0;
+        lv_obj_t *screen = emp_test_screen();
+        lv_obj_t *button = add_box(screen, 20, 20, 200, 100);
+        lv_obj_t *other = add_box(screen, 20, 200, 200, 100);
+        lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(button)), button);
+        lv_group_focus_obj(button);
+        emp_check(emp_test_mouse_move(100, 60) == EMP_OK && lv_obj_has_state(button, LV_STATE_HOVERED),
+                  "the mouse is on the button");
+        const bool is_key = codes[i] == LV_EVENT_KEY;
+        lv_obj_set_press_lock(button, codes[i] != LV_EVENT_PRESS_LOST);
+        emp_check(is_key || emp_test_mouse_button(true) == EMP_OK, "the user holds the mouse button");
+        emp_check(emp_inspector_start(0) == EMP_OK, "the inspector starts");
+        press_key(EMP_KEY_F12);
+        (void)lv_obj_add_event_cb(button, stop_inspector, codes[i], &calls);
+        emp_check(emp_test_mouse_move(100, 260) == EMP_OK, "the user moves the mouse");
+        emp_check((is_key ? emp_test_key(LV_KEY_LEFT, 0) : emp_test_mouse_button(false)) == EMP_OK,
+                  "the user causes the callback");
+        emp_check(emp_test_run(0) == EMP_OK && calls > 0U && !view_is_open(screen), "the inspector is closed");
+        /* During a press, the app got the movement. LVGL then changes the hover state after the next one. */
+        emp_check(!is_key || (lv_obj_has_state(other, LV_STATE_HOVERED) && !lv_obj_has_state(button, LV_STATE_HOVERED)),
+                  "the hover state follows the mouse again");
+        lv_obj_clean(screen);
+    }
+}
+
 static void stop_app(lv_event_t *event)
 {
     (void)event;
@@ -192,6 +230,8 @@ int main(void)
     check_dialog();
     check_windows();
     press_key(EMP_KEY_F12);
+    check_stop_of_inspector();
+    emp_check(emp_inspector_start(0) == EMP_OK, "the inspector starts");
     check_stop_in_callback();
     check_new_start();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

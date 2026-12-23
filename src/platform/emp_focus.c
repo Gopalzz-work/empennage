@@ -26,6 +26,7 @@ typedef struct emp_focus {
 } emp_focus_t;
 
 static emp_focus_t *first_focus;
+static void (*other_work)(void); /* NULL: none. */
 
 /* Does not find a deleted group. */
 static emp_focus_t *find_focus(const lv_group_t *group)
@@ -316,8 +317,16 @@ void emp_focus_group_delete(lv_group_t *group)
     }
 }
 
+void emp_platform_on_end_callbacks(void (*end_callbacks)(void))
+{
+    other_work = end_callbacks;
+}
+
 void emp_focus_end_callbacks(void)
 {
+    if (other_work != NULL) {
+        other_work(); /* It can delete groups. */
+    }
     emp_focus_t **place = &first_focus;
     while (*place != NULL) {
         if ((*place)->is_deleted) {

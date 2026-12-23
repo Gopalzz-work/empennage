@@ -31,7 +31,6 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 - The text input has one line. A double click does not select a word, and Ctrl with an arrow key does not move by words.
 - The select finds an item by its first letters only while the list is open.
 - There is no screen reader support.
-- Do not open a dialog and delete its parent in the same callback of this parent. This case is not tested, and it can possibly crash. Use the screen as the parent.
 
 **Themes and motion**
 

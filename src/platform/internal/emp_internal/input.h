@@ -56,6 +56,11 @@ typedef bool (*emp_input_filter_fn_t)(emp_window_t *window, const emp_input_t *i
 /* Sets the filter of all windows. NULL removes it, and emp_stop also removes it. Only the devtools module calls it. */
 void emp_platform_set_input_filter(emp_input_filter_fn_t filter);
 
+/* Sets the function that runs after the callbacks of each input event and after each step of the event loop. No widget
+ * handles an event then, thus the function can add a callback to each widget, and delete each widget. emp_stop removes
+ * the function. Only the component module calls it. */
+void emp_platform_on_end_callbacks(void (*end_callbacks)(void));
+
 /* The LVGL group whose widgets receive the keyboard input of a display. Each window has its own group, and a component
  * adds its widget to the group of its display. Returns NULL if the display does not belong to a window. */
 lv_group_t *emp_display_focus_group(const lv_display_t *display);

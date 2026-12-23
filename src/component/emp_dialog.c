@@ -5,6 +5,7 @@
 
 #include <empennage/dialog.h>
 #include <empennage/display.h>
+#include <empennage/key.h>
 
 #include <emp_internal/log.h>
 
@@ -117,6 +118,61 @@ static void dismiss(lv_obj_t *dialog, void *data)
 {
     (void)data;
     select_index(dialog, EMP_NO_INDEX);
+}
+
+/* --- Scroll --- */
+
+/* The user scrolls the panel with the keyboard while the panel has the focus. LVGL skips a disabled widget when it moves
+ * the focus. Thus the panel is disabled while it shows all of its content. This state changes nothing that is visible. */
+static void update_scroll_stop(lv_event_t *event)
+{
+    lv_obj_t *panel = lv_event_get_current_target_obj(event);
+    const bool scrolls = lv_obj_get_scroll_top(panel) > 0 || lv_obj_get_scroll_bottom(panel) > 0;
+    lv_obj_set_state(panel, LV_STATE_DISABLED, !scrolls);
+}
+
+static void scroll_with_key(lv_event_t *event)
+{
+    lv_obj_t *panel = lv_event_get_current_target_obj(event);
+    const int32_t line = (int32_t)lroundf(40.0f * emp_display_scale(lv_obj_get_display(panel))); /* as in a browser */
+    const int32_t page = LV_MAX(lv_obj_get_content_height(panel) - line, line);
+    int32_t distance = 0; /* down */
+    switch (lv_event_get_key(event)) {
+    case LV_KEY_UP:
+        distance = -line;
+        break;
+    case LV_KEY_DOWN:
+        distance = line;
+        break;
+    case EMP_KEY_PAGE_UP:
+        distance = -page;
+        break;
+    case EMP_KEY_PAGE_DOWN:
+        distance = page;
+        break;
+    case LV_KEY_HOME:
+        distance = -lv_obj_get_scroll_top(panel);
+        break;
+    case LV_KEY_END:
+        distance = lv_obj_get_scroll_bottom(panel);
+        break;
+    default:
+        break;
+    }
+    lv_obj_scroll_by_bounded(panel, 0, -distance, LV_ANIM_OFF);
+}
+
+/* The panel is the first stop of Tab in the dialog. */
+static emp_result_t add_scroll_keys(lv_obj_t *panel)
+{
+    lv_obj_set_scroll_with_arrow(panel, false); /* LVGL has no page keys, and its steps are different. */
+    lv_obj_add_state(panel, LV_STATE_DISABLED);
+    if (lv_obj_add_event_cb(panel, update_scroll_stop, LV_EVENT_LAYOUT_CHANGED, NULL) == NULL ||
+        lv_obj_add_event_cb(panel, update_scroll_stop, LV_EVENT_SIZE_CHANGED, NULL) == NULL ||
+        lv_obj_add_event_cb(panel, scroll_with_key, LV_EVENT_KEY, NULL) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    return emp_component_join_focus(panel);
 }
 
 /* --- Content --- */
@@ -236,7 +292,8 @@ static emp_result_t add_buttons(lv_obj_t *panel, const emp_dialog_desc_t *desc)
 /* The panel scrolls if the window is too small. A click on it is not a click beside the dialog. */
 static emp_result_t add_panel(lv_obj_t *widget, const emp_dialog_desc_t *desc, lv_obj_t **panel)
 {
-    const emp_style_t *const styles[] = {&panel_style, &variant_styles[desc->variant], &size_styles[desc->size]};
+    const emp_style_t *const styles[] = {&emp_focus_ring, &panel_style, &variant_styles[desc->variant],
+                                         &size_styles[desc->size]};
     *panel = lv_obj_create(widget);
     if (*panel == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
@@ -244,8 +301,11 @@ static emp_result_t add_panel(lv_obj_t *widget, const emp_dialog_desc_t *desc, l
     lv_obj_remove_style_all(*panel);
     lv_obj_set_scroll_dir(*panel, LV_DIR_VER);
     lv_obj_set_click_focusable(*panel, false); /* The focus stays where it is. */
-    const emp_result_t result = emp_style_apply_part(*panel, LV_PART_SCROLLBAR, &scrollbar_style);
-    return result == EMP_OK ? emp_component_set_styles(*panel, &dialog_type, styles, 3, desc->style) : result;
+    emp_result_t result = emp_style_apply_part(*panel, LV_PART_SCROLLBAR, &scrollbar_style);
+    if (result == EMP_OK) {
+        result = emp_component_set_styles(*panel, &dialog_type, styles, 4, desc->style);
+    }
+    return result == EMP_OK ? add_scroll_keys(*panel) : result;
 }
 
 static emp_result_t check(const lv_obj_t *parent, const emp_dialog_desc_t *desc)

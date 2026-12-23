@@ -195,7 +195,8 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 
 - **Order:** the newest overlay of a window is above all others, and only it gets input. The app can delete the overlays in each order.
 - **Owner:** LVGL deletes the overlay together with its owner. If your component keeps a pointer to the overlay, set it to NULL in an `LV_EVENT_DELETE` callback of the overlay.
-- **Owner in its own event:** `emp_overlay_create` adds a callback to the owner. LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. If your component opens the overlay in its own event, use one of its children as the owner, and delete the overlay in `.release`. `emp_select_list.c` shows how.
+- **Owner in its own event:** a callback of the owner can open the overlay and delete the owner. The overlay then closes after this event, thus after `.release` of the owner. If the overlay uses the data of your component, delete the overlay in `.release`, as `emp_select.c` does.
+- **New callback in an event:** LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. If your component adds a callback to a widget of the app, do it when no widget handles an event. `end_callbacks` in `emp_overlay.c` shows how.
 - **Tab:** LVGL sends no `LV_EVENT_KEY` for Tab. To close an overlay with Tab, put the overlay itself into its Tab order and close it in `LV_EVENT_FOCUSED`. `emp_select_list.c` shows how.
 - **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
 - **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.

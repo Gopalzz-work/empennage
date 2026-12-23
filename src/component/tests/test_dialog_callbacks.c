@@ -137,6 +137,46 @@ static void check_parent(void)
     emp_check(open_dialogs() == 0U, "the app can clean the top layer");
 }
 
+/* The parent of the dialog handles the event in which the app opens the dialog and deletes the parent. */
+static void open_and_delete(lv_obj_t *button, void *user_data)
+{
+    app_t *app = user_data;
+    app->calls++;
+    for (int i = 0; i < 2; i++) {
+        emp_check(emp_dialog_create(button, &(emp_dialog_desc_t){.title = "Orphan"}) != NULL, "a dialog opens");
+    }
+    if (app->action == DELETE_PARENT) {
+        lv_obj_delete(button);
+        app->parent = emp_button_create(emp_test_screen(), &(emp_button_desc_t){.text = "New"});
+    }
+}
+
+static lv_obj_t *add_opener(app_t *app)
+{
+    lv_obj_t *button = emp_button_create(
+        emp_test_screen(), &(emp_button_desc_t){.text = "Open", .on_click = open_and_delete, .user_data = app});
+    lv_group_focus_obj(button);
+    return button;
+}
+
+static void check_parent_in_event(void)
+{
+    app_t app = {.action = DELETE_PARENT};
+    (void)add_opener(&app);
+    press(LV_KEY_ENTER, 0);
+    emp_check(app.calls == 1U && open_dialogs() == 0U && lv_obj_is_valid(app.parent),
+              "a dialog closes if its parent opens it and is deleted in the same event");
+    press(LV_KEY_NEXT, 0);
+    emp_check(lv_obj_has_state(app.parent, LV_STATE_FOCUS_KEY), "the UI has the keyboard again");
+    lv_obj_delete(app.parent);
+    app = (app_t){.action = CLOSE_DIALOG};
+    lv_obj_t *button = add_opener(&app);
+    press(LV_KEY_ENTER, 0);
+    emp_check(app.calls == 1U && open_dialogs() == 2U, "the dialogs stay open if the parent stays");
+    lv_obj_delete(button);
+    emp_check(open_dialogs() == 0U, "the dialogs close with their parent later");
+}
+
 static void close_on_focus(lv_event_t *event)
 {
     lv_obj_delete(lv_event_get_user_data(event));
@@ -294,6 +334,7 @@ int main(void)
         }
     }
     check_parent();
+    check_parent_in_event();
     check_focus_callback();
     check_nested();
     check_replace();

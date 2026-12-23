@@ -4,6 +4,7 @@
 
 #include <emp_internal/assert.h>
 #include <emp_internal/input.h>
+#include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 
 #include <stdbool.h>
@@ -12,7 +13,8 @@
 typedef struct overlay {
     struct overlay *older; /* the next one in the list of all windows */
     lv_obj_t *widget;
-    lv_obj_t *owner;
+    lv_obj_t *owner;          /* NULL: LVGL deleted it before the overlay had a callback for this event. */
+    lv_anim_t *mark;          /* It tells if LVGL deletes the owner before that time. See mark_owner. */
     lv_group_t *group;        /* NULL: the display has no keyboard of Empennage. */
     lv_group_t *window_group; /* the group of the UI below all overlays of the window */
     void (*on_dismiss)(lv_obj_t *overlay, void *data);
@@ -91,6 +93,8 @@ static emp_result_t return_keyboard(lv_display_t *display, const overlay_t *clos
                             : result;
 }
 
+/* --- Owner --- */
+
 /* Runs before the callbacks of the owner itself. The focus can return to the owner, and its data must exist then. */
 static void delete_with_owner(lv_event_t *event)
 {
@@ -98,12 +102,84 @@ static void delete_with_owner(lv_event_t *event)
     lv_obj_delete(overlay->widget);
 }
 
+/* LVGL deletes the animations of a widget together with it. */
+static void lose_owner(lv_anim_t *mark)
+{
+    overlay_t *overlay = lv_anim_get_user_data(mark);
+    overlay->mark = NULL;
+    overlay->owner = NULL;
+}
+
+/* LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. The
+ * owner can handle an event now. Thus it gets the callback later, in end_callbacks. Until then, it has an animation that
+ * changes nothing. */
+static bool mark_owner(overlay_t *overlay)
+{
+    lv_anim_t mark;
+    lv_anim_init(&mark);
+    lv_anim_set_var(&mark, overlay->owner);
+    lv_anim_set_duration(&mark, 60000); /* It does not end before end_callbacks. */
+    lv_anim_set_deleted_cb(&mark, lose_owner);
+    lv_anim_set_user_data(&mark, overlay);
+    overlay->mark = lv_anim_start(&mark);
+    return overlay->mark != NULL;
+}
+
+/* The owner can have more animations, thus the code deletes only the one with a different variable. */
+static void remove_mark(overlay_t *overlay)
+{
+    lv_anim_t *mark = overlay->mark;
+    if (mark != NULL) {
+        overlay->mark = NULL;
+        lv_anim_set_deleted_cb(mark, NULL);
+        lv_anim_set_var(mark, overlay);
+        (void)lv_anim_delete(overlay, NULL); /* It always finds the animation. */
+    }
+}
+
+static void watch_owner(overlay_t *overlay)
+{
+    const lv_event_code_t first = (lv_event_code_t)((unsigned int)LV_EVENT_DELETE | (unsigned int)LV_EVENT_PREPROCESS);
+    remove_mark(overlay);
+    if (lv_obj_add_event_cb(overlay->owner, delete_with_owner, first, overlay) == NULL) {
+        emp_log(EMP_LOG_ERROR, "There is no memory to close a dialog or a list together with its parent.");
+    }
+}
+
+static overlay_t *find_without_owner(void)
+{
+    overlay_t *overlay = newest;
+    while (overlay != NULL && overlay->owner != NULL) {
+        overlay = overlay->older;
+    }
+    return overlay;
+}
+
+/* No widget handles an event now. */
+static void end_callbacks(void)
+{
+    for (overlay_t *overlay = newest; overlay != NULL; overlay = overlay->older) {
+        if (overlay->mark != NULL) {
+            watch_owner(overlay);
+        }
+    }
+    /* A callback of the app for the deletion can delete more overlays, thus each round starts again. */
+    for (const overlay_t *lost = find_without_owner(); lost != NULL; lost = find_without_owner()) {
+        lv_obj_delete(lost->widget);
+    }
+}
+
+/* --- Delete --- */
+
 static void delete_overlay(lv_event_t *event)
 {
     overlay_t *overlay = lv_event_get_user_data(event);
     lv_display_t *display = lv_obj_get_display(overlay->widget);
     remove_from_list(overlay);
-    (void)lv_obj_remove_event_cb_with_user_data(overlay->owner, delete_with_owner, overlay); /* It can be missing. */
+    remove_mark(overlay);
+    if (overlay->owner != NULL) {
+        (void)lv_obj_remove_event_cb_with_user_data(overlay->owner, delete_with_owner, overlay); /* It can be missing. */
+    }
     /* A window that closes has no keyboard any more. An overlay below the newest one has no keyboard either. */
     if (overlay->group != NULL && emp_display_focus_group(display) == overlay->group) {
         const emp_result_t result = return_keyboard(display, overlay);
@@ -128,10 +204,8 @@ static void dismiss(lv_event_t *event)
 static bool add_events(overlay_t *overlay)
 {
     lv_obj_t *widget = overlay->widget;
-    const lv_event_code_t first = (lv_event_code_t)((unsigned int)LV_EVENT_DELETE | (unsigned int)LV_EVENT_PREPROCESS);
     return lv_obj_add_event_cb(widget, dismiss, LV_EVENT_CANCEL, overlay) != NULL &&
-           lv_obj_add_event_cb(widget, dismiss, LV_EVENT_CLICKED, overlay) != NULL &&
-           lv_obj_add_event_cb(overlay->owner, delete_with_owner, first, overlay) != NULL;
+           lv_obj_add_event_cb(widget, dismiss, LV_EVENT_CLICKED, overlay) != NULL && mark_owner(overlay);
 }
 
 /* Returns NULL if there is no memory. */
@@ -156,6 +230,7 @@ static overlay_t *make_overlay(lv_obj_t *owner)
     }
     overlay->older = newest;
     newest = overlay;
+    emp_platform_on_end_callbacks(end_callbacks);
     return overlay;
 }
 

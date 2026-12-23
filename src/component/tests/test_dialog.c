@@ -147,6 +147,66 @@ static void check_scroll(void)
     emp_check(emp_test_resize(800, 600) == EMP_OK, "the window has its old size");
 }
 
+/* Opens a dialog in a small window. Its panel must scroll to show the content. */
+static lv_obj_t *open_tall_dialog(uint32_t button_count)
+{
+    emp_check(emp_test_resize(320, 240) == EMP_OK, "the window is small");
+    lv_obj_t *dialog =
+        open_dialog(&(emp_dialog_desc_t){.title = "Long", .buttons = two_buttons, .button_count = button_count});
+    static const emp_style_t tall_style = {.w = EMP_FULL, .h = 200};
+    lv_obj_t *box = lv_obj_create(emp_dialog_content(dialog));
+    lv_obj_remove_style_all(box);
+    emp_check(emp_style_apply(box, &tall_style) == EMP_OK && emp_test_run(0) == EMP_OK, "the content is tall");
+    return dialog;
+}
+
+/* Returns the change of the scroll position. */
+static int32_t press_and_measure(lv_obj_t *panel, uint32_t key)
+{
+    const int32_t before = lv_obj_get_scroll_y(panel);
+    press(key, 0);
+    emp_check(emp_test_run(0) == EMP_OK, "the window draws");
+    return lv_obj_get_scroll_y(panel) - before;
+}
+
+/* As in a web browser, an area that scrolls is a stop of Tab. */
+static void check_keyboard_scroll(uint32_t button_count)
+{
+    lv_obj_t *dialog = open_tall_dialog(button_count);
+    lv_obj_t *panel = panel_of(dialog);
+    press(LV_KEY_NEXT, 0);
+    emp_check(lv_obj_has_state(panel, LV_STATE_FOCUS_KEY), "Tab goes first to the panel, and it shows the focus ring");
+    emp_check(press_and_measure(panel, LV_KEY_DOWN) == 40, "the arrow key scrolls down by 40 logical pixels");
+    emp_check(press_and_measure(panel, LV_KEY_UP) == -40, "the arrow key scrolls up");
+    emp_check(press_and_measure(panel, LV_KEY_UP) == 0, "the panel does not scroll above its start");
+    const int32_t page = press_and_measure(panel, EMP_KEY_PAGE_DOWN);
+    emp_check(page > 40 && page < lv_obj_get_height(panel), "a page is smaller than the height of the panel");
+    emp_check(press_and_measure(panel, EMP_KEY_PAGE_UP) == -page, "the page key scrolls up");
+    emp_check(press_and_measure(panel, LV_KEY_END) > page && lv_obj_get_scroll_bottom(panel) == 0,
+              "End shows the end of the content");
+    emp_check(press_and_measure(panel, LV_KEY_DOWN) == 0, "the panel does not scroll below its end");
+    emp_check(press_and_measure(panel, LV_KEY_HOME) < 0 && lv_obj_get_scroll_y(panel) == 0, "Home shows the start");
+    if (button_count > 0U) {
+        press(LV_KEY_NEXT, 0);
+        emp_check(lv_obj_has_state(find_component(panel, "Cancel"), LV_STATE_FOCUS_KEY), "Tab goes on to the button");
+        press(LV_KEY_PREV, 0);
+        emp_check(lv_obj_has_state(panel, LV_STATE_FOCUS_KEY), "Shift+Tab goes back to the panel");
+    }
+    close_dialog(dialog);
+    emp_check(emp_test_resize(800, 600) == EMP_OK, "the window has its old size");
+}
+
+static void check_no_scroll_stop(void)
+{
+    lv_obj_t *dialog = open_tall_dialog(2);
+    emp_check(emp_test_resize(800, 1200) == EMP_OK && emp_test_run(0) == EMP_OK, "the window is large");
+    press(LV_KEY_NEXT, 0);
+    emp_check(lv_obj_has_state(find_component(panel_of(dialog), "Cancel"), LV_STATE_FOCUS_KEY),
+              "a panel that shows all of its content is not a stop of Tab");
+    close_dialog(dialog);
+    emp_check(emp_test_resize(800, 600) == EMP_OK, "the window has its old size");
+}
+
 /* --- Theme --- */
 
 static bool has_text_color(const lv_obj_t *label, emp_color_t token)
@@ -222,6 +282,9 @@ int main(void)
     check_content();
     check_sizes();
     check_scroll();
+    check_keyboard_scroll(2);
+    check_keyboard_scroll(0);
+    check_no_scroll_stop();
     check_theme();
     check_errors();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

@@ -523,10 +523,7 @@ void emp_select_open(emp_select_t *select)
     if (select->overlay != NULL || select->item_count == 0U) {
         return;
     }
-    /* The overlay adds a callback to its owner. LVGL 9.6.1 reads released memory if a widget gets a new callback and is
-     * deleted in the same event of this widget. The app can delete the select in the event that opens the list, thus the
-     * owner is the arrow. */
-    lv_obj_t *overlay = emp_overlay_create(select->arrow != NULL ? select->arrow : select->widget);
+    lv_obj_t *overlay = emp_overlay_create(select->widget);
     emp_result_t result = overlay != NULL ? set_up(select, overlay) : EMP_ERROR_OUT_OF_MEMORY;
     if (result == EMP_OK) {
         /* The select loses the focus here. A callback of the app can delete it, and the result is then EMP_OK. */

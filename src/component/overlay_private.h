@@ -10,6 +10,7 @@
  * touch. It is above all older overlays of the window, and only the newest one gets input.
  * - Each overlay has its own focus group, thus Tab stays inside.
  * - An overlay belongs to its owner, a widget of the window. LVGL deletes the overlay together with its owner.
+ *   If an event of the owner opens the overlay and also deletes the owner, the overlay closes after this event.
  * - To close an overlay, delete it with lv_obj_delete. The overlay or the UI below it gets the keyboard again, and the
  *   focus returns to the widget that had it. The app can delete the overlays of a window in each order.
  * - The top layer has no text style. Set the font, the size and the color of the text in the overlay. */

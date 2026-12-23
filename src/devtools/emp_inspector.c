@@ -11,6 +11,7 @@
 #include <emp_internal/log.h>
 #include <empennage/devtools.h>
 #include <empennage/key.h>
+#include <empennage/post.h>
 #include <empennage/style.h>
 #include <empennage/window.h>
 
@@ -206,26 +207,33 @@ static lv_obj_t *add_label(lv_obj_t *parent, const emp_style_t *style)
     return style == NULL || emp_style_apply(label, style) == EMP_OK ? label : NULL;
 }
 
-static void close_overlay(void)
+/* The app gets the position of the mouse again. data is the window that had the overlay. NULL has no effect. */
+static void return_mouse(void *data)
 {
-    if (inspector.overlay.root == NULL) {
-        return;
+    emp_window_t *window = data;
+    if (window == NULL || emp_window_screen(window) == NULL) {
+        return; /* NULL screen: the window closed. */
     }
-    emp_window_t *window = inspector.window;
-    lv_display_t *display = lv_obj_get_display(inspector.overlay.root);
-    (void)lv_display_remove_event_cb_with_user_data(display, start_frame, NULL);
-    lv_obj_delete(inspector.overlay.root); /* It calls forget_overlay. */
-    if (!inspector.has_kept_mouse) {
-        return;
-    }
-    /* The app gets the position of the mouse again. */
-    inspector.has_kept_mouse = false;
     const bool is_inside = inspector.mouse_window == window;
     (void)emp_window_input(window, &(emp_input_t){
                                        .kind = is_inside ? EMP_INPUT_MOUSE_MOVE : EMP_INPUT_MOUSE_LEAVE,
                                        .x = inspector.mouse_x,
                                        .y = inspector.mouse_y,
                                    });
+}
+
+/* Returns the window for return_mouse, or NULL if the app knows the position of the mouse. */
+static emp_window_t *close_overlay(void)
+{
+    if (inspector.overlay.root == NULL) {
+        return NULL;
+    }
+    emp_window_t *window = inspector.has_kept_mouse ? inspector.window : NULL;
+    lv_display_t *display = lv_obj_get_display(inspector.overlay.root);
+    (void)lv_display_remove_event_cb_with_user_data(display, start_frame, NULL);
+    lv_obj_delete(inspector.overlay.root); /* It calls forget_overlay. */
+    inspector.has_kept_mouse = false;
+    return window;
 }
 
 static void open_overlay(emp_window_t *window)
@@ -255,7 +263,7 @@ static void open_overlay(emp_window_t *window)
     if (!is_complete || lv_obj_add_event_cb(overlay->box, draw_box, LV_EVENT_DRAW_MAIN, NULL) == NULL ||
         lv_display_add_event_cb(display, start_frame, LV_EVENT_REFR_START, NULL) == NULL) {
         emp_log(EMP_LOG_ERROR, "The inspector cannot open, because there is no memory.");
-        close_overlay();
+        (void)close_overlay(); /* A new overlay did not keep a movement. */
         return;
     }
     (void)memset(&shown_text, 0, sizeof(shown_text));
@@ -366,7 +374,7 @@ static lv_point_t to_point(float x, float y)
 static void toggle(emp_window_t *window)
 {
     const bool was_here = inspector.window == window;
-    close_overlay();
+    return_mouse(close_overlay());
     if (!was_here) {
         open_overlay(window);
     }
@@ -430,6 +438,7 @@ emp_result_t emp_inspector_start(uint32_t key)
     const emp_result_t result = emp_check_ui_call();
     if (result == EMP_OK) {
         inspector.key = key != 0U ? key : (uint32_t)EMP_KEY_F12;
+        inspector.mouse_window = NULL; /* An old position is not correct any more. */
         emp_platform_set_input_filter(filter_input);
     }
     return result;
@@ -440,8 +449,12 @@ emp_result_t emp_inspector_stop(void)
     const emp_result_t result = emp_check_ui_call();
     if (result == EMP_OK) {
         emp_platform_set_input_filter(NULL);
-        close_overlay();
-        inspector.mouse_window = NULL;
+        emp_window_t *window = close_overlay();
+        if (window != NULL) {
+            /* The caller can be a callback of a widget. LVGL 9.6.1 crashes if a device gets a new event while it handles
+             * one, thus the event waits. If the queue is full, the app gets the next movement. */
+            (void)emp_post(return_mouse, window);
+        }
     }
     return result;
 }

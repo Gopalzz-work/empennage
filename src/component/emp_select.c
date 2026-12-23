@@ -186,20 +186,12 @@ static emp_result_t add_events(lv_obj_t *widget, emp_select_t *select)
 
 /* --- Parts --- */
 
-/* An app can delete the children of a component, for example with lv_obj_clean. */
-static void forget_arrow(lv_event_t *event)
+static emp_result_t add_arrow(lv_obj_t *widget)
 {
-    emp_select_t *select = lv_event_get_user_data(event);
-    select->arrow = NULL;
-}
-
-static emp_result_t add_arrow(emp_select_t *select)
-{
-    lv_obj_t *arrow = lv_label_create(select->widget);
-    if (arrow == NULL || lv_obj_add_event_cb(arrow, forget_arrow, LV_EVENT_DELETE, select) == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY; /* The caller deletes the select with its children. */
+    lv_obj_t *arrow = lv_label_create(widget);
+    if (arrow == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
     }
-    select->arrow = arrow;
     lv_obj_remove_style_all(arrow);
     lv_label_set_text_static(arrow, arrow_text);
     return emp_style_apply(arrow, &muted_style);
@@ -210,9 +202,6 @@ static void release(void *data)
     emp_select_t *select = data;
     select->widget = NULL;
     emp_select_close(select);
-    if (select->arrow != NULL) {
-        (void)lv_obj_remove_event_cb(select->arrow, forget_arrow); /* It is always there. */
-    }
     emp_free(select->items);
     emp_free(select->texts);
     emp_free(select->placeholder);
@@ -334,7 +323,7 @@ static emp_result_t set_up(lv_obj_t *widget, const emp_select_desc_t *desc)
         result = show_item(select, select->selected);
     }
     if (result == EMP_OK) {
-        result = add_arrow(select);
+        result = add_arrow(widget);
     }
     return result == EMP_OK ? add_events(widget, select) : result;
 }
