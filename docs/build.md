@@ -26,6 +26,22 @@ The result is in `build/<configure preset>`.
 - To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
 - The first configure step examines the system for SDL3. With MinGW it can take more than 5 minutes. Keep the build folder.
 
+## Check the code rules
+
+Run this command before you push. It checks all rules that a tool can detect, on Windows and Linux:
+
+```sh
+cmake -P tools/code-rules/check.cmake
+```
+
+- It needs Clang, `clang-tidy` 18 or later and Ninja in `PATH`. On Ubuntu, install `clang`, `clang-tidy` and `ninja-build`. On Windows, install LLVM and Ninja, or use the MinGW-w64 packages.
+- It uses `EMP_DEPS_DIR` from the environment at its first run. The dependencies supply only headers, thus it does not build them.
+- It checks only changed files again. The result is in `build/code-rules`.
+
+`docs/code-rules.md` lists the rules and describes how to obey them.
+
+## Build options
+
 | Option | Meaning |
 | --- | --- |
 | `EMP_BUILD_TESTS` | Build the testkit and the tests |
@@ -129,4 +145,4 @@ Tests of the build are in `tests/`, and examples are in `examples/`.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. The job for the newest LVGL code can fail without a failure of the workflow.
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. The job for the newest LVGL code can fail without a failure of the workflow.
