@@ -331,7 +331,8 @@ static void check_steady_scroll(void)
         app.reads = 0;
         const uint64_t before = emp_test_allocation_count();
         lv_obj_scroll_to_y(body, 36 * 1000 * (i + 1), LV_ANIM_OFF);
-        const uint64_t scroll = emp_test_allocation_count() - before + allocations_of_frame();
+        emp_check(emp_test_run(0) == EMP_OK, "the app draws the scrolled rows");
+        const uint64_t scroll = emp_test_allocation_count() - before;
         (void)lv_obj_invalidate(body);
         const uint64_t redraw = allocations_of_frame();
         emp_check(app.reads >= 14U && redraw > 0U && scroll <= redraw,
