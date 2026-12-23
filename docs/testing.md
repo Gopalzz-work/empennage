@@ -52,6 +52,8 @@ ctest --preset linux-gcc-debug -L vulkan
 
 The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers. If one of them is missing, the tests fail. They are not skipped. On Ubuntu, install `mesa-vulkan-drivers` and `vulkan-validationlayers`. On Windows, install the driver of the GPU and the Vulkan SDK.
 
+With the address sanitizer, the leak check also sees the drivers. The `vulkan` job in `.github/workflows/ci.yml` has two environment variables that prevent false alarms.
+
 The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. This command shows the GPU, its driver and its features:
 
 ```sh

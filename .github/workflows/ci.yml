@@ -48,6 +48,11 @@ jobs:
     name: Vulkan with the Mesa software driver
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    env:
+      # Without this value, Vulkan loads all drivers of Mesa. The drivers for other GPUs have small memory leaks.
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+      # The leak check finds the owner of a memory block only if its library stays in memory.
+      VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash .github/install-linux-packages.sh
