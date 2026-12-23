@@ -69,6 +69,19 @@ void *emp_component_data(const lv_obj_t *widget, const emp_component_type_t *typ
 /* The result of a set function after emp_component_data returned NULL. */
 emp_result_t emp_component_data_error(void);
 
+/* One callback of a component */
+typedef struct emp_component_event {
+    lv_event_cb_t callback;
+    uint32_t code; /* a value of lv_event_code_t, also together with LV_EVENT_PREPROCESS */
+} emp_component_event_t;
+
+/* Adds the callbacks. For one event, LVGL calls them in the order of the list. data is the user data of each event. */
+emp_result_t emp_component_add_events(lv_obj_t *widget, const emp_component_event_t *events, size_t count, void *data);
+
+/* Removes the styles of the LVGL theme from a part of a component. The part does not scroll, and the mouse goes to the
+ * component. */
+void emp_component_make_part(lv_obj_t *part);
+
 /* Returns the user data of the first event with this callback, or NULL. LVGL has no other place for data, because the
  * user data of a widget belongs to the app. */
 void *emp_component_event_data(const lv_obj_t *widget, lv_event_cb_t callback);
@@ -83,6 +96,10 @@ char *emp_component_copy_text(const char *text);
  * emp_component_data. The text is a child of the widget and inherits its text fields. For NULL or an empty text, there is
  * no child, thus it uses no space. The function copies the text. */
 emp_result_t emp_component_set_text(lv_obj_t *widget, emp_component_t *component, const char *text);
+
+/* Adds a label for a text that is not the visible text of the component, for example the text of a dialog. style can be
+ * NULL. */
+emp_result_t emp_component_add_label(lv_obj_t *parent, const char *text, const emp_style_t *style);
 
 /* LVGL deletes the widget with its label. The label must not write into the data after this call. Only
  * emp_component.c calls it. */

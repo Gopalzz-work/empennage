@@ -8,6 +8,7 @@
 #include "select_private.h"
 
 #include <emp_internal/log.h>
+#include <emp_internal/style.h>
 #include <empennage/display.h>
 #include <empennage/key.h>
 
@@ -416,10 +417,8 @@ static emp_result_t add_row(emp_select_t *select, lv_obj_t *body)
         lv_obj_add_event_cb(row, click_row, LV_EVENT_CLICKED, select) == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    emp_result_t result = emp_style_apply(row, &row_style);
-    if (result == EMP_OK) {
-        result = emp_style_apply(row, &row_sizes[select->size]);
-    }
+    const emp_style_t *const styles[] = {&row_style, &row_sizes[select->size]};
+    emp_result_t result = emp_style_apply_list(row, styles, 2);
     if (result == EMP_OK) {
         result = add_label(row, &mark_style);
     }

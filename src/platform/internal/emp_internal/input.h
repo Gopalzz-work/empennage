@@ -19,7 +19,7 @@ typedef enum emp_input_kind {
     EMP_INPUT_KEY,          /* key, modifiers, pressed. For keys that make no text. */
     EMP_INPUT_TEXT,         /* text */
     EMP_INPUT_SIZE,         /* x, y: the new size of the display */
-    EMP_INPUT_SCALE,        /* x: the new display scale */
+    EMP_INPUT_SCALE,        /* scale: the new display scale */
     EMP_INPUT_CLOSE,        /* The user wants to close the window. */
     EMP_INPUT_TOUCH_CANCEL, /* contact. The system took the finger away, thus the touch is not a click. */
     EMP_INPUT_PIXEL_ORDER   /* pixel_order: the order of the monitor that shows the window now */
@@ -32,6 +32,7 @@ typedef struct emp_input {
     bool pressed;
     float x;
     float y;
+    float scale;
     uint64_t contact;   /* identifies one finger */
     uint32_t key;       /* a value of lv_key_t or emp_key_t */
     uint32_t modifiers; /* flags of emp_modifier_t */
@@ -42,6 +43,10 @@ typedef struct emp_input {
 
 /* Sends one input event to the widgets of the window. The callbacks of the widgets run before the function returns. */
 emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input);
+
+/* Rounds a position down to a full display pixel from -30000 to 30000. It accepts each value, also infinity and "not a
+ * number". */
+int32_t emp_input_coordinate(float value);
 
 /* Sees an input event before the app. Returns true to keep the event from the app. The filter receives only the events of
  * the pointer, the wheel, a finger, a key and a text. The app always gets the size, the scale, the request to close the

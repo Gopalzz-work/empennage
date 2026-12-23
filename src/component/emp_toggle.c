@@ -85,14 +85,6 @@ void emp_toggle_release(void *data)
     }
 }
 
-/* The parts are not clickable, thus the full component reacts to the mouse. */
-static void make_plain(lv_obj_t *part)
-{
-    lv_obj_remove_style_all(part);
-    lv_obj_set_clickable(part, false);
-    lv_obj_set_scrollable(part, false);
-}
-
 /* A style that is NULL has no effect. count is at most 4. */
 static emp_result_t apply_styles(lv_obj_t *part, const emp_style_t *const *styles, size_t count)
 {
@@ -114,7 +106,7 @@ static emp_result_t add_mark(lv_obj_t *box, const emp_indicator_t *look, const e
     if (mark == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    make_plain(mark);
+    emp_component_make_part(mark);
     if (look->mark_text != NULL) {
         lv_label_set_text_static(mark, look->mark_text);
     }
@@ -132,7 +124,7 @@ static emp_result_t add_indicator(lv_obj_t *widget, emp_toggle_t *toggle, bool o
         return EMP_ERROR_OUT_OF_MEMORY; /* The caller deletes the widget with its children. */
     }
     *indicator = box;
-    make_plain(box);
+    emp_component_make_part(box);
     lv_obj_set_state_trickle(box, true); /* The mark also shows the states. */
     const emp_style_t *const styles[] = {parts->box, &look->box_sizes[desc->size], desc->box_style,
                                          on ? desc->on_box_style : NULL};

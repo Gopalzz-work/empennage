@@ -157,6 +157,10 @@ bool emp_style_block_applies(const emp_sheet_key_t *key, lv_state_t states, emp_
 /* Joins the blocks of all styles in the key for one combination of states. */
 void emp_style_join(const emp_sheet_key_t *key, lv_state_t states, emp_style_values_t *values);
 
+/* Returns the block that LVGL uses for these states: the one with the highest number that has the property.
+ * LV_STYLE_PROP_INV selects a block for each property, and the result is then never NULL. */
+emp_sheet_block_t *emp_sheet_find_block(const emp_sheet_t *sheet, lv_state_t states, lv_style_prop_t property);
+
 /* --- emp_style_refresh.c --- */
 
 /* Returns the states that change the layout or the draw size. LVGL does not always refresh the widget for them, thus it

@@ -217,9 +217,7 @@ static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_
     if (*part == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    lv_obj_remove_style_all(*part);
-    lv_obj_set_scrollable(*part, false);
-    lv_obj_set_clickable(*part, false);
+    emp_component_make_part(*part);
     lv_obj_set_overflow_visible(*part, true);
     if (lv_obj_add_event_cb(*part, add_ring_space, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL) == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
@@ -230,16 +228,7 @@ static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_
 
 static emp_result_t add_label(lv_obj_t *parent, const char *text, const emp_style_t *style)
 {
-    if (text == NULL || text[0] == '\0') {
-        return EMP_OK;
-    }
-    lv_obj_t *label = lv_label_create(parent);
-    if (label == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
-    lv_obj_remove_style_all(label);
-    lv_label_set_text(label, text);
-    return lv_label_get_text(label) != NULL ? emp_style_apply(label, style) : EMP_ERROR_OUT_OF_MEMORY;
+    return text != NULL && text[0] != '\0' ? emp_component_add_label(parent, text, style) : EMP_OK;
 }
 
 static emp_result_t add_header(lv_obj_t *panel, const emp_dialog_desc_t *desc)

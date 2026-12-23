@@ -9,16 +9,17 @@ typedef struct row {
     const char *name;
 } row_t;
 
-static const row_t frame_rows[] = {
-    {"frame", "Frame"},
-    {"cpu", "CPU, UI thread"},
-    {"change", "  calls of the app, styles"},
-    {"timers", "  events and transitions"},
-    {"layout", "  layout"},
-    {"draw", "  record the frame"},
-    {"driver", "  Vulkan driver"},
-    {"threads", "CPU, all threads"},
-    {"gpu", "GPU"},
+/* The names of frame_part_keys */
+static const char *const frame_names[PART_COUNT] = {
+    [PART_FRAME] = "Frame",
+    [PART_CPU] = "CPU, UI thread",
+    [PART_CHANGE] = "  calls of the app, styles",
+    [PART_TIMERS] = "  events and transitions",
+    [PART_LAYOUT] = "  layout",
+    [PART_DRAW] = "  record the frame",
+    [PART_DRIVER] = "  Vulkan driver",
+    [PART_THREADS] = "CPU, all threads",
+    [PART_GPU] = "GPU",
 };
 
 static const row_t startup_rows[] = {
@@ -75,7 +76,7 @@ static void write_frame_rate(FILE *file, const results_t *results, const char *g
 {
     (void)fprintf(file, "%-27s", "Frames in one second");
     for (size_t i = 0; i < SCENE_COUNT; i++) {
-        const summary_t *frame = find(results, i, group, "frame");
+        const summary_t *frame = find(results, i, group, frame_part_keys[PART_FRAME]);
         if (frame == NULL || frame->median <= 0.0 || frame->percentile99 <= 0.0) {
             (void)fprintf(file, " | %31s", "not available");
         } else {
@@ -95,12 +96,14 @@ void report_write(FILE *file, const results_t *results)
     for (size_t i = 0; i < CASE_COUNT; i++) {
         const benchmark_case_t *used_case = &benchmark_cases[i];
         write_head(file, used_case->name, "ms");
-        if (!used_case->draws) {
-            write_row(file, results, used_case->key, &frame_rows[PART_CPU]);
-            continue;
+        if (used_case->draws) {
+            write_frame_rate(file, results, used_case->key);
         }
-        write_frame_rate(file, results, used_case->key);
-        write_table(file, results, used_case->key, frame_rows, PART_COUNT);
+        for (int part = 0; part < PART_COUNT; part++) {
+            if (used_case->draws || part == PART_CPU) {
+                write_row(file, results, used_case->key, &(row_t){frame_part_keys[part], frame_names[part]});
+            }
+        }
     }
     write_head(file, "Startup", "ms");
     write_table(file, results, "startup", startup_rows, sizeof(startup_rows) / sizeof(startup_rows[0]));

@@ -169,7 +169,7 @@ void emp_sdl_follow_scale(emp_window_t *window)
 {
     const float scale = emp_sdl_window_scale(window->system_window);
     if (scale != emp_display_scale(window->display)) {
-        const emp_input_t input = {.kind = EMP_INPUT_SCALE, .x = scale};
+        const emp_input_t input = {.kind = EMP_INPUT_SCALE, .scale = scale};
         const emp_result_t result = emp_window_input(window, &input);
         if (result != EMP_OK) {
             emp_log(EMP_LOG_WARNING, "A window ignored its new scale: %s.", emp_result_text(result));

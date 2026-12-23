@@ -259,9 +259,7 @@ emp_result_t emp_text_view_create(lv_obj_t *widget, text_input_t *input)
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     input->view = view;
-    lv_obj_remove_style_all(view);
-    lv_obj_set_clickable(view, false);
-    lv_obj_set_scrollable(view, false);
+    emp_component_make_part(view);
     if (lv_obj_add_event_cb(view, draw, LV_EVENT_DRAW_MAIN, input) == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }

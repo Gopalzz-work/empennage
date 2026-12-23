@@ -167,21 +167,14 @@ static void change_state(lv_event_t *event)
 
 static emp_result_t add_events(lv_obj_t *widget, emp_select_t *select)
 {
-    static const struct {
-        lv_event_cb_t callback;
-        lv_event_code_t code;
-    } events[] = {
+    static const emp_component_event_t events[] = {
         {handle_key, LV_EVENT_KEY},
         {change_state, LV_EVENT_STATE_CHANGED},
         {apply_choice, LV_EVENT_READY},
         {report_choice, LV_EVENT_READY}, /* after apply_choice */
     };
-    for (size_t i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
-        if (lv_obj_add_event_cb(widget, events[i].callback, events[i].code, select) == NULL) {
-            return EMP_ERROR_OUT_OF_MEMORY;
-        }
-    }
-    return emp_component_on_click(widget, click, select);
+    const emp_result_t result = emp_component_add_events(widget, events, sizeof(events) / sizeof(events[0]), select);
+    return result == EMP_OK ? emp_component_on_click(widget, click, select) : result;
 }
 
 /* --- Parts --- */

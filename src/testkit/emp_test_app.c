@@ -221,7 +221,7 @@ emp_result_t emp_test_set_scale(float scale)
     const float old_scale = emp_display_scale(display);
     const float width = roundf((float)lv_display_get_horizontal_resolution(display) / old_scale);
     const float height = roundf((float)lv_display_get_vertical_resolution(display) / old_scale);
-    const emp_result_t result = emp_test_send(&(emp_input_t){.kind = EMP_INPUT_SCALE, .x = scale});
+    const emp_result_t result = emp_test_send(&(emp_input_t){.kind = EMP_INPUT_SCALE, .scale = scale});
     return result == EMP_OK ? send_size(width, height, scale) : result;
 }
 

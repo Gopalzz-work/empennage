@@ -191,9 +191,7 @@ static emp_result_t add_part(emp_table_t *table, lv_obj_t **part, const emp_styl
         return EMP_ERROR_OUT_OF_MEMORY; /* The caller deletes the table with its children. */
     }
     *part = widget;
-    lv_obj_remove_style_all(widget);
-    lv_obj_set_clickable(widget, false);
-    lv_obj_set_scrollable(widget, false);
+    emp_component_make_part(widget);
     return emp_style_apply(widget, style);
 }
 

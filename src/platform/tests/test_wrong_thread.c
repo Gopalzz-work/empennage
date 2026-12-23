@@ -250,7 +250,7 @@ int main(void)
     widget = lv_label_create(emp_window_screen(window));
     emp_check(emp_style_apply(widget, &style) == EMP_OK, "the UI thread can call the functions");
     emp_check(assertion_count == 0U, "a correct call causes no assertion");
-    emp_check(emp_window_input(window, &(emp_input_t){.kind = EMP_INPUT_SCALE, .x = 2.0f}) == EMP_OK,
+    emp_check(emp_window_input(window, &(emp_input_t){.kind = EMP_INPUT_SCALE, .scale = 2.0f}) == EMP_OK,
               "the window has a display scale");
     display = lv_obj_get_display(widget);
     emp_check(emp_accessibility_set(widget, EMP_ROLE_TEXT, "text") == EMP_OK, "the widget has a role and a name");

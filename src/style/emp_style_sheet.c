@@ -117,3 +117,19 @@ void emp_sheet_release(emp_sheet_t *sheet)
     emp_free(sheet->blocks);
     emp_free(sheet);
 }
+
+emp_sheet_block_t *emp_sheet_find_block(const emp_sheet_t *sheet, lv_state_t states, lv_style_prop_t property)
+{
+    emp_sheet_block_t *found = NULL;
+    for (size_t i = 0; i < sheet->block_count; i++) {
+        emp_sheet_block_t *block = &sheet->blocks[i];
+        lv_style_value_t value;
+        const bool applies = ((unsigned int)block->states & ~(unsigned int)states) == 0U;
+        const bool has_property = property == LV_STYLE_PROP_INV ||
+                                  lv_style_get_prop(&block->style, property, &value) == LV_STYLE_RES_FOUND;
+        if (applies && has_property && (found == NULL || block->states > found->states)) {
+            found = block;
+        }
+    }
+    return found;
+}

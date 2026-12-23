@@ -115,6 +115,23 @@ lv_obj_t *emp_component_create(const emp_component_type_t *type, lv_obj_t *paren
     return widget;
 }
 
+emp_result_t emp_component_add_events(lv_obj_t *widget, const emp_component_event_t *events, size_t count, void *data)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (lv_obj_add_event_cb(widget, events[i].callback, (lv_event_code_t)events[i].code, data) == NULL) {
+            return EMP_ERROR_OUT_OF_MEMORY;
+        }
+    }
+    return EMP_OK;
+}
+
+void emp_component_make_part(lv_obj_t *part)
+{
+    lv_obj_remove_style_all(part);
+    lv_obj_set_scrollable(part, false);
+    lv_obj_set_clickable(part, false);
+}
+
 static emp_result_t finish(lv_obj_t *widget, const emp_component_desc_t *desc)
 {
     emp_component_t *component = emp_component_event_data(widget, delete_component);

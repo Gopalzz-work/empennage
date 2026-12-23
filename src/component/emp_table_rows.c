@@ -122,24 +122,19 @@ static emp_result_t add_mark(lv_obj_t *row)
     if (mark == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    lv_obj_remove_style_all(mark);
-    lv_obj_set_clickable(mark, false);
-    lv_obj_set_scrollable(mark, false);
+    emp_component_make_part(mark);
     lv_obj_set_hidden(mark, true);
     return emp_style_apply(mark, &mark_style);
 }
 
 static emp_result_t set_up_row(emp_table_t *table, lv_obj_t *row)
 {
-    static const struct {
-        lv_event_code_t code;
-        lv_event_cb_t callback;
-    } events[] = {
-        {LV_EVENT_GET_SELF_SIZE, emp_table_report_line},
-        {LV_EVENT_SIZE_CHANGED, change_row_size},
-        {LV_EVENT_DRAW_POST, draw_row}, /* after the mark */
-        {LV_EVENT_PRESSED, press_row},
-        {LV_EVENT_CLICKED, click_row},
+    static const emp_component_event_t events[] = {
+        {emp_table_report_line, LV_EVENT_GET_SELF_SIZE},
+        {change_row_size, LV_EVENT_SIZE_CHANGED},
+        {draw_row, LV_EVENT_DRAW_POST}, /* after the mark */
+        {press_row, LV_EVENT_PRESSED},
+        {click_row, LV_EVENT_CLICKED},
     };
     lv_obj_remove_style_all(row);
     lv_obj_set_scrollable(row, false);
@@ -147,13 +142,12 @@ static emp_result_t set_up_row(emp_table_t *table, lv_obj_t *row)
     lv_obj_set_press_lock(row, false);
     lv_obj_set_state_trickle(row, true); /* The mark shows the states of the row. */
     lv_obj_set_hidden(row, true);
-    for (size_t i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
-        if (lv_obj_add_event_cb(row, events[i].callback, events[i].code, table) == NULL) {
-            return EMP_ERROR_OUT_OF_MEMORY;
-        }
+    emp_result_t result = emp_component_add_events(row, events, sizeof(events) / sizeof(events[0]), table);
+    if (result != EMP_OK) {
+        return result;
     }
     const emp_style_t *const styles[] = {&row_style, &emp_table_line_sizes[table->size]};
-    const emp_result_t result = emp_style_apply_list(row, styles, 2);
+    result = emp_style_apply_list(row, styles, 2);
     return result == EMP_OK ? add_mark(row) : result;
 }
 

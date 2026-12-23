@@ -433,24 +433,12 @@ static void write_overlay(run_t *run)
     add_overlay(run);
 }
 
-static const emp_sheet_block_t *find_block(const emp_sheet_t *sheet, lv_state_t state)
-{
-    const emp_sheet_block_t *result = &sheet->blocks[0]; /* the block without states */
-    for (size_t i = 1; i < sheet->block_count; i++) {
-        const emp_sheet_block_t *block = &sheet->blocks[i];
-        if (((unsigned int)block->states & ~(unsigned int)state) == 0U && block->states > result->states) {
-            result = block;
-        }
-    }
-    return result;
-}
-
 void emp_transition_change_state(lv_obj_t *widget, lv_part_t part, const emp_sheet_t *sheet, lv_state_t old_state)
 {
     run_t *run = find_run(widget, part);
-    const emp_sheet_block_t *block = find_block(sheet, lv_obj_get_state(widget));
+    const emp_sheet_block_t *block = emp_sheet_find_block(sheet, lv_obj_get_state(widget), LV_STYLE_PROP_INV);
     const bool can_run = block->motion.transition != EMP_TRANSITION_NONE && !emp_motion_is_reduced();
-    if (run == NULL && (!can_run || block == find_block(sheet, old_state))) {
+    if (run == NULL && (!can_run || block == emp_sheet_find_block(sheet, old_state, LV_STYLE_PROP_INV))) {
         return;
     }
     bool changed[PROPERTY_COUNT] = {false};

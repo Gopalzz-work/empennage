@@ -41,8 +41,7 @@ static void read_pointer(lv_indev_t *device, lv_indev_data_t *data)
     data->state = pointer->pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }
 
-/* Also accepts infinity and "not a number". */
-static int32_t to_coordinate(float value)
+int32_t emp_input_coordinate(float value)
 {
     if (!(value > (float)OUTSIDE)) {
         return OUTSIDE;
@@ -52,7 +51,7 @@ static int32_t to_coordinate(float value)
 
 static void send_pointer(emp_pointer_t *pointer, float x, float y, bool pressed)
 {
-    pointer->position = (lv_point_t){.x = to_coordinate(x), .y = to_coordinate(y)};
+    pointer->position = (lv_point_t){.x = emp_input_coordinate(x), .y = emp_input_coordinate(y)};
     pointer->pressed = pressed;
     lv_indev_read(pointer->device);
 }
@@ -455,9 +454,9 @@ static emp_result_t handle_input(emp_window_t *window, const emp_input_t *input)
         type_text(window, input->text);
         return EMP_OK;
     case EMP_INPUT_SIZE:
-        return emp_window_resized(window, to_coordinate(input->x), to_coordinate(input->y));
+        return emp_window_resized(window, emp_input_coordinate(input->x), emp_input_coordinate(input->y));
     case EMP_INPUT_SCALE:
-        return emp_display_set_scale(window->display, input->x);
+        return emp_display_set_scale(window->display, input->scale);
     case EMP_INPUT_PIXEL_ORDER:
         return emp_window_set_pixel_order(window, input->pixel_order);
     case EMP_INPUT_CLOSE:

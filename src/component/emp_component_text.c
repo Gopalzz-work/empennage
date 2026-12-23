@@ -72,3 +72,17 @@ emp_result_t emp_component_set_text(lv_obj_t *widget, emp_component_t *component
     emp_free(copy);
     return result;
 }
+
+emp_result_t emp_component_add_label(lv_obj_t *parent, const char *text, const emp_style_t *style)
+{
+    lv_obj_t *label = lv_label_create(parent);
+    if (label == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    lv_obj_remove_style_all(label);
+    lv_label_set_text(label, text);
+    if (lv_label_get_text(label) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    return style != NULL ? emp_style_apply(label, style) : EMP_OK;
+}

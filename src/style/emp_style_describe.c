@@ -188,24 +188,6 @@ static bool is_same_value(lv_style_value_t first, lv_style_value_t second)
     return memcmp(&first, &second, sizeof(first)) == 0;
 }
 
-/* Returns the block that LVGL uses for these states: the one with the highest number that has the property.
- * LV_STYLE_PROP_INV selects a block for each property. */
-static emp_sheet_block_t *find_block(const emp_sheet_t *sheet, lv_state_t states, lv_style_prop_t property)
-{
-    emp_sheet_block_t *found = NULL;
-    for (size_t i = 0; i < sheet->block_count; i++) {
-        emp_sheet_block_t *block = &sheet->blocks[i];
-        lv_style_value_t value;
-        const bool applies = ((unsigned int)block->states & ~(unsigned int)states) == 0U;
-        const bool has_property = property == LV_STYLE_PROP_INV ||
-                                  lv_style_get_prop(&block->style, property, &value) == LV_STYLE_RES_FOUND;
-        if (applies && has_property && (found == NULL || block->states > found->states)) {
-            found = block;
-        }
-    }
-    return found;
-}
-
 /* Returns true if this LVGL style supplies the property that the reader has. The style has the property. */
 static bool is_supplied_by(const lv_obj_t *reader, lv_part_t part, lv_style_prop_t property, lv_style_t *style)
 {
@@ -243,7 +225,7 @@ static bool find_on_part(const lv_obj_t *reader, lv_part_t reader_part, lv_style
                          lv_style_value_t final, lv_obj_t *widget, lv_part_t part, supplier_t *supplier)
 {
     const emp_sheet_t *sheet = emp_style_sheet_of(widget, part);
-    emp_sheet_block_t *block = sheet != NULL ? find_block(sheet, lv_obj_get_state(widget), property) : NULL;
+    emp_sheet_block_t *block = sheet != NULL ? emp_sheet_find_block(sheet, lv_obj_get_state(widget), property) : NULL;
     if (block != NULL && is_supplied_by(reader, reader_part, property, &block->style)) {
         *supplier = (supplier_t){.source = EMP_SOURCE_STYLE, .widget = widget, .sheet = sheet, .block = block};
         return true;
@@ -455,7 +437,7 @@ static bool use_own_sheet(const context_t *context, supplier_t *supplier)
         return false;
     }
     *supplier = (supplier_t){.source = EMP_SOURCE_STYLE, .widget = context->widget, .sheet = sheet,
-                             .block = find_block(sheet, lv_obj_get_state(context->widget), LV_STYLE_PROP_INV)};
+                             .block = emp_sheet_find_block(sheet, lv_obj_get_state(context->widget), LV_STYLE_PROP_INV)};
     return supplier->block != NULL;
 }
 

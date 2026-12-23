@@ -258,28 +258,19 @@ static void press_key(lv_event_t *event)
     change(lv_event_get_current_target_obj(event), slider, fmax(0.0, fmin(index, slider->range.count)));
 }
 
-typedef struct handler {
-    lv_event_cb_t callback;
-    lv_event_code_t code;
-} handler_t;
-
 static emp_result_t add_handlers(lv_obj_t *widget, slider_t *slider)
 {
-    /* For one event, LVGL calls the callbacks in this order. */
-    static const handler_t handlers[] = {
+    static const emp_component_event_t handlers[] = {
         {draw, LV_EVENT_DRAW_MAIN},       {find_draw_size, LV_EVENT_REFR_EXT_DRAW_SIZE},
         {drag, LV_EVENT_PRESSED},         {drag, LV_EVENT_PRESSING},
         {drag, LV_EVENT_RELEASED},        {press_key, LV_EVENT_KEY},
         {commit, LV_EVENT_RELEASED},      {commit, LV_EVENT_PRESS_LOST},
         {commit, LV_EVENT_KEY},
     };
-    for (size_t i = 0; i < sizeof(handlers) / sizeof(handlers[0]); i++) {
-        if (lv_obj_add_event_cb(widget, handlers[i].callback, handlers[i].code, slider) == NULL) {
-            return EMP_ERROR_OUT_OF_MEMORY;
-        }
-    }
+    const emp_result_t result =
+        emp_component_add_events(widget, handlers, sizeof(handlers) / sizeof(handlers[0]), slider);
     lv_obj_refresh_ext_draw_size(widget);
-    return EMP_OK;
+    return result;
 }
 
 /* --- Create --- */

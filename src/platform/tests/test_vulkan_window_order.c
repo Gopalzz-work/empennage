@@ -92,7 +92,7 @@ static void close_item(item_t *item)
 static void change_scale(const item_t *item)
 {
     static const float scales[] = {1.0F, 1.25F, 1.5F, 2.0F};
-    const emp_input_t input = {.kind = EMP_INPUT_SCALE, .x = scales[random_number(4)]};
+    const emp_input_t input = {.kind = EMP_INPUT_SCALE, .scale = scales[random_number(4)]};
     emp_check(emp_window_input(item->view.window, &input) == EMP_OK, "a window changes its scale");
 }
 

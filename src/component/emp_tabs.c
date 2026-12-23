@@ -384,9 +384,7 @@ static emp_result_t add_part(lv_obj_t *parent, tabs_t *tabs, lv_obj_t **place)
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     *place = part;
-    lv_obj_remove_style_all(part);
-    lv_obj_set_clickable(part, false);
-    lv_obj_set_scrollable(part, false);
+    emp_component_make_part(part);
     return EMP_OK;
 }
 
@@ -409,17 +407,6 @@ static emp_result_t add_list(tabs_t *tabs)
                        lv_obj_add_event_cb(list, change_list_state, LV_EVENT_STATE_CHANGED, tabs) != NULL &&
                        lv_obj_add_event_cb(list, press_key, LV_EVENT_KEY, tabs) != NULL;
     return added ? emp_component_on_click(list, click_list, tabs) : EMP_ERROR_OUT_OF_MEMORY;
-}
-
-static emp_result_t add_label(lv_obj_t *button, const char *text)
-{
-    lv_obj_t *label = lv_label_create(button);
-    if (label == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
-    lv_obj_remove_style_all(label);
-    lv_label_set_text(label, text != NULL ? text : "");
-    return lv_label_get_text(label) != NULL ? EMP_OK : EMP_ERROR_OUT_OF_MEMORY;
 }
 
 static emp_result_t apply_button_styles(const tabs_t *tabs, uint32_t index, const emp_tabs_desc_t *desc)
@@ -453,7 +440,7 @@ static emp_result_t add_button(tabs_t *tabs, uint32_t index, const char *text, c
     lv_obj_set_click_focusable(button, false);
     result = apply_button_styles(tabs, index, desc);
     if (result == EMP_OK) {
-        result = add_label(button, text);
+        result = emp_component_add_label(button, text != NULL ? text : "", NULL);
     }
     if (result == EMP_OK && lv_obj_add_event_cb(button, press_tab, LV_EVENT_PRESSED, tabs) == NULL) {
         result = EMP_ERROR_OUT_OF_MEMORY;

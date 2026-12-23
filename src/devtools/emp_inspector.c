@@ -15,7 +15,6 @@
 #include <empennage/style.h>
 #include <empennage/window.h>
 
-#include <math.h>
 #include <string.h>
 
 typedef struct overlay {
@@ -356,19 +355,9 @@ static void select_at(lv_point_t point)
 
 /* --- Input --- */
 
-/* Also accepts infinity and "not a number". */
-static int32_t to_coordinate(float value)
-{
-    const float limit = 30000.0f;
-    if (!(value > -limit)) {
-        return (int32_t)-limit;
-    }
-    return value < limit ? (int32_t)floorf(value) : (int32_t)limit;
-}
-
 static lv_point_t to_point(float x, float y)
 {
-    return (lv_point_t){.x = to_coordinate(x), .y = to_coordinate(y)};
+    return (lv_point_t){.x = emp_input_coordinate(x), .y = emp_input_coordinate(y)};
 }
 
 static void toggle(emp_window_t *window)

@@ -274,24 +274,16 @@ static void handle_focus(lv_event_t *event)
 
 static emp_result_t add_events(lv_obj_t *widget, text_input_t *input)
 {
-    static const struct {
-        lv_event_cb_t callback;
-        uint32_t code;
-    } events[] = {
+    static const emp_component_event_t events[] = {
         {handle_key, (uint32_t)LV_EVENT_KEY | (uint32_t)LV_EVENT_PREPROCESS},
         {handle_press, LV_EVENT_PRESSED},
         {handle_press, LV_EVENT_PRESSING},
         {handle_focus, LV_EVENT_FOCUSED},
         {handle_focus, LV_EVENT_DEFOCUSED},
     };
-    for (size_t i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
-        if (lv_obj_add_event_cb(widget, events[i].callback, (lv_event_code_t)events[i].code, input) == NULL) {
-            return EMP_ERROR_OUT_OF_MEMORY;
-        }
-    }
     /* A drag selects text. It does not scroll a parent. */
     lv_obj_set_scroll_chain(widget, false);
-    return EMP_OK;
+    return emp_component_add_events(widget, events, sizeof(events) / sizeof(events[0]), input);
 }
 
 /* --- Create --- */
