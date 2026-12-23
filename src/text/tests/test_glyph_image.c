@@ -74,6 +74,29 @@ static void check_coverage(const lv_font_t *font, uint32_t letter)
     emp_check(sums[1] == sums[2], "both orders have the same coverage");
 }
 
+/* In each row, the three color parts must have the same sum. Otherwise the user sees a color at a black letter. Inter
+ * draws these letters with shapes that overlap, which is a difficult case. */
+static void check_color_balance(void)
+{
+    static const char letters[] = "4AKQXZfkltx{+";
+    static const int32_t sizes[] = {12, 14, 16, 20, 24};
+    int64_t largest = 0;
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]) * (sizeof(letters) - 1U); i++) {
+        const lv_font_t *font = get_font("Inter", 400, sizes[i / (sizeof(letters) - 1U)]);
+        const uint32_t glyph = get_glyph_number(font, (uint8_t)letters[i % (sizeof(letters) - 1U)]);
+        emp_glyph_image_t image = {0};
+        emp_check(emp_text_glyph_image(font, glyph, EMP_GLYPH_SUBPIXEL_RGB, &image) == EMP_OK, "the image exists");
+        for (size_t row = 0; row < image.height; row++) {
+            int64_t sums[3] = {0};
+            for (size_t x = 0; x < image.width * 3U; x++) {
+                sums[x % 3U] += image.pixels[row * image.stride + x];
+            }
+            largest = LV_MAX3(largest, llabs(sums[0] - sums[1]), llabs(sums[2] - sums[1]));
+        }
+    }
+    emp_check(largest <= 8, "a letter has no color: the difference in a row is 3 % of one pixel or less");
+}
+
 /* font, glyph and format are the key of the glyph texture. */
 static void check_key(void)
 {
@@ -114,6 +137,7 @@ int main(void)
     check_subpixel_order();
     check_coverage(get_font("Inter", 400, 16), 'g');
     check_coverage(get_font("Inter", 700, 40), 'W');
+    check_color_balance();
     check_key();
     check_wrong_arguments();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

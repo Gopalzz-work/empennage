@@ -100,6 +100,8 @@ function(emp_add_freetype)
     set(FT_DISABLE_ZLIB ON)
     set(SKIP_INSTALL_ALL ON)
     emp_fetch(freetype freetype/freetype)
+    # The default method of FreeType makes some letters of a variable font colored. docs/fonts.md compares the two methods.
+    target_compile_definitions(freetype PRIVATE FT_CONFIG_OPTION_SUBPIXEL_RENDERING)
   endif()
   add_library(Freetype::Freetype ALIAS freetype)
 endfunction()

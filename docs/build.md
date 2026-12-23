@@ -109,6 +109,8 @@ Empennage does not add a dependency if its target exists. Make the target before
 | mimalloc | `mimalloc-static` |
 | Vulkan headers | `Vulkan::Headers` |
 
+Without the build option `FT_CONFIG_OPTION_SUBPIXEL_RENDERING`, your FreeType makes subpixel text with small errors. `docs/fonts.md` describes them.
+
 Your LVGL must obey these rules:
 
 - It is version 9.6.1 or later.

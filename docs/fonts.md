@@ -80,6 +80,31 @@ To update Inter, replace the two files in `src/text/inter`, then update the gold
 - All renderers use the same images and positions. Golden images prove that they are equal for all compilers.
 - Empennage does not read the environment variable `FREETYPE_PROPERTIES`, because it could change the text.
 
+### Subpixel images
+
+FreeType has two methods for subpixel images, and a build option selects one of them. Empennage uses the method with the filter.
+
+| | Harmony (the default of FreeType) | With a filter (`FT_CONFIG_OPTION_SUBPIXEL_RENDERING`) |
+| --- | --- | --- |
+| Method [1] | It draws each letter three times, with a distance of one third of a pixel. | It draws a letter with three times the width. A filter then gives a part of each value to the parts beside it. |
+| Letters with one shape, for example "l" | No color | No color |
+| Letters whose shapes overlap, for example "4", "K", "x" and "{" | The sums of the three colors in a row can have a difference of 131, where a full pixel is 255. The user sees a colored point. | The largest difference is 8. |
+| Color difference in a pixel at a text size of 16 pixels, average | 82 from 255 | 72 from 255 |
+| Width of an image, average | | 0.5 to 0.8 pixels more |
+
+- The comparison used 79 characters of Inter with a weight of 400 and text sizes from 12 to 24 pixels. The letters of a variable font can have shapes that overlap. FreeType then calculates a wrong coverage for some pixels at the edges of these shapes, and the error depends on the position. Harmony draws the three colors at different positions, thus each color gets a different error. The filter divides an error between all three colors.
+- Empennage uses the filter `FT_LCD_FILTER_DEFAULT`. FreeType describes it as the more tolerant one for a monitor whose colors are not exact [1]. The filter `FT_LCD_FILTER_LIGHT` gives sharper text with more color: the average is 83 from 255. The library Xft also has the default filter as its default.
+- The test `text_glyph_image` finds a colored letter.
+- An app can supply its own FreeType without this option. The text then uses Harmony.
+- **License:** the filter is a part of FreeType, with the same license as the rest of FreeType.
+- **Patents:** Microsoft had patents for this method. The FreeType project states that all of them have expired worldwide since August 2019 [2]. For this reason, FreeType removed its patent warnings in May 2020 [3].
+
+Sources:
+
+1. The description of "Subpixel Rendering" in `include/freetype/ftlcdfil.h` of FreeType 2.15.0
+2. [FreeType and Patents](https://freetype.org/patents.html)
+3. `docs/oldlogs/ChangeLog.210` of FreeType 2.15.0, 2020-05-11 and the entry after it
+
 ### Kerning
 
 FreeType cannot read kerning that changes with the weight, and Inter has such kerning. Thus `emp_kerning.c` reads the table `GPOS`. It supports pairs of glyphs. It does not support ligatures or scripts that need a shaping library.
