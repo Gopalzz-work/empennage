@@ -16,8 +16,9 @@ struct emp_gpu_heap {
     emp_gpu_range_t ranges[RANGES_MAX];
 };
 
-emp_result_t emp_gpu_heap_create(uint64_t size, emp_gpu_heap_t **heap)
+emp_result_t emp_gpu_heap_create(uint64_t size, uint64_t granularity, emp_gpu_heap_t **heap)
 {
+    (void)granularity;
     *heap = emp_alloc_zeroed(1, sizeof(**heap));
     if (*heap == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
@@ -31,8 +32,10 @@ void emp_gpu_heap_destroy(emp_gpu_heap_t *heap)
     emp_free(heap);
 }
 
-emp_result_t emp_gpu_heap_take(emp_gpu_heap_t *heap, uint64_t size, uint64_t alignment, emp_gpu_range_t *range)
+emp_result_t emp_gpu_heap_take(emp_gpu_heap_t *heap, uint64_t size, uint64_t alignment, emp_gpu_range_kind_t kind,
+                               emp_gpu_range_t *range)
 {
+    (void)kind;
     *range = (emp_gpu_range_t){0};
     if (size == 0U || alignment == 0U || (alignment & (alignment - 1U)) != 0U) {
         return EMP_ERROR_INVALID_ARGUMENT;
@@ -77,4 +80,10 @@ emp_result_t emp_gpu_heap_release(emp_gpu_heap_t *heap, emp_gpu_range_t range)
 uint64_t emp_gpu_heap_used(const emp_gpu_heap_t *heap)
 {
     return heap->used;
+}
+
+bool emp_gpu_heap_range_at(const emp_gpu_heap_t *heap, size_t index, emp_gpu_range_t *range)
+{
+    *range = index < heap->count ? heap->ranges[index] : (emp_gpu_range_t){0};
+    return index < heap->count;
 }

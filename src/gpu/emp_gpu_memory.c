@@ -72,7 +72,7 @@ static emp_result_t fill_block(block_t *block)
         result = emp_gpu_check(emp_vk.MapMemory(device, block->memory, 0, VK_WHOLE_SIZE, 0, &block->data),
                                "vkMapMemory");
     }
-    return result == EMP_OK ? emp_gpu_heap_create(block->size, &block->heap) : result;
+    return result == EMP_OK ? emp_gpu_heap_create(block->size, 1, &block->heap) : result;
 }
 
 /* Makes a block for a minimum of size bytes and writes its index. */
@@ -98,7 +98,8 @@ static emp_result_t take_from(size_t index, const VkMemoryRequirements *requirem
 {
     const block_t *block = &blocks[index];
     emp_gpu_range_t range;
-    const emp_result_t result = emp_gpu_heap_take(block->heap, requirements->size, requirements->alignment, &range);
+    const emp_result_t result = emp_gpu_heap_take(block->heap, requirements->size, requirements->alignment,
+                                                  EMP_GPU_RANGE_BUFFER, &range);
     if (result == EMP_OK) {
         *memory = (emp_gpu_memory_t){
             .memory = block->memory,
