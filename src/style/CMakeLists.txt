@@ -1,3 +1,9 @@
+# Only the inspector uses these sources.
+set(devtools_sources "")
+if(EMP_BUILD_DEVTOOLS)
+  set(devtools_sources emp_style_describe.c emp_style_value_text.c)
+endif()
+
 emp_add_module(style
   SOURCES
     emp_grid_place.c
@@ -5,7 +11,6 @@ emp_add_module(style
     emp_palette.c
     emp_style.c
     emp_style_blocks.c
-    emp_style_describe.c
     emp_style_fields.c
     emp_style_layout.c
     emp_style_look.c
@@ -16,5 +21,6 @@ emp_add_module(style
     emp_style_text.c
     emp_style_tokens.c
     emp_transition.c
+    ${devtools_sources}
   DEPENDS core text
   LIBRARIES lvgl::lvgl)
