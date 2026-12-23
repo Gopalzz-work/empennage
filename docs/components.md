@@ -45,7 +45,7 @@ static const emp_style_t base_style = {
     .name = "chip",
     .flow = EMP_ROW, .items = EMP_CENTER, .justify = EMP_CENTER, .w = EMP_FIT,
     .min_w = EMP_TARGET_MIN, .min_h = EMP_TARGET_MIN,
-    .radius = EMP_RADIUS_FULL, .bg = EMP_SECONDARY, .text_color = EMP_SECONDARY_FOREGROUND,
+    .radius = EMP_RADIUS_FULL, .transition = EMP_TRANSITION_COLORS, .bg = EMP_SECONDARY, .text_color = EMP_SECONDARY_FOREGROUND,
     .hover = {.bg = EMP_SECONDARY, .bg.mix = 10},
     .pressed = {.bg = EMP_SECONDARY, .bg.mix = 20},
     .disabled = {.bg = EMP_SECONDARY, .bg.opacity = 50,
@@ -63,6 +63,7 @@ static const emp_style_t base_style = {
   | `EMP_ACCENT`, for an area that has no color in its default state | 5 | 15 |
 
 - **Disabled:** set the opacity of each color to 50, but keep the text of a filled area. Set the background again, because a disabled widget can have the hover state. Do not use the field `opacity`: LVGL then draws the widget into a separate image first, in each frame that draws it.
+- **Transition:** write `.transition = EMP_TRANSITION_COLORS` in the base style of each component. In a test, call `emp_test_run(1000)` after a change of the state, before you read a color.
 - **Size:** without `w` and `h`, a widget has the default size of its LVGL class. Use `EMP_FIT` for the size of the content. Each widget that reacts to a click has a minimum of 24 by 24 logical pixels in each size.
 - **Focus ring:** do not write it. `emp_component_set_styles` applies `emp_focus_ring` first.
 - **Places:** one part of a widget can have `EMP_STYLES_MAX` (16) styles. A component uses four: ring, base, variant and size.

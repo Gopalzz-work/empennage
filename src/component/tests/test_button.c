@@ -25,6 +25,13 @@ static lv_obj_t *add_button(const emp_button_desc_t *desc)
     return button;
 }
 
+/* Changes a state and waits until the colors have their final values. */
+static void set_state(lv_obj_t *button, lv_state_t state, bool active)
+{
+    lv_obj_set_state(button, state, active);
+    emp_check(emp_test_run(1000) == EMP_OK, "the app shows the state");
+}
+
 static uint32_t rgb_of_token(emp_color_t color)
 {
     lv_color32_t value = {0};
@@ -135,18 +142,18 @@ static void check_style_order(void)
     };
     lv_obj_t *button = add_button(&(emp_button_desc_t){.text = "Go", .style = &base_only});
     emp_check(has_background(button, (emp_color_t)EMP_GREEN_600), "the style of the app replaces the component style");
-    lv_obj_add_state(button, LV_STATE_HOVERED);
+    set_state(button, LV_STATE_HOVERED, true);
     emp_check(!has_background(button, (emp_color_t)EMP_GREEN_600),
               "the hover color of the component is stronger than the base color of the app");
     lv_obj_delete(button);
 
     button = add_button(&(emp_button_desc_t){.text = "Go", .style = &all_states});
-    lv_obj_add_state(button, LV_STATE_HOVERED);
+    set_state(button, LV_STATE_HOVERED, true);
     emp_check(has_background(button, (emp_color_t)EMP_GREEN_700), "the app can change the hover color");
-    lv_obj_add_state(button, LV_STATE_PRESSED);
+    set_state(button, LV_STATE_PRESSED, true);
     emp_check(has_background(button, (emp_color_t)EMP_GREEN_800), "the app can change the pressed color");
-    lv_obj_remove_state(button, LV_STATE_PRESSED);
-    lv_obj_set_state(button, LV_STATE_DISABLED, true);
+    set_state(button, LV_STATE_PRESSED, false);
+    set_state(button, LV_STATE_DISABLED, true);
     emp_check(has_background(button, (emp_color_t)EMP_GREEN_300), "the app can change the disabled color");
     lv_obj_delete(button);
 }
@@ -156,7 +163,7 @@ static void check_disabled_hover(void)
     lv_obj_t *button = add_button(&(emp_button_desc_t){.text = "Send", .disabled = true});
     emp_check(lv_obj_has_state(button, LV_STATE_DISABLED), "the descriptor disables the button");
     const lv_opa_t opacity = lv_obj_get_style_bg_opa(button, LV_PART_MAIN);
-    lv_obj_add_state(button, LV_STATE_HOVERED);
+    set_state(button, LV_STATE_HOVERED, true);
     emp_check(has_background(button, (emp_color_t)EMP_PRIMARY) && opacity < LV_OPA_COVER &&
                   lv_obj_get_style_bg_opa(button, LV_PART_MAIN) == opacity,
               "a disabled button looks the same below the mouse");

@@ -24,7 +24,7 @@ static const emp_style_t base_style = {
     .name = "button",
     .flow = EMP_ROW, .justify = EMP_CENTER, .items = EMP_CENTER, .gap = 2,
     .w = EMP_FIT, .min_w = EMP_TARGET_MIN, .min_h = EMP_TARGET_MIN,
-    .radius = EMP_RADIUS_MD, .weight = EMP_WEIGHT_MEDIUM,
+    .radius = EMP_RADIUS_MD, .weight = EMP_WEIGHT_MEDIUM, .transition = EMP_TRANSITION_COLORS,
 };
 
 /* A disabled button uses the opacity of its colors and not the field opacity, because LVGL then draws the button into a

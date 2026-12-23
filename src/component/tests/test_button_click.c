@@ -123,8 +123,10 @@ static void check_cancel(void)
 
 /* --- Focus --- */
 
+/* The color of the ring has its final value after the transition. */
 static bool shows_ring(const lv_obj_t *button)
 {
+    emp_check(emp_test_run(1000) == EMP_OK, "the app shows the focus");
     return lv_obj_get_style_outline_width(button, LV_PART_MAIN) == 2 &&
            lv_obj_get_style_outline_opa(button, LV_PART_MAIN) == LV_OPA_COVER;
 }
