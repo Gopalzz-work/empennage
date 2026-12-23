@@ -99,7 +99,7 @@ static int focus(const ui_t *ui)
 /* Returns true if no button gets a key, a press or a click. */
 static bool keys_do_nothing(ui_t *ui)
 {
-    memset(ui->inputs, 0, sizeof(ui->inputs));
+    (void)memset(ui->inputs, 0, sizeof(ui->inputs));
     emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && emp_test_text(" ") == EMP_OK &&
                   emp_test_key(LV_KEY_DOWN, 0) == EMP_OK && emp_test_key(LV_KEY_ESC, 0) == EMP_OK,
               "the user presses Enter, Space, Down and Escape");
@@ -257,7 +257,7 @@ static void check_many_gone(void)
     emp_check(ring(&ui) == 0, "Tab finds a button that the app shows again");
 
     lv_obj_clean(ui.box);
-    memset(ui.buttons, 0, sizeof(ui.buttons));
+    (void)memset(ui.buttons, 0, sizeof(ui.buttons));
     for (int i = 0; i < BUTTON_COUNT; i++) {
         add_button(&ui, i);
     }
@@ -329,7 +329,7 @@ static void check_screens(void)
     emp_check(ring(&ui) == 0, "Tab goes to the first button again");
 
     lv_obj_clean(first_screen);
-    memset(ui.buttons, 0, sizeof(ui.buttons));
+    (void)memset(ui.buttons, 0, sizeof(ui.buttons));
     emp_check(lv_obj_get_child_count(first_screen) == 0U && keys_do_nothing(&ui), "the app removes all widgets");
     ui.box = first_screen;
     add_button(&ui, 0);

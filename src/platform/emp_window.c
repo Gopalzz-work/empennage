@@ -20,6 +20,7 @@ enum {
 static emp_window_t windows[EMP_WINDOWS_MAX];
 static unsigned int callback_depth;
 static bool stopping; /* All windows close, and no new window can open. */
+static void (*requested_stop)(void); /* Runs after the last callback. NULL: no callback called emp_stop. */
 static emp_display_setup_fn_t display_setup;
 
 void emp_platform_set_display_setup(emp_display_setup_fn_t setup)
@@ -198,7 +199,7 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     *window = NULL;
-    if (stopping) {
+    if (stopping || requested_stop != NULL) {
         return EMP_ERROR_NOT_STARTED;
     }
     if (emp_platform_window_system() == NULL || emp_platform_renderer() == NULL) {
@@ -275,6 +276,31 @@ void emp_windows_end_callbacks(void)
         emp_focus_end_callbacks();
     }
     callback_depth--;
+    if (callback_depth == 0U && requested_stop != NULL) {
+        void (*const stop)(void) = requested_stop;
+        requested_stop = NULL;
+        stop();
+    }
+}
+
+void emp_windows_leave_callbacks(void)
+{
+    callback_depth--;
+}
+
+bool emp_windows_stop_later(void (*stop)(void))
+{
+    requested_stop = callback_depth > 0U ? stop : NULL;
+    return requested_stop != NULL;
+}
+
+bool emp_windows_end_waits(void)
+{
+    bool waits = requested_stop != NULL;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX && !waits; i++) {
+        waits = windows[i].closing;
+    }
+    return waits;
 }
 
 void emp_windows_close_all(void)
@@ -291,7 +317,7 @@ void emp_windows_close_all(void)
 
 lv_obj_t *emp_window_screen(const emp_window_t *window)
 {
-    if (!emp_window_is_open(window) || window->closing) {
+    if (emp_check_ui_call() != EMP_OK || !emp_window_is_open(window) || window->closing) {
         return NULL;
     }
     return lv_display_get_screen_active(window->display);

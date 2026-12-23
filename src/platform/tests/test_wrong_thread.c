@@ -44,6 +44,22 @@ static emp_result_t set_window_title(void)
     return emp_window_set_title(window, "title");
 }
 
+static emp_result_t read_window_screen(void)
+{
+    return emp_window_screen(window) == NULL ? EMP_ERROR_WRONG_THREAD : EMP_OK; /* It has no other error value. */
+}
+
+static emp_result_t read_focus_group(void)
+{
+    return emp_window_focus_group(window) == NULL ? EMP_ERROR_WRONG_THREAD : EMP_OK; /* It has no other error value. */
+}
+
+static emp_result_t read_renderer_info(void)
+{
+    emp_renderer_info_t info;
+    return emp_renderer_info(&info);
+}
+
 static emp_result_t write_clipboard(void)
 {
     return emp_clipboard_set_text("text");
@@ -96,6 +112,9 @@ static const call_t calls[] = {
     {"emp_window_close", close_window},
     {"emp_window_set_size", set_window_size},
     {"emp_window_set_title", set_window_title},
+    {"emp_window_screen", read_window_screen},
+    {"emp_window_focus_group", read_focus_group},
+    {"emp_renderer_info", read_renderer_info},
     {"emp_clipboard_set_text", write_clipboard},
     {"emp_clipboard_text", read_clipboard},
     {"emp_run", emp_run},

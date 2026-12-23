@@ -36,16 +36,17 @@ typedef struct emp_window_desc {
 } emp_window_desc_t;
 
 /* Opens a window and writes its pointer to window. NULL is a description with all values 0. The function copies the
- * description. Returns EMP_ERROR_LIMIT_REACHED if EMP_WINDOWS_MAX windows are open, and EMP_ERROR_NOT_STARTED during
- * emp_stop. */
+ * description. Returns EMP_ERROR_LIMIT_REACHED if EMP_WINDOWS_MAX windows are open, and EMP_ERROR_NOT_STARTED after a
+ * callback called emp_stop. */
 emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **window);
 
 /* Closes the window and deletes its widgets. It does not call on_close. An app can call it in a callback of a widget
- * in the same window: the window then closes after the callback. */
+ * in the same window: the window then closes after the callback. If the user drags the window at this time, the drag
+ * ends. */
 emp_result_t emp_window_close(emp_window_t *window);
 
 /* Returns the active screen, which is the parent of the first widgets. For the LVGL display, use lv_obj_get_display.
- * Returns NULL if the window is not valid. */
+ * Returns NULL if the window is not valid, or if the caller is not the UI thread. */
 lv_obj_t *emp_window_screen(const emp_window_t *window);
 
 /* Returns the LVGL group that receives the keys of the window now. Tab goes through its widgets in the order of
@@ -53,7 +54,7 @@ lv_obj_t *emp_window_screen(const emp_window_t *window);
  * emp_focus_join in component.h is the usual way to add a plain LVGL widget.
  * Empennage owns the group: do not delete it, do not remove all its widgets at one time, and do not set its focus callback.
  * lv_group_get_focused returns a hidden object of Empennage while no widget has the focus.
- * Returns NULL if the window is not valid. */
+ * Returns NULL if the window is not valid, or if the caller is not the UI thread. */
 lv_group_t *emp_window_focus_group(const emp_window_t *window);
 
 /* Changes the size in logical pixels. The display then gets LV_EVENT_RESOLUTION_CHANGED. */
@@ -62,11 +63,12 @@ emp_result_t emp_window_set_size(emp_window_t *window, int32_t width, int32_t he
 /* Changes the title. The function copies the text. */
 emp_result_t emp_window_set_title(emp_window_t *window, const char *title);
 
-/* Runs the event loop until all windows are closed or the app calls emp_quit. An idle app waits and uses almost no CPU
- * time. Returns an error if the renderer or the system cannot continue. */
+/* Runs the event loop until all windows are closed or a callback calls emp_quit or emp_stop. An idle app waits and uses
+ * almost no CPU time. Returns an error if the renderer or the system cannot continue. */
 emp_result_t emp_run(void);
 
-/* Ends emp_run after the current event. The windows stay open until emp_stop. */
+/* Ends emp_run after the current event. The windows stay open until emp_stop. To end emp_run and also close the windows, a
+ * callback can call emp_stop: see its comment. */
 emp_result_t emp_quit(void);
 
 #ifdef __cplusplus

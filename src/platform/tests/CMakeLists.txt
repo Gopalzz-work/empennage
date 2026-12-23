@@ -7,12 +7,16 @@ emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 
 emp_add_test(platform_scale MODULE platform SOURCES test_scale.c)
 
-# These tests and platform_messages_window also run with the thread sanitizer in CI.
+# These tests, platform_messages_window and platform_stop_window also run with the thread sanitizer in CI.
 emp_add_test(platform_messages
   MODULE platform
   SOURCES test_messages.c test_thread.c
   INTERNALS platform
   LIBRARIES SDL3::SDL3)
+emp_add_test(platform_stop_in_callback
+  MODULE platform
+  SOURCES test_stop_in_callback.c test_thread.c
+  INTERNALS platform)
 emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c INTERNALS core LIBRARIES SDL3::SDL3)
 
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
@@ -23,7 +27,7 @@ emp_add_test(platform_window_order MODULE platform SOURCES test_window_order.c I
 # These tests open a window on the monitor. They call SDL3 to act as the user. docs/testing.md describes them.
 set(window_tests
   platform_real_window platform_event_loop platform_real_input platform_real_focus platform_real_windows
-  platform_messages_window)
+  platform_messages_window platform_stop_window)
 emp_add_test(platform_real_window
   WINDOW
   MODULE platform
@@ -50,6 +54,11 @@ emp_add_test(platform_messages_window
   MODULE platform
   SOURCES test_messages_window.c real_window.c
   INTERNALS platform
+  LIBRARIES SDL3::SDL3)
+emp_add_test(platform_stop_window
+  WINDOW
+  MODULE platform
+  SOURCES test_stop_window.c real_window.c
   LIBRARIES SDL3::SDL3)
 
 emp_add_test(platform_real_windows
@@ -78,7 +87,12 @@ if(WIN32)
     MODULE platform
     SOURCES test_real_clipboard.c real_window.c other_program_win32.c
     LIBRARIES SDL3::SDL3)
-  list(APPEND window_tests platform_real_clipboard)
+  emp_add_test(platform_drag
+    WINDOW
+    MODULE platform
+    SOURCES test_drag_win32.c real_window.c test_thread.c
+    LIBRARIES SDL3::SDL3)
+  list(APPEND window_tests platform_real_clipboard platform_drag)
 elseif(X11_FOUND)
   emp_add_test(platform_real_clipboard
     WINDOW

@@ -42,9 +42,15 @@ void emp_platform_close_windows(void);
 /* Stops SDL3. */
 void emp_platform_stop(void);
 
+/* Only emp_stop calls it. If a callback of the app runs now, the platform module calls stop after it, and the function
+ * returns true. Otherwise it returns false, and emp_stop must stop the modules itself. stop cannot fail, thus it returns
+ * nothing. */
+bool emp_platform_stop_later(void (*stop)(void));
+
 /* Does one step of the event loop: waits for an event, but not longer than max_wait_ms or until the next LVGL timer,
  * then handles all events, messages and timers. emp_run calls it in a loop. The testkit calls it with 0 for each
- * frame. */
+ * frame. If a callback calls emp_stop, Empennage does not run after the step, and the caller must not use LVGL. The next
+ * call returns EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_platform_step(uint32_t max_wait_ms);
 
 #endif

@@ -415,7 +415,10 @@ lv_group_t *emp_display_focus_group(const lv_display_t *display)
 
 lv_group_t *emp_window_focus_group(const emp_window_t *window)
 {
-    return emp_window_is_open(window) && !window->closing ? window->keyboard.focus_group : NULL;
+    if (emp_check_ui_call() != EMP_OK || !emp_window_is_open(window) || window->closing) {
+        return NULL;
+    }
+    return window->keyboard.focus_group;
 }
 
 void emp_window_use_focus_group(emp_window_t *window, lv_group_t *group)
