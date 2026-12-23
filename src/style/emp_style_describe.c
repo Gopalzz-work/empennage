@@ -4,7 +4,10 @@
  * Empennage with a mark: it writes a unique value into the LVGL style, reads the widget and restores the old value. If
  * the widget returns the mark, the style supplies the value. LVGL sends no event and calculates nothing for this,
  * because nobody reports a change. A style of the app is never marked. For the other sources, the file compares the
- * values. */
+ * values.
+ *
+ * During a transition, one more LVGL style has the values of this moment. To find the source of the end value, the file
+ * takes the property out of this style for a moment. */
 
 #include "style_private.h"
 
@@ -176,6 +179,7 @@ typedef struct supplier {
     const emp_sheet_t *sheet; /* EMP_SOURCE_STYLE: the sheet and its block */
     emp_sheet_block_t *block;
     bool inherited;
+    bool changing; /* A transition supplies the value of this moment. */
 } supplier_t;
 
 /* The values are copies of one LVGL style, thus all bytes are equal. */
@@ -252,8 +256,8 @@ static bool find_on_part(const lv_obj_t *reader, lv_part_t reader_part, lv_style
     return false;
 }
 
-/* Returns false if nothing supplies the property. */
-static bool find_supplier(lv_obj_t *widget, lv_part_t part, lv_style_prop_t property, supplier_t *supplier)
+/* Finds the source without a transition. Returns false if nothing supplies the property. */
+static bool find_end_supplier(lv_obj_t *widget, lv_part_t part, lv_style_prop_t property, supplier_t *supplier)
 {
     const lv_style_selector_t selector = (lv_style_selector_t)part | (lv_style_selector_t)lv_obj_get_state(widget);
     if (!lv_obj_has_style_prop(widget, selector, property)) {
@@ -279,6 +283,43 @@ static bool find_supplier(lv_obj_t *widget, lv_part_t part, lv_style_prop_t prop
         }
         source = lv_obj_get_parent(source);
     }
+    return true;
+}
+
+/* Returns the style of the transition that supplies the property now, or NULL. It can be a transition of a parent. */
+static lv_style_t *find_transition(lv_obj_t *widget, lv_part_t part, lv_style_prop_t property)
+{
+    const bool is_inheritable = lv_style_prop_has_flag(property, LV_STYLE_PROP_FLAG_INHERITABLE);
+    lv_obj_t *source = widget;
+    lv_part_t source_part = part;
+    while (source != NULL) {
+        lv_style_t *overlay = emp_transition_overlay(source, source_part);
+        if (overlay != NULL && is_supplied_by(widget, part, property, overlay)) {
+            return overlay;
+        }
+        if (!is_inheritable) {
+            return NULL;
+        }
+        source = source_part == LV_PART_MAIN ? lv_obj_get_parent(source) : source;
+        source_part = LV_PART_MAIN;
+    }
+    return NULL;
+}
+
+/* Returns false if nothing supplies the property. */
+static bool find_supplier(lv_obj_t *widget, lv_part_t part, lv_style_prop_t property, supplier_t *supplier)
+{
+    lv_style_t *overlay = find_transition(widget, part, property);
+    lv_style_value_t now;
+    if (overlay == NULL || lv_style_get_prop(overlay, property, &now) != LV_STYLE_RES_FOUND) {
+        return find_end_supplier(widget, part, property, supplier);
+    }
+    (void)lv_style_remove_prop(overlay, property);
+    if (!find_end_supplier(widget, part, property, supplier)) {
+        *supplier = (supplier_t){.source = EMP_SOURCE_LVGL, .widget = widget}; /* The end is the default of LVGL. */
+    }
+    lv_style_set_prop(overlay, property, now);
+    supplier->changing = true;
     return true;
 }
 
@@ -480,7 +521,7 @@ static lv_style_value_t read_value(const context_t *context, const rule_t *rule)
 
 static void write_value(const context_t *context, const rule_t *rule, const origin_t *origin, emp_style_fact_t *fact)
 {
-    if (origin->candidate != NULL) {
+    if (origin->candidate != NULL && !fact->changing) { /* The name of a token is the end of the transition. */
         emp_write_field_text(origin->candidate->kind, emp_style_get_block(&origin->style->style, origin->block),
                              origin->candidate->offset, fact->value, sizeof(fact->value));
     }
@@ -526,7 +567,10 @@ static bool describe_rule(const context_t *context, const rule_t *rule, emp_styl
         return false;
     }
     *fact = (emp_style_fact_t){.field = rule->name, .style = "", .source = supplier.source,
-                               .inherited = supplier.inherited};
+                               .inherited = supplier.inherited, .changing = supplier.changing};
+    if (rule->opacity != LV_STYLE_PROP_INV && find_transition(context->widget, context->part, rule->opacity) != NULL) {
+        fact->changing = true; /* The opacity is a part of the color. */
+    }
     if (origin.style != NULL) {
         fact->style = name_of(origin.style);
         fact->block = origin.block;

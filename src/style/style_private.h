@@ -256,6 +256,9 @@ void emp_transition_change_state(lv_obj_t *widget, lv_part_t part, const emp_she
 void emp_transition_stop(const lv_obj_t *widget, lv_part_t part);
 void emp_transition_stop_all(void);
 
+/* Returns the LVGL style with the values of this moment, or NULL if this part of the widget has no transition. */
+lv_style_t *emp_transition_overlay(const lv_obj_t *widget, lv_part_t part);
+
 /* --- emp_grid_place.c: the cells for the children of a grid --- */
 
 emp_result_t emp_layout_start(void);

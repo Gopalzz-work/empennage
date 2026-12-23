@@ -279,6 +279,33 @@ static void check_scale_and_theme(void)
     finish();
 }
 
+static void check_transition(void)
+{
+    static const emp_style_t fade = {
+        .name = "fade", .bg = EMP_BLACK, .text_color = EMP_BLACK, .radius = EMP_RADIUS_MD, .duration = 200,
+        .transition = EMP_TRANSITION_COLORS, .ease = EMP_EASE_LINEAR,
+        .hover = {.bg = EMP_RGB(0x6496C8), .text_color = EMP_RGB(0x6496C8)},
+    };
+    lv_obj_t *widget = add_plain();
+    apply(widget, &fade);
+    lv_obj_t *label = lv_label_create(widget);
+    lv_label_set_text_static(label, "Inherited color");
+    emp_check(emp_test_run(20) == EMP_OK && emp_test_mouse_move(100, 90) == EMP_OK, "the mouse is over the widget");
+    inspect(100, 90);
+    emp_check(emp_test_run(100) == EMP_OK, "one half of the transition is complete");
+    check_line("bg", "#324B64", "fade, hover, changing", "the panel has the value on the screen");
+    check_line("radius", "EMP_RADIUS_MD, 6 px", "fade, base", "the other values do not change");
+    emp_check(emp_test_mouse_move(25, 25) == EMP_OK && emp_test_mouse_button(true) == EMP_OK &&
+                  emp_test_mouse_button(false) == EMP_OK,
+              "the user selects the label");
+    check_line("text_color", "#324B64", "fade, hover, inherited, changing", "a child has the value of its parent");
+    emp_check(emp_test_run(100) == EMP_OK, "the transition is complete");
+    check_line("text_color", "EMP_RGB, #6496C8", "fade, hover, inherited", "the panel has the end value");
+    emp_check(lv_color_eq(lv_obj_get_style_bg_color(widget, LV_PART_MAIN), lv_color_hex(0x6496C8)),
+              "the inspector does not stop the transition");
+    finish();
+}
+
 int main(void)
 {
     emp_check(emp_test_start(&(emp_test_desc_t){.width = WIDTH, .height = HEIGHT}) == EMP_OK, "the test app starts");
@@ -294,6 +321,7 @@ int main(void)
     check_layout();
     check_parts();
     check_scale_and_theme();
+    check_transition();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }
