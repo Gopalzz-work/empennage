@@ -420,6 +420,8 @@ const emp_window_system_t emp_sdl_window_system = {
     .set_title = set_title,
     .handle_events = handle_events,
     .wake = wake,
+    .set_clipboard = emp_sdl_set_clipboard,
+    .read_clipboard = emp_sdl_read_clipboard,
     .draw = NULL,
     .visible = true,
 };

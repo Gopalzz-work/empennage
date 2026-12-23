@@ -2,7 +2,12 @@
 
 #include "window_private.h"
 
+#include <emp_internal/memory.h>
+
 #include <stddef.h>
+#include <string.h>
+
+static char *clipboard; /* NULL: the clipboard is empty. */
 
 static emp_result_t start(void)
 {
@@ -11,6 +16,8 @@ static emp_result_t start(void)
 
 static void stop(void)
 {
+    emp_free(clipboard);
+    clipboard = NULL;
 }
 
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
@@ -50,6 +57,24 @@ static void wake(void)
     /* handle_events does not wait. */
 }
 
+static emp_result_t set_clipboard(const char *text)
+{
+    const size_t size = strlen(text) + 1U;
+    char *copy = emp_alloc(size);
+    if (copy == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    (void)memcpy(copy, text, size);
+    emp_free(clipboard);
+    clipboard = copy;
+    return EMP_OK;
+}
+
+static emp_result_t read_clipboard(char *buffer, size_t size, size_t *length)
+{
+    return emp_copy_clipboard_text(clipboard != NULL ? clipboard : "", buffer, size, length);
+}
+
 /* The refresh timer of LVGL draws each 33 ms, and it can run before the timers that change the widgets. A test must see
  * all changes after each step, thus this function draws them. */
 static void draw_changes(void)
@@ -71,6 +96,8 @@ const emp_window_system_t emp_windowless_system = {
     .set_title = set_title,
     .handle_events = handle_events,
     .wake = wake,
+    .set_clipboard = set_clipboard,
+    .read_clipboard = read_clipboard,
     .draw = draw_changes,
     .visible = false,
 };

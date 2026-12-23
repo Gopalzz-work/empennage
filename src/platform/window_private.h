@@ -7,6 +7,7 @@
 #include <empennage/window.h>
 #include <lvgl.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 enum { EMP_FINGERS_MAX = 10 };
@@ -76,6 +77,12 @@ typedef struct emp_window_system {
      * way to wake the event loop from a different thread. */
     void (*wake)(void);
 
+    /* Puts text on the clipboard. The text is valid UTF-8. An empty text empties the clipboard. */
+    emp_result_t (*set_clipboard)(const char *text);
+
+    /* Copies the text of the clipboard with emp_copy_clipboard_text. Without a text, the result is an empty text. */
+    emp_result_t (*read_clipboard)(char *buffer, size_t size, size_t *length);
+
     /* Draws the changes at the end of a step. NULL: the refresh timer of LVGL draws them. */
     void (*draw)(void);
 
@@ -92,6 +99,10 @@ extern const emp_window_system_t emp_sdl_window_system;
 /* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. pixels is the start
  * of the full image in LV_COLOR_FORMAT_XRGB8888, without padding between the rows. The log contains an error. */
 void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row);
+
+/* The clipboard of the operating system, in emp_sdl_clipboard.c. The comments are in emp_window_system_t. */
+emp_result_t emp_sdl_set_clipboard(const char *text);
+emp_result_t emp_sdl_read_clipboard(char *buffer, size_t size, size_t *length);
 
 /* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
 const emp_window_system_t *emp_platform_window_system(void);
@@ -126,6 +137,10 @@ uint32_t emp_next_character(const uint8_t **text, uint32_t *key);
 
 /* Also returns true for 0, thus for invalid bytes. Some numbers of control characters are values of lv_key_t. */
 bool emp_is_control_character(uint32_t character);
+
+/* Copies a text as emp_clipboard_text describes it: without invalid bytes, and with a line feed for each line end. The
+ * text can come from a different program. */
+emp_result_t emp_copy_clipboard_text(const char *text, char *buffer, size_t size, size_t *length);
 
 /* Makes and deletes the input devices and the focus group of a window. The display exists during both calls. */
 emp_result_t emp_window_input_start(emp_window_t *window);

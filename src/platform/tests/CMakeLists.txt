@@ -1,3 +1,4 @@
+emp_add_test(platform_clipboard MODULE platform SOURCES test_clipboard.c)
 emp_add_test(platform_keyboard MODULE platform SOURCES test_keyboard.c)
 emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
@@ -36,6 +37,23 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       LIBRARIES SDL3::SDL3 X11::X11 X11::Xtst)
     list(APPEND window_tests platform_x11_window)
   endif()
+endif()
+
+# The other program does not use SDL3, thus each system has its own.
+if(WIN32)
+  emp_add_test(platform_real_clipboard
+    WINDOW
+    MODULE platform
+    SOURCES test_real_clipboard.c real_window.c other_program_win32.c
+    LIBRARIES SDL3::SDL3)
+  list(APPEND window_tests platform_real_clipboard)
+elseif(X11_FOUND)
+  emp_add_test(platform_real_clipboard
+    WINDOW
+    MODULE platform
+    SOURCES test_real_clipboard.c real_window.c other_program_x11.c
+    LIBRARIES SDL3::SDL3 X11::X11)
+  list(APPEND window_tests platform_real_clipboard)
 endif()
 set_property(TEST ${window_tests} APPEND PROPERTY
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/system_leaks.supp:print_suppressions=0")
