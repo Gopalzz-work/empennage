@@ -10,6 +10,8 @@
 
 #include <stddef.h>
 
+enum { DISPLAYS_MAX = 1000 /* more than each app needs */ };
+
 static const emp_render_driver_t *render_driver;
 static const emp_window_system_t *window_system;
 static emp_subpixel_t subpixel_text; /* the value of emp_config_t */
@@ -61,9 +63,11 @@ void emp_platform_close_windows(void)
     emp_messages_finish();
     emp_windows_end_callbacks();
     emp_windows_close_all();
-    /* Each round deletes one display, thus the loop ends. */
-    for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(NULL)) {
+    /* Each round deletes one display. A callback can make new ones. LVGL deletes the rest at its stop. */
+    lv_display_t *display = lv_display_get_next(NULL);
+    for (int i = 0; i < DISPLAYS_MAX && display != NULL; i++) {
         lv_display_delete(display);
+        display = lv_display_get_next(NULL);
     }
     emp_focus_end_callbacks();
 }
@@ -152,6 +156,7 @@ emp_result_t emp_renderer_info(emp_renderer_info_t *info)
         return check;
     }
     if (info == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_renderer_info needs a place for the result.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     if (render_driver == NULL) { /* The log function of the app can call this function while the renderer changes. */

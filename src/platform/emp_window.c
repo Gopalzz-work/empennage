@@ -220,6 +220,7 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
         return check;
     }
     if (window == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_window_open needs a place for the window.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     *window = NULL;
@@ -237,6 +238,7 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
     }
     emp_window_t *place = find_window(NULL);
     if (place == NULL) {
+        emp_log(EMP_LOG_ERROR, "An app cannot have more than %d windows.", EMP_WINDOWS_MAX);
         return EMP_ERROR_LIMIT_REACHED;
     }
     *place = (emp_window_t){

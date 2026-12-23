@@ -186,6 +186,7 @@ emp_result_t emp_test_select_window(emp_window_t *window)
     }
     emp_window_t *selection = window != NULL ? window : first_window;
     if (emp_window_screen(selection) == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_test_select_window needs an open window.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     selected_window = selection;
@@ -204,6 +205,7 @@ static emp_result_t send_size(float width, float height, float scale)
 emp_result_t emp_test_resize(int32_t width, int32_t height)
 {
     if (width <= 0 || height <= 0) {
+        emp_log(EMP_LOG_ERROR, "A window cannot have the size %d x %d.", (int)width, (int)height);
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     return send_size((float)width, (float)height, emp_display_scale(emp_test_display()));
@@ -213,6 +215,7 @@ emp_result_t emp_test_set_scale(float scale)
 {
     const lv_display_t *display = emp_test_display();
     if (display == NULL) {
+        emp_log(EMP_LOG_ERROR, "The selected window is not open.");
         return started ? EMP_ERROR_INVALID_ARGUMENT : EMP_ERROR_NOT_STARTED;
     }
     const float old_scale = emp_display_scale(display);

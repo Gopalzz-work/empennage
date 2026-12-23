@@ -24,12 +24,12 @@ static bool current_repeated;
 
 uint32_t emp_key_modifiers(void)
 {
-    return current_modifiers;
+    return emp_check_ui_call() == EMP_OK ? current_modifiers : 0U;
 }
 
 bool emp_key_is_repeated(void)
 {
-    return current_repeated;
+    return emp_check_ui_call() == EMP_OK && current_repeated;
 }
 
 /* --- Pointer --- */
@@ -449,6 +449,7 @@ static emp_result_t handle_input(emp_window_t *window, const emp_input_t *input)
         return EMP_OK;
     case EMP_INPUT_TEXT:
         if (input->text == NULL) {
+            emp_log(EMP_LOG_ERROR, "An input event for text has no text.");
             return EMP_ERROR_INVALID_ARGUMENT;
         }
         type_text(window, input->text);
@@ -539,6 +540,7 @@ emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *grou
     }
     emp_window_t *window = emp_window_of_display(display);
     if (window == NULL || !emp_focus_group_is_valid(group)) {
+        emp_log(EMP_LOG_ERROR, "A focus group needs a window of Empennage and the function emp_focus_group_create.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     emp_window_use_focus_group(window, group);
@@ -571,6 +573,7 @@ emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widg
     }
     emp_window_t *window = emp_window_of_display(display);
     if (window == NULL) {
+        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for Escape.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     clear_cancel_widget(&window->keyboard);

@@ -7,6 +7,7 @@ emp_add_test(platform_motion_setting MODULE platform SOURCES test_motion_setting
 emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 
+emp_add_test(platform_error_messages MODULE platform SOURCES test_error_messages.c INTERNALS platform)
 emp_add_test(platform_scale MODULE platform SOURCES test_scale.c)
 emp_add_test(platform_low_memory MODULE platform SOURCES test_low_memory.c INTERNALS core platform)
 
@@ -20,7 +21,7 @@ emp_add_test(platform_stop_in_callback
   MODULE platform
   SOURCES test_stop_in_callback.c test_thread.c
   INTERNALS platform)
-emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c INTERNALS core LIBRARIES SDL3::SDL3)
+emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c INTERNALS core platform LIBRARIES SDL3::SDL3)
 
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
 emp_add_test(platform_held_input MODULE platform SOURCES test_held_input.c INTERNALS platform)

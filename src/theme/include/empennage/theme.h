@@ -34,7 +34,7 @@ extern const emp_theme_t emp_theme_dark;
 emp_result_t emp_theme_set(const emp_theme_t *theme);
 
 /* Returns the values of the active theme. Each value is set. The pointer is valid until the next theme change.
- * Returns NULL before emp_start. */
+ * Returns NULL before emp_start and on a different thread than the UI thread. */
 const emp_tokens_t *emp_theme_tokens(void);
 
 #ifdef __cplusplus

@@ -85,6 +85,7 @@ Sources:
 | --- | --- | --- |
 | Font files of the app | 32 | `emp_font_add` returns `EMP_ERROR_LIMIT_REACHED` |
 | Different fonts: family, weight and size | 1024 | The log has one warning, and new text uses the most similar font that exists |
+| Faces: one font file with one weight | 256 | The log has one warning, and text with a new weight uses the most similar font that exists. Each new weight needs one face of its family, one of Inter and one of each fallback font. An app reaches the limit only with many variable fallback fonts. |
 | Text size | 1 to 1024 display pixels | `EMP_ERROR_INVALID_ARGUMENT` |
 | Glyph images in the cache | 8192 images and 16 MB | The cache removes the image that was not used for the longest time |
 

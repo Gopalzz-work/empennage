@@ -9,7 +9,7 @@ function(add_text_test subject)
     TEST_FONT_DIR="${CMAKE_CURRENT_BINARY_DIR}/fonts")
 endfunction()
 
-foreach(subject damaged glyph_image shape)
+foreach(subject damaged glyph_image many_weights shape)
   add_text_test(${subject})
 endforeach()
 foreach(subject added_later fallback kerning many_fonts own_font sizes steady_frame weights)

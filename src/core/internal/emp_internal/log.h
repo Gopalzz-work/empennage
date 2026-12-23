@@ -14,7 +14,8 @@
 #define EMP_PRINTF_ARGUMENTS
 #endif
 
-/* Sends a message to the log function of the app. The format is that of printf. Call it on the UI thread only. */
+/* Sends a message to the log function of the app. The format is that of printf. Call it on the UI thread only. empennage/log.h
+ * names the two exceptions. */
 void emp_log(emp_log_level_t level, const char *format, ...) EMP_PRINTF_ARGUMENTS;
 
 /* While the value is true, a failure does not stop the app, because emp_start or emp_window_open then uses the software

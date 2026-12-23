@@ -80,7 +80,8 @@ emp_result_t emp_stop(void);
 /* Returns a short English text for the log, for example "out of memory". Each thread can call it. */
 const char *emp_result_text(emp_result_t result);
 
-/* Returns the reason why the last create function of a component returned NULL. */
+/* Returns the reason why the last create function of a component returned NULL. On a different thread than the UI thread, it returns
+ * EMP_ERROR_WRONG_THREAD. */
 emp_result_t emp_last_error(void);
 
 #ifdef __cplusplus

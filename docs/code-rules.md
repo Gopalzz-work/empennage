@@ -11,7 +11,7 @@ cmake -P tools/code-rules/check.cmake
 | | Rule | Check |
 | --- | --- | --- |
 | 1 | No `goto` and no recursion. | Tool |
-| 2 | Each loop has a fixed upper limit. The event loop is the one exception. | Reviewer |
+| 2 | Each loop has a fixed upper limit. There are two exceptions: the event loop, and the loop of `emp_stop` that waits for other threads in `emp_post`. | Reviewer |
 | 3 | No allocation in a steady frame. | Reviewer. The spec also requires a test that counts allocations. |
 | 4 | A function has 60 lines or fewer. Data tables are an exception. | Tool |
 | 5 | An assertion is necessary where a real invariant exists. | Reviewer |
@@ -26,6 +26,7 @@ cmake -P tools/code-rules/check.cmake
 
 - **Function length:** the check counts all lines from the opening brace to the closing brace, also empty lines and comments. Put a data table outside the function, as a `static const` array. It then has no length limit.
 - **Return values:** if a failure has no effect on the caller, write `(void)` before the call. This applies to all functions, also to `memset` and `printf`. A reviewer decides if the `(void)` is correct.
+- **The loop of `emp_stop`:** `emp_messages_finish` waits until no thread is in `wake`. After a time limit, it would have to stop SDL3 while a thread uses it, and the app would crash. The wait is short, because `wake` only adds an event to a queue. It has no end only if the app ends one of its threads inside of `emp_post`, for example with `TerminateThread`.
 - **LVGL headers:** include `<lvgl.h>`. All other LVGL headers are private to the sources of `src/draw`. The headers in `src/draw/include` and `src/draw/internal` cannot include them, because other modules can include these headers.
 - **False alarm:** write `NOLINTNEXTLINE(<check>)` with the reason in a comment. A reviewer must accept it.
 

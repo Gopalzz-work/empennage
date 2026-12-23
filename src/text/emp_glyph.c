@@ -71,7 +71,7 @@ static void remove_oldest(void)
 {
     glyph_t *glyph = cache.oldest;
     glyph_t **link = &cache.buckets[find_bucket(glyph->face, glyph->size, glyph->index)];
-    while (*link != glyph) {
+    for (size_t i = 0; i < GLYPHS_MAX && *link != glyph; i++) {
         link = &(*link)->next_in_bucket;
     }
     *link = glyph->next_in_bucket;
@@ -143,7 +143,10 @@ static glyph_t *make_glyph(font_face_t *face, int32_t size, uint32_t index)
 const glyph_t *emp_glyph_get(font_face_t *face, int32_t size, uint32_t index)
 {
     glyph_t *glyph = cache.buckets[find_bucket(face, size, index)];
-    while (glyph != NULL && (glyph->index != index || glyph->size != size || glyph->face != face)) {
+    for (size_t i = 0; i < GLYPHS_MAX && glyph != NULL; i++) {
+        if (glyph->index == index && glyph->size == size && glyph->face == face) {
+            break;
+        }
         glyph = glyph->next_in_bucket;
     }
     if (glyph != NULL) {
@@ -163,7 +166,7 @@ const glyph_t *emp_glyph_get(font_face_t *face, int32_t size, uint32_t index)
 void emp_glyphs_stop(void)
 {
     glyph_t *glyph = cache.newest;
-    while (glyph != NULL) {
+    for (size_t i = 0; i < GLYPHS_MAX && glyph != NULL; i++) {
         glyph_t *older = glyph->older;
         emp_free(glyph);
         glyph = older;

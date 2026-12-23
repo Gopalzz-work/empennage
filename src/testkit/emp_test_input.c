@@ -2,6 +2,7 @@
 
 #include "test_app_private.h"
 
+#include <emp_internal/log.h>
 #include <empennage/display.h>
 #include <empennage/testkit.h>
 
@@ -35,6 +36,7 @@ emp_result_t emp_test_click(lv_obj_t *widget)
 {
     lv_display_t *display = emp_test_display();
     if (widget == NULL || display == NULL || lv_obj_get_display(widget) != display) {
+        emp_log(EMP_LOG_ERROR, "emp_test_click needs a widget in the selected window.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     lv_obj_update_layout(widget);
@@ -44,7 +46,9 @@ emp_result_t emp_test_click(lv_obj_t *widget)
     const int32_t y = area.y1 + lv_area_get_height(&area) / 2;
     if (x < 0 || y < 0 || x >= lv_display_get_horizontal_resolution(display) ||
         y >= lv_display_get_vertical_resolution(display)) {
-        return EMP_ERROR_INVALID_ARGUMENT; /* The mouse of a user cannot go there. */
+        emp_log(EMP_LOG_ERROR, "emp_test_click cannot move the mouse to (%d, %d), because this is outside the window.", (int)x,
+                (int)y);
+        return EMP_ERROR_INVALID_ARGUMENT;
     }
     emp_result_t result =
         emp_test_send(&(emp_input_t){.kind = EMP_INPUT_MOUSE_MOVE, .x = (float)x, .y = (float)y});

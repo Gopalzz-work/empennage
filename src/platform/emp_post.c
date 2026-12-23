@@ -177,7 +177,8 @@ void emp_messages_finish(void)
     lock_queue();
     queue.open = false;
     unlock_queue();
-    /* The loop ends: a closed queue starts no new wake, and wake does not wait for the UI thread. */
+    /* The loop has no limit (docs/code-rules.md), because wake must not use SDL3 after its stop. It ends: a closed queue starts no
+     * new wake, and wake does not wait for the UI thread. */
     while (any_thread_wakes()) {
         SDL_Delay(1);
     }

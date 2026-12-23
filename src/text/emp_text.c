@@ -237,8 +237,9 @@ static void set_metrics(text_font_t *font)
     }
 }
 
-/* Selects the files of the font. A font without a face keeps its old values. */
-static bool select_faces(text_font_t *font)
+/* Selects the files of the font. After an error, the font keeps its old values. Returns EMP_ERROR_LIMIT_REACHED if there are too many
+ * faces. */
+static emp_result_t select_faces(text_font_t *font)
 {
     text_font_t selected = *font;
     selected.face_count = 0;
@@ -253,13 +254,14 @@ static bool select_faces(text_font_t *font)
             add_face(&selected, file);
         }
     }
-    if (emp_font_face_get(INTER_FILE, font->weight, &selected.inter) != EMP_OK) {
-        return false;
+    const emp_result_t result = emp_font_face_get(INTER_FILE, font->weight, &selected.inter);
+    if (result != EMP_OK) {
+        return result;
     }
     add_face(&selected, INTER_FILE);
     set_metrics(&selected);
     *font = selected;
-    return true;
+    return EMP_OK;
 }
 
 void emp_text_update_fonts(void)
@@ -330,14 +332,25 @@ static emp_result_t add_font(const char *family, uint32_t weight, int32_t size)
     font->lvgl.get_glyph_dsc = get_glyph;
     font->lvgl.get_glyph_bitmap = get_image;
     font->lvgl.fallback = lv_font_get_default(); /* It has the symbols of LVGL, for example the arrow of a dropdown. */
-    if (!select_faces(font)) {
+    const emp_result_t result = select_faces(font);
+    if (result != EMP_OK) {
         emp_free(font);
-        return EMP_ERROR_OUT_OF_MEMORY;
+        return result;
     }
     warn_unknown_family(family);
     fonts[font_count] = font;
     font_count++;
     return EMP_OK;
+}
+
+static void report_limit(void)
+{
+    if (!limit_reported) {
+        emp_log(EMP_LOG_WARNING,
+                "The app uses more than %d fonts, or more than %d weights of font files. New text gets a similar font.",
+                FONTS_MAX, FONT_FACES_MAX);
+        limit_reported = true;
+    }
 }
 
 emp_result_t emp_text_font(const char *family, uint32_t weight, int32_t size, const lv_font_t **font)
@@ -350,19 +363,17 @@ emp_result_t emp_text_font(const char *family, uint32_t weight, int32_t size, co
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     const text_font_t *found = find_font(family, weight, size);
-    if (found == NULL && font_count == FONTS_MAX) {
-        if (!limit_reported) {
-            emp_log(EMP_LOG_WARNING, "The app uses more than %d fonts. New text gets a similar font.", FONTS_MAX);
-            limit_reported = true;
-        }
+    emp_result_t result = EMP_OK;
+    if (found == NULL) {
+        result = font_count < FONTS_MAX ? add_font(family, weight, size) : EMP_ERROR_LIMIT_REACHED;
+        found = result == EMP_OK ? fonts[font_count - 1U] : NULL;
+    }
+    if (result == EMP_ERROR_LIMIT_REACHED) {
+        report_limit();
         found = find_similar_font(family, weight, size);
     }
     if (found == NULL) {
-        const emp_result_t result = add_font(family, weight, size);
-        if (result != EMP_OK) {
-            return result;
-        }
-        found = fonts[font_count - 1U];
+        return result;
     }
     *font = &found->lvgl;
     return EMP_OK;

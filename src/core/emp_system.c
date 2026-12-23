@@ -1,3 +1,4 @@
+#include <emp_internal/core.h>
 #include <emp_internal/log.h>
 #include <emp_internal/system.h>
 
@@ -65,7 +66,8 @@ emp_result_t emp_display_set_scale(lv_display_t *display, float scale)
 
 float emp_display_scale(const lv_display_t *display)
 {
-    const display_scale_t *place = display != NULL ? find_place(display) : NULL;
+    const bool is_valid = emp_check_ui_call() == EMP_OK && display != NULL;
+    const display_scale_t *place = is_valid ? find_place(display) : NULL;
     return place != NULL ? place->scale : 1.0f;
 }
 

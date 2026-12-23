@@ -52,10 +52,14 @@ emp_result_t emp_check_ui_call(void)
 
 void emp_error_set(emp_result_t error)
 {
-    last_error = error;
+    if (!accepts_calls || is_ui_thread) {
+        last_error = error;
+    }
 }
 
+/* Before emp_start, a create function sets the value EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_last_error(void)
 {
-    return last_error;
+    const emp_result_t check = emp_check_ui_call();
+    return check == EMP_ERROR_WRONG_THREAD ? check : last_error;
 }

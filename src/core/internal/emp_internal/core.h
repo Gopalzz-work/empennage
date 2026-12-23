@@ -21,7 +21,8 @@ void emp_core_accept_calls(bool accepts);
  * the wrong thread is also an assertion. */
 emp_result_t emp_check_ui_call(void);
 
-/* Sets the value that emp_last_error returns. A create function calls it before it returns NULL. */
+/* Sets the value that emp_last_error returns. A create function calls it before it returns NULL. On a different thread than the UI
+ * thread, it has no effect. */
 void emp_error_set(emp_result_t error);
 
 #endif

@@ -3,6 +3,7 @@
 #include "window_private.h"
 
 #include <emp_internal/core.h>
+#include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <empennage/clipboard.h>
 
@@ -53,6 +54,7 @@ emp_result_t emp_clipboard_set_text(const char *text)
         return check;
     }
     if (text == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_clipboard_set_text needs a text, not NULL.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     size_t length = 0;
@@ -82,6 +84,7 @@ emp_result_t emp_clipboard_text(char *buffer, size_t size, size_t *length)
         return check;
     }
     if (buffer == NULL && size > 0U) {
+        emp_log(EMP_LOG_ERROR, "emp_clipboard_text has a size, but no buffer.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     return emp_platform_window_system()->read_clipboard(buffer, size, used_length);

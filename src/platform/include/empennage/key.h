@@ -34,11 +34,11 @@ typedef enum emp_modifier {
 } emp_modifier_t;
 
 /* Returns the emp_modifier_t flags of the keys that the user holds at the current input event. A text input uses it
- * for Shift and the arrow keys. */
+ * for Shift and the arrow keys. On a different thread than the UI thread, it returns 0. */
 uint32_t emp_key_modifiers(void);
 
 /* Returns true if the current key or character comes from a key that the user holds, and not from a new press. A held key
- * must move a slider again, but it must not click a button again. */
+ * must move a slider again, but it must not click a button again. On a different thread than the UI thread, it returns false. */
 bool emp_key_is_repeated(void);
 
 #ifdef __cplusplus
