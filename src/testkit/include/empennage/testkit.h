@@ -108,7 +108,9 @@ uint64_t emp_test_allocation_count(void);
  * that draws, LVGL allocates memory for its draw tasks, and Empennage allocates nothing. */
 uint64_t emp_test_own_allocation_count(void);
 
-/* Acts as if the GPU driver had reset. Returns EMP_ERROR_NOT_SUPPORTED on the software renderer. */
+/* Acts as if the GPU driver had reset, and marks all windows as changed. The next frame finds the reset, and the renderer then
+ * makes its objects again. Thus call emp_test_run(20) or more before you look at the image.
+ * Returns EMP_ERROR_NOT_SUPPORTED on the software renderer. */
 emp_result_t emp_test_reset_gpu(void);
 
 #ifdef __cplusplus
