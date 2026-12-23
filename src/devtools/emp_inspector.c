@@ -167,7 +167,7 @@ static void start_frame(lv_event_t *event)
 /* Asks for a frame, thus start_frame runs. */
 static void request_update(void)
 {
-    lv_obj_invalidate(inspector.overlay.panel);
+    (void)lv_obj_invalidate(inspector.overlay.panel);
 }
 
 /* Makes a widget that does not react to the user and has no style of the LVGL theme. Returns NULL if there is no

@@ -60,7 +60,7 @@ static lv_obj_t *add_button(lv_obj_t *parent)
 {
     lv_obj_t *button = lv_button_create(parent);
     emp_check(emp_style_apply(button, &item) == EMP_OK, "the button accepts the style");
-    lv_obj_add_event_cb(button, count_event, LV_EVENT_ALL, NULL);
+    (void)lv_obj_add_event_cb(button, count_event, LV_EVENT_ALL, NULL);
     lv_group_add_obj(focus_group(), button);
     return button;
 }
@@ -71,8 +71,8 @@ static void make_app(void)
     emp_check(emp_test_mouse_move(WIDTH - 1, HEIGHT - 1) == EMP_OK, "the mouse is not over a button");
     app.row = lv_obj_create(emp_test_screen());
     emp_check(emp_style_apply(app.row, &row) == EMP_OK, "the row accepts the style");
-    lv_obj_add_event_cb(app.row, count_event, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(emp_test_screen(), count_event, LV_EVENT_ALL, NULL);
+    (void)lv_obj_add_event_cb(app.row, count_event, LV_EVENT_ALL, NULL);
+    (void)lv_obj_add_event_cb(emp_test_screen(), count_event, LV_EVENT_ALL, NULL);
     app.button = add_button(app.row);
     app.other = add_button(app.row);
     emp_check(emp_test_run(500) == EMP_OK, "the app runs");
@@ -80,7 +80,7 @@ static void make_app(void)
 
 static void clean_app(void)
 {
-    lv_obj_remove_event_cb(emp_test_screen(), count_event);
+    (void)lv_obj_remove_event_cb(emp_test_screen(), count_event);
     lv_obj_clean(emp_test_screen());
 }
 
