@@ -9,6 +9,8 @@ typedef struct received {
     unsigned int clicks;
     uint32_t last_key;
     uint32_t last_modifiers;
+    unsigned int presses; /* keys and characters from a new press */
+    unsigned int repeats; /* keys and characters from a key that the user holds */
     lv_obj_t *next; /* Enter moves the focus to this widget. */
 } received_t;
 
@@ -21,6 +23,8 @@ static void receive(lv_event_t *event)
     } else if (code == LV_EVENT_KEY) {
         received->last_key = lv_event_get_key(event);
         received->last_modifiers = emp_key_modifiers();
+        received->presses += emp_key_is_repeated() ? 0U : 1U;
+        received->repeats += emp_key_is_repeated() ? 1U : 0U;
         if (received->last_key == LV_KEY_ENTER && received->next != NULL) {
             lv_group_focus_obj(received->next);
         }
@@ -88,6 +92,18 @@ static void check_keys(void)
               "keys without a widget have no effect");
 }
 
+static void check_held_character(void)
+{
+    received_t received = {0};
+    lv_obj_t *button = make_button(0, &received);
+    emp_check(emp_test_hold_text(" ", 3) == EMP_OK, "the user holds Space");
+    emp_check(received.presses == 1U && received.repeats == 3U && received.last_key == ' ',
+              "the widget can see which characters come from the held key");
+    emp_check(!emp_key_is_repeated(), "after the event, no key is held");
+    emp_check(emp_test_text(" ") == EMP_OK && received.presses == 2U, "the next press is a new one");
+    lv_obj_delete(button);
+}
+
 /* The release of Enter must not click the widget that got the focus from the press. */
 static void check_enter_moves_focus(void)
 {
@@ -138,6 +154,7 @@ int main(void)
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     check_focus();
     check_keys();
+    check_held_character();
     check_enter_moves_focus();
     check_text();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

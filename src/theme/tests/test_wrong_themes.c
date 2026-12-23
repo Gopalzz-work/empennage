@@ -53,6 +53,8 @@ static void check_colors(void)
         {{.tokens.color.danger_foreground = {.color = EMP_PALETTE_RED + 11}}, "color.danger_foreground"},
         {{.tokens.color.overlay = {.opacity = 50}}, "color.overlay"},
         {{.tokens.color.ring = EMP_BLUE_500, .tokens.color.ring.opacity = 101}, "color.ring"},
+        {{.tokens.color.ring = EMP_BLUE_500, .tokens.color.ring.mix = 10}, "color.ring"},
+        {{.tokens.color.card = {.mix = 10}}, "color.card"},
         {{.tokens.color.input = EMP_RGB(0x1000000)}, "color.input"},
         {{.tokens.color.border = {.color = EMP_COLOR_ID_WHITE, .rgb = 0xFF}}, "color.border"},
     };

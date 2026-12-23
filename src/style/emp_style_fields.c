@@ -177,7 +177,7 @@ static bool is_set(const emp_style_values_t *values, const field_t *field)
     switch (field->kind) {
     case KIND_COLOR: {
         const emp_color_t color = read_color(values, field);
-        return color.color != 0U || color.opacity != 0U || color.rgb != 0U;
+        return color.color != 0U || color.opacity != 0U || color.mix != 0U || color.rgb != 0U;
     }
     case KIND_TOKEN:
     case KIND_KEYWORD:
@@ -245,10 +245,13 @@ static const char *check_color(emp_color_t color)
     const bool is_token = color.color >= EMP_COLOR_ID_BACKGROUND && color.color <= EMP_COLOR_ID_OVERLAY;
     const bool is_fixed = color.color >= EMP_COLOR_ID_TRANSPARENT && color.color <= EMP_COLOR_ID_WHITE;
     if (!is_token && !is_fixed && !emp_palette_find(color.color, &rgb)) {
-        return color.color == 0U ? "a color together with its opacity" : "a color such as EMP_BLUE_500";
+        return color.color == 0U ? "a color together with its opacity or its mix" : "a color such as EMP_BLUE_500";
     }
     if (color.opacity > 100U) {
         return "a color with an opacity from 1 to 100";
+    }
+    if (color.mix > 100U) {
+        return "a color with a mix from 0 to 100";
     }
     if (color.rgb > (color.color == EMP_COLOR_ID_RGB ? 0xFFFFFFU : 0U)) {
         return "a color such as EMP_RGB(0x2B7FFF)";
@@ -319,18 +322,13 @@ emp_result_t emp_style_check(const emp_style_t *style)
 
 /* --- Copy and merge --- */
 
+/* A byte that no member uses can have any value. memcmp could then not compare two copies. */
+_Static_assert(sizeof(emp_color_t) == sizeof(uint16_t) + 2U * sizeof(uint8_t) + sizeof(uint32_t),
+               "The members of a color use all of its bytes.");
+
 static void copy_field(emp_style_values_t *values, const emp_style_values_t *source, const field_t *field)
 {
-    unsigned char *target = (unsigned char *)values + field->offset;
-    if (field->kind != KIND_COLOR) {
-        (void)memcpy(target, bytes_of(source, field), field->size);
-        return;
-    }
-    /* The struct has a byte that no member uses. It must stay 0. */
-    const emp_color_t color = read_color(source, field);
-    (void)memcpy(target + offsetof(emp_color_t, color), &color.color, sizeof(color.color));
-    (void)memcpy(target + offsetof(emp_color_t, opacity), &color.opacity, sizeof(color.opacity));
-    (void)memcpy(target + offsetof(emp_color_t, rgb), &color.rgb, sizeof(color.rgb));
+    (void)memcpy((unsigned char *)values + field->offset, bytes_of(source, field), field->size);
 }
 
 void emp_style_copy(emp_style_t *copy, const emp_style_t *style)
