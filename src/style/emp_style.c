@@ -6,17 +6,23 @@
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <empennage/display.h>
+#include <empennage/motion.h>
 
 /* One part of a widget that has styles. The event of the widget keeps the pointer to it, because the user data of the
  * widget belongs to the app. */
 typedef struct styled_part {
     lv_part_t part;
     emp_sheet_t *sheet;
+    uint32_t first_frame; /* the value of frame_count when the widget got the sheet */
 } styled_part_t;
+
+/* The number of frames of all windows. It can start again at 0. */
+static uint32_t frame_count;
 
 static void delete_widget(lv_event_t *event);
 static void change_state(lv_event_t *event);
 static void change_display(lv_event_t *event);
+static void count_frame(lv_event_t *event);
 
 /* --- Parts of a widget --- */
 
@@ -39,7 +45,13 @@ static styled_part_t *find_part(lv_obj_t *widget, lv_part_t part)
     return NULL;
 }
 
-/* Updates the styles of all widgets of a display after a change of its size or its scale. */
+emp_sheet_t *emp_style_sheet_of(lv_obj_t *widget, lv_part_t part)
+{
+    const styled_part_t *styled = find_part(widget, part);
+    return styled != NULL ? styled->sheet : NULL;
+}
+
+/* Counts the frames of a display. Updates the styles of all its widgets after a change of its size or its scale. */
 static emp_result_t watch_display(lv_display_t *display)
 {
     const uint32_t event_count = lv_display_get_event_count(display);
@@ -48,9 +60,14 @@ static emp_result_t watch_display(lv_display_t *display)
             return EMP_OK;
         }
     }
-    return lv_display_add_event_cb(display, change_display, LV_EVENT_RESOLUTION_CHANGED, NULL) != NULL
-               ? EMP_OK
-               : EMP_ERROR_OUT_OF_MEMORY;
+    if (lv_display_add_event_cb(display, count_frame, LV_EVENT_RENDER_READY, NULL) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    if (lv_display_add_event_cb(display, change_display, LV_EVENT_RESOLUTION_CHANGED, NULL) == NULL) {
+        (void)lv_display_remove_event_cb_with_user_data(display, count_frame, NULL);
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    return EMP_OK;
 }
 
 static styled_part_t *add_part(lv_obj_t *widget, lv_part_t part)
@@ -170,8 +187,10 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
     emp_sheet_t *old_sheet = styled->sheet;
     /* An app can call lv_obj_remove_style_all. The next emp_style_apply must then add the LVGL styles again. */
     if (new_sheet != old_sheet || !has_sheet(widget, styled->part, new_sheet)) {
+        emp_transition_stop(widget, styled->part);
         replace_sheet(widget, styled->part, old_sheet, new_sheet);
         styled->sheet = new_sheet;
+        styled->first_frame = frame_count;
     }
     if (old_sheet != NULL) {
         emp_sheet_release(old_sheet);
@@ -183,6 +202,7 @@ static void remove_part(lv_obj_t *widget, styled_part_t *styled)
 {
     /* LVGL can change the state of a widget while it deletes the widget. */
     (void)lv_obj_remove_event_cb_with_user_data(widget, change_state, styled);
+    emp_transition_stop(widget, styled->part);
     if (styled->sheet != NULL) {
         remove_sheet(widget, styled->part, styled->sheet);
         emp_sheet_release(styled->sheet);
@@ -225,15 +245,28 @@ static void change_display(lv_event_t *event)
     lv_obj_tree_walk(NULL, update_widget, lv_event_get_current_target(event));
 }
 
-/* emp_style_refresh.c describes the reason. */
+static void count_frame(lv_event_t *event)
+{
+    (void)event;
+    frame_count++;
+}
+
+/* emp_style_refresh.c describes the reason for the refresh. */
 static void change_state(lv_event_t *event)
 {
     lv_obj_t *widget = lv_event_get_current_target_obj(event);
     const styled_part_t *styled = lv_event_get_user_data(event);
     const lv_state_t *old_state = lv_event_get_param(event);
     const unsigned int changed = (unsigned int)*old_state ^ (unsigned int)lv_obj_get_state(widget);
-    if (styled->sheet != NULL && (changed & (unsigned int)styled->sheet->refresh_states) != 0U) {
+    if (styled->sheet == NULL) {
+        return;
+    }
+    if ((changed & (unsigned int)styled->sheet->refresh_states) != 0U) {
         lv_obj_refresh_style(widget, styled->part, LV_STYLE_PROP_ANY);
+    }
+    /* A new widget must not start with a transition, for example if the app disables it before the first frame. */
+    if (styled->first_frame != frame_count) {
+        emp_transition_change_state(widget, styled->part, styled->sheet, *old_state);
     }
 }
 
@@ -403,7 +436,8 @@ emp_result_t emp_style_start(const emp_config_t *config)
 {
     (void)config;
     emp_style_check_table();
-    return emp_layout_start();
+    const emp_result_t result = emp_layout_start();
+    return result == EMP_OK ? emp_transitions_start() : result;
 }
 
 static lv_obj_tree_walk_res_t release_widget(lv_obj_t *widget, void *user_data)
@@ -424,5 +458,8 @@ void emp_style_stop(void)
     lv_obj_tree_walk(NULL, release_widget, NULL);
     for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
         (void)lv_display_remove_event_cb_with_user_data(display, change_display, NULL);
+        (void)lv_display_remove_event_cb_with_user_data(display, count_frame, NULL);
     }
+    emp_transitions_end();
+    (void)emp_motion_set(EMP_MOTION_SYSTEM); /* It cannot fail on the UI thread. */
 }

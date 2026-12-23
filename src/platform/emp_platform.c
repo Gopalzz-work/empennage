@@ -2,8 +2,10 @@
 #include "window_private.h"
 
 #include <emp_internal/core.h>
+#include <emp_internal/input.h>
 #include <emp_internal/log.h>
 #include <emp_internal/platform.h>
+#include <emp_internal/system.h>
 
 #include <stddef.h>
 
@@ -26,6 +28,9 @@ emp_result_t emp_platform_start(const emp_config_t *config)
     windowless_requested = false;
     const emp_result_t result = system->start();
     window_system = result == EMP_OK ? system : NULL;
+    if (result == EMP_OK && system->visible) { /* In windowless mode, the testkit sets the value. */
+        emp_system_set_reduced_motion(emp_read_reduced_motion());
+    }
     return result;
 }
 
@@ -64,6 +69,7 @@ void emp_platform_close_windows(void)
 void emp_platform_stop(void)
 {
     render_driver = NULL;
+    emp_platform_set_input_filter(NULL);
     window_system->stop();
     window_system = NULL;
 }

@@ -13,6 +13,7 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
 | `emp_accessibility.c` | Role and name |
 | `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
+| `emp_table.c`, `emp_table_rows.c`, `emp_table_text.c`, `table_private.h` | Only for the table. See "The table". |
 | `component_private.h` | Also has the sizes: `EMP_CONTROL_SM`, `EMP_CONTROL_MD`, `EMP_CONTROL_LG`, `EMP_TARGET_MIN` |
 
 ## 1. Describe the component
@@ -114,6 +115,7 @@ If the component has more than one widget:
 - LVGL gives the hover state and the pressed state only to the top clickable widget at the mouse. Call `lv_obj_set_clickable(child, false)` for each child, if the component itself reacts. A label is not clickable already.
 - To show the states of the component also in its children, for example in the box of a checkbox, call `lv_obj_set_state_trickle(widget, true)`. The children then have the same states, and their own styles can use them. This reaches only the direct children: call it also for a child that has children with states.
 - Call `lv_obj_remove_style_all(child)` before you apply a style.
+- If only a child must get the focus, set `.focusable = false` and call `emp_component_join_focus(child)` in `set_up`. The Tab key then stops there. `emp_tabs.c` shows this for a list: only the list is in the focus group, and one item copies its focus states.
 - An app can delete children with `lv_obj_clean`. If the data keeps a pointer to a child, set it to NULL in an `LV_EVENT_DELETE` callback of the child. `emp_component_text.c` shows how.
 
 ## 4. Call the app
@@ -177,6 +179,17 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 - To hold a key, use `emp_test_hold_text(" ", 5)`.
 - Look at both images. The variants must look different. You must see hover and pressed, and a disabled component must be clearly disabled.
 - Run the tests with the address sanitizer: `linux-gcc-asan`. It finds a callback that is not the last step.
+
+## The table
+
+The table is different from the other components, because it must show many rows without new memory:
+
+- **Rows:** only the visible rows have widgets. When the user scrolls, a widget that leaves the visible area gets the content of a row that enters it. The number of widgets depends on the height of the table, not on `row_count`. It can only increase.
+- **Cells:** a cell has no widget. A row draws the texts of its cells itself, and the header draws the titles. Thus a scroll causes only draw tasks of LVGL. The inspector and the accessible names do not see the cells and the titles: they see the table and its rows.
+- **Columns:** the children of the header have only the position and the width of a column. The rows use them.
+- **Texts:** LVGL reads a text until the end of the frame. The table changes its texts only for a scroll, a new size or `emp_table_update`, and never while LVGL draws.
+- **Row height:** it follows the font, the theme and the display scale. The height of all rows is 500,000,000 display pixels or less, because LVGL has special values above 536,870,911. If a very large font needs more, the rows are lower. The built-in styles never need this: `EMP_TABLE_ROWS_MAX` rows with 44 logical pixels and a display scale of 8 need 352,000,000.
+- **Not supported:** scrolling to the side, widgets in a cell, and a height of `EMP_FIT`.
 
 ## Change the color of a component in an app
 

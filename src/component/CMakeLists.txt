@@ -15,8 +15,12 @@ emp_add_module(component
     emp_slider_range.c
     emp_switch.c
     emp_table.c
+    emp_table_rows.c
+    emp_table_text.c
     emp_tabs.c
     emp_text_input.c
+    emp_text_input_content.c
+    emp_text_input_view.c
     emp_toggle.c
   DEPENDS core platform style theme
   LIBRARIES lvgl::lvgl)
