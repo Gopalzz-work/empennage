@@ -14,10 +14,12 @@ emp_result_t emp_text_start(const emp_config_t *config);
 /* Releases all fonts and stops FreeType. */
 void emp_text_stop(void);
 
-/* Writes the LVGL font for a family, a weight from 100 to 900 and a size in display pixels. The LVGL software renderer
- * can draw it. The font contains the fallback fonts and a visible replacement character.
+/* Writes the LVGL font for a family, a weight from 100 to 900 and a size from 1 to 1024 display pixels. The LVGL
+ * software renderer can draw it. The font contains the fallback fonts and a visible replacement character.
  * Equal arguments give the same pointer, and the pointer is valid until emp_text_stop. For an unknown family, the
- * function writes a warning to the log and uses Inter. */
+ * function writes a warning to the log and uses Inter. If 1024 different fonts exist, it writes a warning and gives the
+ * most similar one of them, thus text never disappears.
+ * Returns EMP_ERROR_INVALID_ARGUMENT for a weight or a size outside the range. */
 emp_result_t emp_text_font(const char *family, uint32_t weight, int32_t size, const lv_font_t **font);
 
 typedef enum emp_glyph_format {
@@ -36,14 +38,17 @@ typedef struct emp_glyph_image {
 } emp_glyph_image_t;
 
 /* Makes the image of one glyph. The draw module puts it in the glyph texture, thus it calls this function one time for
- * each glyph. glyph is gid.index of lv_font_glyph_dsc_t, and font is its resolved_font. The pixels are valid until the
- * next call. Returns EMP_ERROR_INVALID_ARGUMENT if emp_text_font did not make the font. For such a font, use
- * lv_font_get_glyph_bitmap. */
+ * each glyph and format. glyph is gid.index of lv_font_glyph_dsc_t, and font is its resolved_font. The three values
+ * font, glyph and format always give the same image until emp_text_stop, thus they are the key of the glyph texture.
+ * The pixels are valid until the next call of a function of this module or of LVGL. Returns EMP_ERROR_INVALID_ARGUMENT
+ * if emp_text_font did not make the font. For such a font, use lv_font_get_glyph_bitmap. */
 emp_result_t emp_text_glyph_image(const lv_font_t *font, uint32_t glyph, emp_glyph_format_t format,
                                   emp_glyph_image_t *image);
 
 typedef struct emp_placed_glyph {
-    const lv_font_t *font; /* the font that has the glyph: the first font or a fallback font */
+    /* The font that has the glyph. It is NULL only if emp_text_font did not make the first font and no font has the
+     * character. LVGL then draws a rectangle. A font of emp_text_font gives the replacement character. */
+    const lv_font_t *font;
     uint32_t glyph;
     uint32_t text_offset;  /* the first byte of the character in the text */
     float x;               /* display pixels from the start of the text */
@@ -53,8 +58,14 @@ typedef struct emp_placed_glyph {
 /* Changes one line of UTF-8 text into glyphs with their positions. This is the place for a shaping library: version 1
  * makes one glyph for each character and applies kerning. A later version can replace the implementation, and the
  * callers do not change.
+ * x is the sum of the widths that LVGL uses, in full pixels, and y is 0. Thus all renderers put a glyph at the same
+ * position. font can be each LVGL font. For an invisible character, for example a line end, the glyph has no pixels.
  * count receives the number of glyphs. Returns EMP_ERROR_LIMIT_REACHED if it is larger than capacity. */
 emp_result_t emp_text_shape(const lv_font_t *font, const char *text, size_t length, emp_placed_glyph_t *glyphs,
                             size_t capacity, size_t *count);
+
+/* For tests and measurements: returns the number of glyph images that this module made since emp_text_start. A steady
+ * frame does not change it. */
+uint64_t emp_text_image_count(void);
 
 #endif

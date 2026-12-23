@@ -59,6 +59,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Focus.** The `focus` block of a style is `LV_STATE_FOCUS_KEY` in LVGL, not `LV_STATE_FOCUSED`. A mouse click on a button then shows no focus ring. A text input calls `lv_obj_set_focus_key` when it gets the focus, because it shows its ring always.
 
+**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
+
 **Driver reset.** `gpu` returns `EMP_ERROR_GPU_LOST`. `draw` destroys its GPU objects, calls `emp_gpu_restart`, makes the objects again and marks all displays as changed. The other modules see nothing.
 
 ## Inside the style module
@@ -113,7 +115,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 
 Notes for these tickets:
 
-- **Fonts before #26:** `emp_text_font` returns `EMP_ERROR_NOT_SUPPORTED`. The style module then uses `LV_FONT_DEFAULT`.
+- **Text on Vulkan (#27, #28):** the key of the glyph texture is font, glyph and format. A symbol of LVGL has a font that the text module did not make. Use `lv_font_get_glyph_bitmap` for it.
 - **Grid (#7):** LVGL puts a child without a position into the first cell. CSS uses the next free cell. The ticket must decide how a child without `col_start` gets its cell.
 - **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
