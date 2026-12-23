@@ -35,8 +35,8 @@ typedef enum property_id {
 typedef enum property_kind {
     KIND_COLOR,
     KIND_NUMBER,
-    KIND_LENGTH,  /* pixels, a percentage or LV_SIZE_CONTENT */
-    KIND_RADIUS,  /* pixels or LV_RADIUS_CIRCLE */
+    KIND_LENGTH,  /* display pixels, a percentage or LV_SIZE_CONTENT */
+    KIND_RADIUS,  /* display pixels or LV_RADIUS_CIRCLE */
     KIND_KEYWORD  /* It has no values between two values. */
 } property_kind_t;
 
@@ -112,24 +112,39 @@ typedef struct values {
     lv_style_value_t of[PROPERTY_COUNT];
 } values_t;
 
+static bool is_horizontal(property_id_t id)
+{
+    return id == WIDTH || id == MIN_WIDTH || id == MAX_WIDTH || id == POSITION_X || id == TRANSLATE_X;
+}
+
 static bool are_equal(property_id_t id, lv_style_value_t first, lv_style_value_t second)
 {
     return properties[id].kind == KIND_COLOR ? lv_color_eq(first.color, second.color) : first.num == second.num;
 }
 
-static bool can_mix(property_id_t id, lv_style_value_t from, lv_style_value_t to)
+/* A percentage of a parent that is as large as its content has no fixed value. */
+static bool has_pixels(const lv_obj_t *widget, lv_part_t part, property_id_t id, lv_style_value_t length)
 {
-    if (properties[id].kind == KIND_KEYWORD) {
-        return false;
+    if (!LV_COORD_IS_PCT(length.num)) {
+        /* LV_COORD_MAX is the default of the largest size: no limit. */
+        return LV_COORD_IS_PX(length.num) && length.num != LV_COORD_MAX;
     }
-    if (properties[id].kind != KIND_LENGTH) {
-        return true;
+    if (id == TRANSLATE_X || id == TRANSLATE_Y) {
+        return part == LV_PART_MAIN;
     }
-    if (LV_COORD_IS_PCT(from.num) && LV_COORD_IS_PCT(to.num)) {
-        return true;
+    const lv_obj_t *parent = lv_obj_get_parent(widget);
+    const lv_style_prop_t side = is_horizontal(id) ? LV_STYLE_WIDTH : LV_STYLE_HEIGHT;
+    return part == LV_PART_MAIN && parent != NULL &&
+           lv_obj_get_style_prop(parent, LV_PART_MAIN, side).num != LV_SIZE_CONTENT;
+}
+
+static bool can_mix(const lv_obj_t *widget, lv_part_t part, property_id_t id, lv_style_value_t from,
+                    lv_style_value_t to)
+{
+    if (properties[id].kind == KIND_LENGTH) {
+        return has_pixels(widget, part, id, from) && has_pixels(widget, part, id, to);
     }
-    /* LV_COORD_MAX is the default of the largest size: no limit. */
-    return LV_COORD_IS_PX(from.num) && LV_COORD_IS_PX(to.num) && from.num != LV_COORD_MAX && to.num != LV_COORD_MAX;
+    return properties[id].kind != KIND_KEYWORD;
 }
 
 static int32_t mix_numbers(int32_t from, int32_t to, float part)
@@ -137,27 +152,53 @@ static int32_t mix_numbers(int32_t from, int32_t to, float part)
     return from + (int32_t)lroundf((float)(to - from) * part);
 }
 
-static lv_style_value_t mix(property_id_t id, lv_style_value_t from, lv_style_value_t to, float part)
+/* Changes a percentage into display pixels, as LVGL does it. */
+static int32_t pixels_of(const lv_obj_t *widget, property_id_t id, int32_t length)
 {
-    if (properties[id].kind == KIND_COLOR) {
-        return (lv_style_value_t){.color = lv_color_make((uint8_t)mix_numbers(from.color.red, to.color.red, part),
-                                                         (uint8_t)mix_numbers(from.color.green, to.color.green, part),
-                                                         (uint8_t)mix_numbers(from.color.blue, to.color.blue, part))};
+    if (!LV_COORD_IS_PCT(length)) {
+        return length;
     }
-    if (properties[id].kind == KIND_LENGTH && LV_COORD_IS_PCT(from.num)) {
-        const int32_t percent = mix_numbers(LV_COORD_GET_PCT(from.num), LV_COORD_GET_PCT(to.num), part);
-        return (lv_style_value_t){.num = LV_PCT(percent)};
+    const int32_t percent = LV_COORD_GET_PCT(length);
+    if (id == TRANSLATE_X || id == TRANSLATE_Y) {
+        return percent * (id == TRANSLATE_X ? lv_obj_get_width(widget) : lv_obj_get_height(widget)) / 100;
     }
-    return (lv_style_value_t){.num = mix_numbers(from.num, to.num, part)};
+    const lv_obj_t *parent = lv_obj_get_parent(widget);
+    const int32_t whole = is_horizontal(id) ? lv_obj_get_content_width(parent) : lv_obj_get_content_height(parent);
+    int32_t margin = 0; /* It is a part of a size in percent. */
+    if (id == WIDTH) {
+        margin = lv_obj_get_style_margin_left(widget, LV_PART_MAIN) + lv_obj_get_style_margin_right(widget, LV_PART_MAIN);
+    } else if (id == HEIGHT) {
+        margin = lv_obj_get_style_margin_top(widget, LV_PART_MAIN) + lv_obj_get_style_margin_bottom(widget, LV_PART_MAIN);
+    }
+    return percent * whole / 100 - margin;
 }
 
 /* LV_RADIUS_CIRCLE is a very large number. The largest visible radius is one half of the shorter side. */
-static lv_style_value_t visible_radius(const lv_obj_t *widget, lv_style_value_t radius)
+static int32_t visible_radius(const lv_obj_t *widget, int32_t radius)
 {
-    if (radius.num != LV_RADIUS_CIRCLE) {
-        return radius;
+    return radius != LV_RADIUS_CIRCLE ? radius
+                                      : LV_MIN(lv_obj_get_width(widget), lv_obj_get_height(widget)) / 2 + 1;
+}
+
+/* Calculates in display pixels, also for percentages: LVGL has only whole percents, and these steps are visible. The
+ * size of the parent can change during a transition, thus each call reads it. */
+static lv_style_value_t mix(const lv_obj_t *widget, property_id_t id, lv_style_value_t from, lv_style_value_t to,
+                            float part)
+{
+    switch (properties[id].kind) {
+    case KIND_COLOR:
+        return (lv_style_value_t){.color = lv_color_make((uint8_t)mix_numbers(from.color.red, to.color.red, part),
+                                                         (uint8_t)mix_numbers(from.color.green, to.color.green, part),
+                                                         (uint8_t)mix_numbers(from.color.blue, to.color.blue, part))};
+    case KIND_LENGTH:
+        return (lv_style_value_t){.num = mix_numbers(pixels_of(widget, id, from.num), pixels_of(widget, id, to.num),
+                                                     part)};
+    case KIND_RADIUS:
+        return (lv_style_value_t){.num = mix_numbers(visible_radius(widget, from.num), visible_radius(widget, to.num),
+                                                     part)};
+    default:
+        return (lv_style_value_t){.num = mix_numbers(from.num, to.num, part)};
     }
-    return (lv_style_value_t){.num = LV_MIN(lv_obj_get_width(widget), lv_obj_get_height(widget)) / 2 + 1};
 }
 
 /* Reads the values of the widget as if it also had these states. */
@@ -215,7 +256,7 @@ static void complete_layers(values_t *from, values_t *to)
     }
 }
 
-/* As in CSS, a gradient does not change smoothly into a plain background or into a different direction. */
+/* A gradient does not change smoothly into a plain background or into a different direction. */
 static void skip_gradient_change(values_t *from, const values_t *to)
 {
     if (from->of[BG_GRAD_DIR].num != to->of[BG_GRAD_DIR].num) {
@@ -350,19 +391,17 @@ static bool make_tracks(run_t *run, const emp_block_motion_t *motion, const valu
         track_t *track = &run->tracks[i];
         const bool is_selected =
             motion->transition == EMP_TRANSITION_ALL || motion->transition == properties[i].transition;
-        if (!is_selected || are_equal(id, from->of[i], final->of[i]) || !can_mix(id, from->of[i], to->of[i])) {
+        if (!is_selected || are_equal(id, from->of[i], final->of[i]) ||
+            !can_mix(run->widget, run->part, id, from->of[i], to->of[i])) {
             track->active = false;
             continue;
         }
         has_track = true;
-        const bool is_radius = properties[i].kind == KIND_RADIUS;
-        const lv_style_value_t end = is_radius ? visible_radius(run->widget, to->of[i]) : to->of[i];
-        if (track->active && are_equal(id, track->to, end)) {
+        if (track->active && are_equal(id, track->to, to->of[i])) {
             continue; /* The new state has no effect on this property. */
         }
-        const lv_style_value_t start = is_radius ? visible_radius(run->widget, from->of[i]) : from->of[i];
         *track = (track_t){.active = true, .ease = motion->ease, .start = lv_tick_get(), .delay = motion->delay,
-                           .duration = motion->duration, .from = start, .to = end, .now = start};
+                           .duration = motion->duration, .from = from->of[i], .to = to->of[i], .now = from->of[i]};
     }
     return has_track;
 }
@@ -433,7 +472,7 @@ void emp_transition_change_state(lv_obj_t *widget, lv_part_t part, const emp_she
 /* --- Time --- */
 
 /* Calculates the value of this moment. Returns true at the end of the track. */
-static bool move_track(property_id_t id, track_t *track)
+static bool move_track(const lv_obj_t *widget, property_id_t id, track_t *track)
 {
     const uint32_t time = lv_tick_elaps(track->start);
     if (time >= track->delay + track->duration) {
@@ -442,7 +481,7 @@ static bool move_track(property_id_t id, track_t *track)
     }
     if (time > track->delay) {
         const float part = (float)(time - track->delay) / (float)track->duration;
-        track->now = mix(id, track->from, track->to, emp_ease(track->ease, part));
+        track->now = mix(widget, id, track->from, track->to, emp_ease(track->ease, part));
     }
     return false;
 }
@@ -455,7 +494,7 @@ static void move_run(run_t *run)
         track_t *track = &run->tracks[i];
         if (track->active) {
             const lv_style_value_t old = track->now;
-            is_complete = move_track((property_id_t)i, track) && is_complete;
+            is_complete = move_track(run->widget, (property_id_t)i, track) && is_complete;
             changed[i] = !are_equal((property_id_t)i, old, track->now);
             if (changed[i]) {
                 lv_style_set_prop(&run->overlay, properties[i].name, track->now);
@@ -465,7 +504,7 @@ static void move_run(run_t *run)
     lv_obj_t *widget = run->widget;
     if (is_complete) {
         for (size_t i = 0; i < PROPERTY_COUNT; i++) {
-            changed[i] = run->tracks[i].active; /* The value of the sheet can be different, for example the radius. */
+            changed[i] = run->tracks[i].active; /* The value of the sheet can be different, for example the color of a transparent layer. */
         }
         remove_overlay(run);
         end_run(run);
