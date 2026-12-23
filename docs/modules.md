@@ -141,7 +141,8 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
 | #26 Fonts | `text` |
-| #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
+| #27 Grayscale text on Vulkan | `draw/emp_draw_text.c`, `emp_glyph_texture.c`, `draw/shaders/glyph.vert`, `glyph.frag` |
+| #28 Subpixel text | The files of #27, a new fragment shader, and `text/emp_glyph.c` |
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
 | #34 Theme file | `theme/emp_theme_file.c`, `devtools/emp_theme_watch.c` |
@@ -149,7 +150,8 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 
 Notes for these tickets:
 
-- **Text on Vulkan (#27, #28):** the key of the glyph texture is font, glyph and format. A symbol of LVGL has a font that the text module did not make. Use `lv_font_get_glyph_bitmap` for it.
+- **Subpixel text (#28):** the key of the glyph texture is font, glyph and format, and each page has one format. `pixel_format` in `emp_glyph_texture.c` selects the Vulkan format of a page. `emp_text_glyph_image` gives 3 bytes for each subpixel, and the gpu module has no texture format with 3 bytes, thus the copy must add a fourth byte. The position of a glyph comes from `left` and `top` of its image, because a subpixel image is wider than a grayscale image. A font that the text module did not make has only grayscale images.
+- **Glyph texture:** `docs/renderers.md` lists its limits. A write ends the pass. Thus `emp_draw_unit.c` makes all missing images of a text at the first missing one, and a new text stops the pass one time.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
@@ -160,16 +162,15 @@ Notes for these tickets:
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
 - **GPU memory:** see "Inside the gpu module".
-- **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
+- **Draw unit (#25, #27, #28):** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It is the only file that includes a private LVGL header, and it must stay small: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4), and the CI job for the newest LVGL code cannot compile it. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.
 - **Order of the items (#25, #27, #28):** `emp_draw_batch.c` has one batch for all pipelines. A new pipeline calls `emp_draw_add` for each item. A different pipeline or texture starts a new batch, thus the order of the items stays correct without a rule for the caller. Each new batch is a draw command. Do not change the order of the items to avoid batches. Add the new draw types to the test `draw_order`, which finds a wrong order.
 - **Instance memory (#25, #27, #28):** `emp_gpu_instances` gives a frame 1 MB, and up to 8 MB if the frame needs more. After an error, `emp_draw_batch.c` counts the missing items of all pipelines and writes one error at the end of the frame.
 - **Textures in a frame (#25, #27, #28):** the gpu functions for textures work only outside a pass. Call `emp_draw_pass_end` before them and `emp_draw_pass_resume` after them. The image of the pass keeps its content.
-- **Tests on Vulkan (#25, #27):** some tests run only on the software renderer, because Vulkan cannot draw their widgets yet. The ticket in this table adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
+- **Tests on Vulkan (#25):** some tests run only on the software renderer, because Vulkan cannot draw their widgets yet. The ticket in this table adds the word `VULKAN` to their entries in the test list and adds the golden images. `text_damaged` starts the app many times and is too slow with Vulkan.
 
 | Ticket | Tests |
 | --- | --- |
 | #25 Layers | `style_layer_images` |
-| #27 Text | `style_text_image`, `text_added_later`, `text_fallback`, `text_kerning`, `text_many_fonts`, `text_own_font`, `text_sizes`, `text_weights`, `testkit_button_click` |
 | The later one of #25 and #27 | `style_states` |
 | None, because the renderer does not support arcs and lines | `testkit_drawing` |
 | Possible now, but without golden images for Vulkan | `theme_images` |
