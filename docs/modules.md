@@ -100,7 +100,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
-| #19 First window | `platform`: a new file for SDL3 windows and events, `emp_platform.c`, `emp_software_driver.c` |
+| #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
 | #21 Messages | `platform/emp_post.c` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
@@ -120,8 +120,11 @@ Notes for these tickets:
 - **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
-- **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. `emp_windowless.c` is one implementation. The SDL3 code is a second one in its own file, and `emp_platform_start` selects it. `emp_window.c` and `emp_input.c` work for both.
+- **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
+- **Display scale and touch (#20):** a new window gets the scale of its monitor, but `emp_sdl_window.c` ignores `SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED`. SDL3 changes touch events into mouse events now. After the ticket sends touch events, it must ignore the mouse events of `SDL_TOUCH_MOUSEID`.
+- **Messages (#21):** `wake` of `emp_window_system_t` is the only way to wake the event loop from a different thread. `emp_platform_step` must handle the messages after `handle_events` and before the LVGL timers.
+- **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
+- **Frame rate:** the refresh timer of LVGL draws a window. Its period is `LV_DEF_REFR_PERIOD`, 33 ms by default.
 - **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
 - **Draw unit (#24):** the unit takes each draw task, but it draws only a fill without a radius and without a gradient. `emp_draw_box.c` collects boxes and draws them with one command. A second pipeline must call `emp_draw_boxes_flush` first, so that the order of overlapping items does not change. `emp_draw_unit.c` is the only file that includes a private LVGL header. After version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). A draw unit there has one function for each shape, with a layer, a clip area, a descriptor and an area. Thus the CI job for the newest LVGL code cannot compile this file. Give the functions of the shapes the same arguments, so that a later version changes only this file.
-- **Vulkan window (#29):** `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Theme values (#9):** the lengths in `emp_theme_light.c` are those of Tailwind CSS v4.3. The colors are a first proposal. The contrast test must confirm them.

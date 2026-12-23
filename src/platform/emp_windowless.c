@@ -4,6 +4,15 @@
 
 #include <stddef.h>
 
+static emp_result_t start(void)
+{
+    return EMP_OK;
+}
+
+static void stop(void)
+{
+}
+
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
     (void)window;
@@ -36,6 +45,11 @@ static emp_result_t handle_events(uint32_t max_wait_ms)
     return EMP_OK;
 }
 
+static void wake(void)
+{
+    /* handle_events does not wait. */
+}
+
 /* The refresh timer of LVGL draws each 33 ms, and it can run before the timers that change the widgets. A test must see
  * all changes after each step, thus this function draws them. */
 static void draw_changes(void)
@@ -49,11 +63,14 @@ static void draw_changes(void)
 }
 
 const emp_window_system_t emp_windowless_system = {
+    .start = start,
+    .stop = stop,
     .open = open_window,
     .close = close_window,
     .set_size = set_size,
     .set_title = set_title,
     .handle_events = handle_events,
+    .wake = wake,
     .draw = draw_changes,
     .visible = false,
 };

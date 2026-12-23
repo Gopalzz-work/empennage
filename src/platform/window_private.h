@@ -34,8 +34,12 @@ typedef struct emp_keyboard {
     lv_obj_t *enter_widget; /* The widget that received the Enter key. It can be deleted: compare only the pointer. */
 } emp_keyboard_t;
 
+struct SDL_Window;
+
 struct emp_window {
     lv_display_t *display; /* NULL: this place is free. */
+    struct SDL_Window *system_window; /* NULL in windowless mode */
+    bool show_failed;                 /* The window did not show the last image of the software renderer. */
     bool closing;          /* The window closes when the current event ends. */
     emp_present_mode_t present_mode;
     bool (*on_close)(emp_window_t *window, void *user_data);
@@ -53,6 +57,9 @@ typedef struct emp_window_size {
 
 /* The part of the platform module that depends on the window system. Windowless mode is one of them. */
 typedef struct emp_window_system {
+    emp_result_t (*start)(void);
+    void (*stop)(void);
+
     /* Makes the window of the system. The description has no values 0 for the size. Writes the real size, which can be
      * different. The display does not exist yet. */
     emp_result_t (*open)(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size);
@@ -65,6 +72,10 @@ typedef struct emp_window_system {
     /* Waits for an event, but not longer than max_wait_ms or until the next LVGL timer. Then handles all events. */
     emp_result_t (*handle_events)(uint32_t max_wait_ms);
 
+    /* Ends the wait of handle_events, or the next wait if there is none now. Each thread can call it. This is the only
+     * way to wake the event loop from a different thread. */
+    void (*wake)(void);
+
     /* Draws the changes at the end of a step. NULL: the refresh timer of LVGL draws them. */
     void (*draw)(void);
 
@@ -75,11 +86,21 @@ typedef struct emp_window_system {
 /* The window system of windowless mode, in emp_windowless.c */
 extern const emp_window_system_t emp_windowless_system;
 
+/* The windows of the operating system, in emp_sdl_window.c */
+extern const emp_window_system_t emp_sdl_window_system;
+
+/* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. pixels is the start
+ * of the full image in LV_COLOR_FORMAT_XRGB8888, without padding between the rows. The log contains an error. */
+void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row);
+
 /* Returns the active window system. Returns NULL if the platform module does not run or has no window system. */
 const emp_window_system_t *emp_platform_window_system(void);
 
 /* Returns true for an open window, and also if it closes when the current event ends. */
 bool emp_window_is_open(const emp_window_t *window);
+
+/* Returns true if a minimum of one window is open. */
+bool emp_windows_any_open(void);
 
 /* Returns the open window of a display, or NULL. */
 emp_window_t *emp_window_of_display(const lv_display_t *display);
