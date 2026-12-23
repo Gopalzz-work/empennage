@@ -232,6 +232,25 @@ static lv_obj_t *focused_widget(const emp_keyboard_t *keyboard)
     return keyboard->focus_group != NULL ? lv_group_get_focused(keyboard->focus_group) : NULL;
 }
 
+/* The press of Enter can delete the widget, for example in on_submit of a text input. LVGL cannot find out if a pointer
+ * belongs to a deleted widget. */
+static void forget_enter_widget(lv_event_t *event)
+{
+    emp_keyboard_t *keyboard = lv_event_get_user_data(event);
+    keyboard->enter_widget = NULL;
+}
+
+/* Returns NULL if LVGL deleted the widget already. */
+static lv_obj_t *take_enter_widget(emp_keyboard_t *keyboard)
+{
+    lv_obj_t *widget = keyboard->enter_widget;
+    keyboard->enter_widget = NULL;
+    if (widget != NULL) {
+        (void)lv_obj_remove_event_cb_with_user_data(widget, forget_enter_widget, keyboard); /* It is always there. */
+    }
+    return widget;
+}
+
 /* LVGL sends the release and the click to the widget that has the focus now. If this is not the widget that received
  * the press, the click would be wrong, for example in a dialog that the press opened. */
 static void release_enter(emp_keyboard_t *keyboard, bool click)
@@ -241,13 +260,17 @@ static void release_enter(emp_keyboard_t *keyboard, bool click)
     }
     keyboard->enter_pressed = false;
     emp_focus_before_key(keyboard->focus_group);
-    const bool accepted = click && focused_widget(keyboard) == keyboard->enter_widget;
+    lv_obj_t *pressed_widget = keyboard->enter_widget;
+    /* LVGL sends no release to a disabled widget, thus its pressed state must end with LV_EVENT_PRESS_LOST. */
+    const bool accepted = click && focused_widget(keyboard) == pressed_widget &&
+                          (pressed_widget == NULL || !lv_obj_has_state(pressed_widget, LV_STATE_DISABLED));
     if (!accepted) {
         lv_indev_wait_release(keyboard->device); /* LVGL ignores the release. */
     }
     send_key(keyboard, LV_KEY_ENTER, false);
-    if (!accepted && keyboard->enter_widget != NULL && lv_obj_is_in_widget_tree(keyboard->enter_widget)) {
-        (void)lv_obj_send_event(keyboard->enter_widget, LV_EVENT_PRESS_LOST, keyboard->device);
+    lv_obj_t *widget = take_enter_widget(keyboard);
+    if (!accepted && widget != NULL) {
+        (void)lv_obj_send_event(widget, LV_EVENT_PRESS_LOST, keyboard->device);
     }
 }
 
@@ -256,7 +279,10 @@ static void press_enter(emp_keyboard_t *keyboard)
     emp_focus_before_key(keyboard->focus_group);
     if (!keyboard->enter_pressed) {
         keyboard->enter_pressed = true;
-        keyboard->enter_widget = focused_widget(keyboard);
+        lv_obj_t *widget = focused_widget(keyboard);
+        const bool is_watched =
+            widget != NULL && lv_obj_add_event_cb(widget, forget_enter_widget, LV_EVENT_DELETE, keyboard) != NULL;
+        keyboard->enter_widget = is_watched ? widget : NULL;
         send_key(keyboard, LV_KEY_ENTER, true);
     } else if (keyboard->focus_group != NULL && focused_widget(keyboard) == keyboard->enter_widget) {
         /* The user holds the key. A text input gets more lines, but a button gets no more clicks. */
@@ -543,6 +569,7 @@ void emp_window_input_stop(emp_window_t *window)
     lv_indev_delete(window->keyboard.device);
     lv_group_t *group = window->keyboard.own_group;
     window->pointer.device = NULL;
+    (void)take_enter_widget(&window->keyboard); /* The widgets still exist. */
     window->keyboard = (emp_keyboard_t){0};
     emp_focus_group_delete(group);
 }

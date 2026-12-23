@@ -334,7 +334,9 @@ int main(void)
     check_close_in_callback(LV_EVENT_FOCUSED, false);
     check_close_in_callback(LV_EVENT_DEFOCUSED, true);
     check_close_in_callback(LV_EVENT_DEFOCUSED, false);
+    check_close_in_callback(LV_EVENT_KEY, true);
     check_close_in_callback(LV_EVENT_KEY, false);
+    check_close_in_callback(LV_EVENT_PRESSED, true);
     check_close_in_callback(LV_EVENT_PRESSED, false);
     check_close_window_in_callback();
     check_close_window_with_dialog();
