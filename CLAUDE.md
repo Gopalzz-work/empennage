@@ -8,7 +8,7 @@ License: MIT. Copyright (c) 2026 Gopalzz.
 
 ### Issue tracker
 
-Issues are GitHub issues in `wkt-work/empennage`. See `docs/agents/issue-tracker.md`.
+Issues are GitHub issues in `Gopalzz-work/empennage`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
