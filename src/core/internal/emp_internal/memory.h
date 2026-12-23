@@ -1,0 +1,20 @@
+/* Memory for all modules. It comes from mimalloc, not from the malloc of the app. */
+
+#ifndef EMP_INTERNAL_MEMORY_H
+#define EMP_INTERNAL_MEMORY_H
+
+#include <stddef.h>
+
+/* Returns NULL if there is no memory. The caller releases the block with emp_free. */
+void *emp_alloc(size_t size);
+
+/* As emp_alloc, for an array. All bytes are 0. Returns NULL if count * size is too large. */
+void *emp_alloc_zeroed(size_t count, size_t size);
+
+/* Changes the size of a block. After a failure it returns NULL, and the old block stays valid. */
+void *emp_realloc(void *block, size_t size);
+
+/* The block can be NULL. */
+void emp_free(void *block);
+
+#endif

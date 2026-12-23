@@ -1,0 +1,80 @@
+# Functions for the build list and the test list of a module. docs/build.md has examples.
+
+# emp_add_module(<name>
+#   [STANDALONE]            a separate library, empennage::<name>, that an app can leave out
+#   [SOURCES <file>...]
+#   [DEPENDS <module>...]   the modules whose headers this module can include
+#   [LIBRARIES <target>...] the dependencies that this module can call
+# )
+#
+# Folders of a module:
+#   include/empennage/      public headers
+#   internal/emp_internal/  headers for other modules
+#   the module folder       sources and private headers
+function(emp_add_module name)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "STANDALONE" "" "SOURCES;DEPENDS;LIBRARIES")
+  if(arg_UNPARSED_ARGUMENTS)
+    message(FATAL_ERROR "emp_add_module(${name}): unknown argument ${arg_UNPARSED_ARGUMENTS}")
+  endif()
+
+  # The headers that this module shows to other modules.
+  add_library(empennage_${name}_headers INTERFACE)
+  add_library(empennage::${name}_headers ALIAS empennage_${name}_headers)
+  target_include_directories(empennage_${name}_headers INTERFACE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/internal)
+  foreach(module IN LISTS arg_DEPENDS)
+    target_link_libraries(empennage_${name}_headers INTERFACE empennage::${module}_headers)
+  endforeach()
+
+  if(arg_STANDALONE)
+    emp_add_standalone_library(${name} "${arg_SOURCES}" "${arg_LIBRARIES}")
+    return()
+  endif()
+
+  target_include_directories(empennage PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+  if(arg_SOURCES)
+    add_library(empennage_${name} OBJECT ${arg_SOURCES})
+    emp_target_defaults(empennage_${name})
+    target_link_libraries(empennage_${name} PRIVATE empennage::${name}_headers ${arg_LIBRARIES})
+    target_sources(empennage PRIVATE $<TARGET_OBJECTS:empennage_${name}>)
+    target_link_libraries(empennage PRIVATE ${arg_LIBRARIES})
+  endif()
+endfunction()
+
+function(emp_add_standalone_library name sources libraries)
+  if(sources)
+    add_library(empennage_${name} STATIC ${sources})
+    emp_target_defaults(empennage_${name})
+    target_include_directories(empennage_${name} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(empennage_${name}
+      PUBLIC empennage::empennage
+      PRIVATE empennage::${name}_headers ${libraries})
+  else()
+    add_library(empennage_${name} INTERFACE)
+    target_link_libraries(empennage_${name} INTERFACE empennage::empennage)
+  endif()
+  add_library(empennage::${name} ALIAS empennage_${name})
+endfunction()
+
+# emp_add_test(<name>
+#   MODULE <module>          the label of the test: ctest -L <module>
+#   SOURCES <file>...
+#   [INTERNALS <module>...]  modules whose internal headers the test includes
+#   [LIBRARIES <target>...]
+# )
+# The program test_<name> passes if it returns 0.
+function(emp_add_test name)
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES)
+    message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>...")
+  endif()
+  add_executable(test_${name} ${arg_SOURCES})
+  emp_target_defaults(test_${name})
+  target_link_libraries(test_${name} PRIVATE empennage::testkit ${arg_LIBRARIES})
+  foreach(module IN LISTS arg_INTERNALS)
+    target_link_libraries(test_${name} PRIVATE empennage::${module}_headers)
+  endforeach()
+  add_test(NAME ${name} COMMAND test_${name})
+  set_tests_properties(${name} PROPERTIES LABELS ${arg_MODULE} TIMEOUT 60)
+endfunction()

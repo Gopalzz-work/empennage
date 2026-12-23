@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.28)
+
+project(empennage VERSION 0.1.0 LANGUAGES C)
+
+option(EMP_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(EMP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(EMP_BUILD_DEVTOOLS "Build the devtools module" ${PROJECT_IS_TOP_LEVEL})
+option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${PROJECT_IS_TOP_LEVEL})
+set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
+
+include(cmake/EmpCompiler.cmake)
+include(cmake/EmpDependencies.cmake)
+include(cmake/EmpModule.cmake)
+
+emp_enable_sanitizers()
+emp_add_dependencies()
+
+# The modules add their sources, headers and libraries to this target. Do not add module sources here.
+add_library(empennage STATIC)
+add_library(empennage::empennage ALIAS empennage)
+set_target_properties(empennage PROPERTIES LINKER_LANGUAGE C)
+target_link_libraries(empennage PUBLIC lvgl::lvgl)
+
+# A module comes after the modules that it depends on.
+set(emp_modules core platform gpu text draw style theme component)
+if(EMP_BUILD_DEVTOOLS)
+  list(APPEND emp_modules devtools)
+endif()
+if(EMP_BUILD_TESTS)
+  list(APPEND emp_modules testkit)
+endif()
+
+foreach(module IN LISTS emp_modules)
+  add_subdirectory(src/${module})
+endforeach()
+
+if(EMP_BUILD_TESTS)
+  enable_testing()
+  foreach(module IN LISTS emp_modules)
+    add_subdirectory(src/${module}/tests)
+  endforeach()
+  add_subdirectory(tests)
+endif()
+
+if(EMP_BUILD_EXAMPLES)
+  enable_testing()
+  add_subdirectory(examples)
+endif()

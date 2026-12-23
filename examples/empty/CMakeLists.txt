@@ -1,0 +1,6 @@
+add_executable(example_empty main.c)
+emp_target_defaults(example_empty)
+target_link_libraries(example_empty PRIVATE empennage::empennage)
+
+add_test(NAME example_empty COMMAND example_empty)
+set_tests_properties(example_empty PROPERTIES LABELS example TIMEOUT 60)
