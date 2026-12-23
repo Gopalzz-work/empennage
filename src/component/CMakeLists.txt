@@ -13,6 +13,7 @@ emp_add_module(component
     emp_overlay.c
     emp_select.c
     emp_slider.c
+    emp_slider_range.c
     emp_switch.c
     emp_table.c
     emp_tabs.c
