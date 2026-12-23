@@ -33,6 +33,16 @@ emp_result_t emp_component_check_enum(const emp_component_type_t *type, const ch
     return EMP_ERROR_INVALID_ARGUMENT;
 }
 
+emp_result_t emp_component_check_limit(const emp_component_type_t *type, const char *field, uint32_t count, int limit)
+{
+    if (count <= (uint32_t)limit) {
+        return EMP_OK;
+    }
+    emp_log(EMP_LOG_ERROR, "The descriptor of a %s has the value %u in the field %s. The limit is %d.", type->name,
+            (unsigned int)count, field, limit);
+    return EMP_ERROR_LIMIT_REACHED;
+}
+
 lv_obj_t *emp_component_fail(emp_result_t error)
 {
     emp_error_set(error);

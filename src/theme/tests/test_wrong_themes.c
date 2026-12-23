@@ -27,11 +27,11 @@ static bool is_dark(void)
 }
 
 /* Tries the theme and expects a message that contains the text. */
-static void check_wrong(const emp_theme_t *theme, const char *text)
+static void check_error(const emp_theme_t *theme, emp_result_t error, const char *text)
 {
     const emp_tokens_t before = *emp_theme_tokens();
     last_error[0] = '\0';
-    const bool is_rejected = emp_theme_set(theme) == EMP_ERROR_INVALID_ARGUMENT;
+    const bool is_rejected = emp_theme_set(theme) == error;
     const emp_tokens_t *after = emp_theme_tokens();
     const bool is_equal = after->spacing == before.spacing && after->radius.md == before.radius.md &&
                           after->color.primary.color == before.color.primary.color;
@@ -40,6 +40,11 @@ static void check_wrong(const emp_theme_t *theme, const char *text)
     if (!is_named) {
         emp_check(false, last_error);
     }
+}
+
+static void check_wrong(const emp_theme_t *theme, const char *text)
+{
+    check_error(theme, EMP_ERROR_INVALID_ARGUMENT, text);
 }
 
 static void check_colors(void)
@@ -101,16 +106,16 @@ static void check_base_themes(void)
     emp_theme_t themes[100] = {0};
     themes[0].name = "first";
     themes[0].base = &themes[0];
-    check_wrong(&themes[0], "make a circle");
+    check_error(&themes[0], EMP_ERROR_LIMIT_REACHED, "make a circle");
     themes[0].base = &themes[1];
     themes[1].base = &themes[2];
     themes[2].base = &themes[1];
-    check_wrong(&themes[0], "The theme \"first\"");
+    check_error(&themes[0], EMP_ERROR_LIMIT_REACHED, "The theme \"first\"");
 
     for (size_t i = 0; i < 99; i++) {
         themes[i].base = &themes[i + 1U];
     }
-    check_wrong(&themes[0], "more than 16 base themes");
+    check_error(&themes[0], EMP_ERROR_LIMIT_REACHED, "more than 16 base themes");
     themes[16].base = NULL;
     themes[16].tokens.spacing = 7;
     emp_check(emp_theme_set(&themes[0]) == EMP_OK && emp_theme_tokens()->spacing == 7.0f, "16 base themes are correct");

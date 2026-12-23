@@ -37,7 +37,7 @@ typedef struct emp_tab {
 
 typedef struct emp_tabs_desc {
     const emp_tab_t *tabs;
-    uint32_t tab_count;
+    uint32_t tab_count; /* up to EMP_TABS_MAX */
     uint32_t selected; /* It must be less than tab_count. It can be a disabled tab. */
     emp_tabs_variant_t variant;
     emp_size_t size;

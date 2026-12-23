@@ -46,6 +46,10 @@ emp_result_t emp_component_check(const emp_component_type_t *type, const lv_obj_
 emp_result_t emp_component_check_enum(const emp_component_type_t *type, const char *field, uint32_t value,
                                       uint32_t count);
 
+/* Checks a number of the descriptor, for example a tab_count. limit is a value of limits.h. Returns
+ * EMP_ERROR_LIMIT_REACHED for a larger number. */
+emp_result_t emp_component_check_limit(const emp_component_type_t *type, const char *field, uint32_t count, int limit);
+
 /* Sets emp_last_error and returns NULL. */
 lv_obj_t *emp_component_fail(emp_result_t error);
 

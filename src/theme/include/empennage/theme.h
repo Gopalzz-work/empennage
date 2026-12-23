@@ -29,8 +29,8 @@ extern const emp_theme_t emp_theme_dark;
 
 /* Changes the theme of all windows. The widgets stay the same. The function copies the values. emp_start sets
  * emp_theme_light.
- * Returns EMP_ERROR_INVALID_ARGUMENT if a value is wrong, or if the base themes make a circle. The old theme then stays
- * active. */
+ * Returns EMP_ERROR_INVALID_ARGUMENT if a value is wrong, and EMP_ERROR_LIMIT_REACHED if the theme has more than
+ * EMP_THEME_BASES_MAX base themes, or if the base themes make a circle. The old theme then stays active. */
 emp_result_t emp_theme_set(const emp_theme_t *theme);
 
 /* Returns the values of the active theme. Each value is set. The pointer is valid until the next theme change.

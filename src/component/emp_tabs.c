@@ -8,6 +8,7 @@
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <emp_internal/style.h>
+#include <empennage/limits.h>
 #include <empennage/tabs.h>
 
 /* An app can delete each widget, for example with lv_obj_clean. The pointer is then NULL. */
@@ -495,6 +496,9 @@ static emp_result_t check(const lv_obj_t *parent, const emp_tabs_desc_t *desc)
     if (result == EMP_OK) {
         result = emp_component_check_enum(&tabs_type, "size", (uint32_t)desc->size, EMP_SIZE_COUNT);
     }
+    if (result == EMP_OK) {
+        result = emp_component_check_limit(&tabs_type, "tab_count", desc->tab_count, EMP_TABS_MAX);
+    }
     return result == EMP_OK ? check_tabs(desc) : result;
 }
 
@@ -596,5 +600,5 @@ emp_result_t emp_tabs_set_selected(lv_obj_t *tabs, uint32_t index)
 uint32_t emp_tabs_selected(const lv_obj_t *tabs)
 {
     const tabs_t *data = emp_component_data(tabs, &tabs_type);
-    return data != NULL ? data->selected : 0U;
+    return data != NULL ? data->selected : EMP_NO_INDEX;
 }

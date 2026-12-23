@@ -267,6 +267,10 @@ static void check_errors(void)
     emp_check(fails(screen, &(emp_dialog_desc_t){.title = "A", .buttons = wrong_buttons, .button_count = 1}, "variant"),
               "a wrong variant of a button is an error");
     emp_check(fails(screen, &(emp_dialog_desc_t){.title = "A", .style = &wrong}, "wrong"), "a wrong style is an error");
+    const emp_dialog_desc_t many = {.title = "A", .buttons = two_buttons, .button_count = EMP_DIALOG_BUTTONS_MAX + 1};
+    emp_check(emp_dialog_create(screen, &many) == NULL && emp_last_error() == EMP_ERROR_LIMIT_REACHED &&
+                  strstr(last_error, "button_count") != NULL,
+              "too many buttons are an error");
     emp_check(emp_dialog_close(screen) == EMP_ERROR_INVALID_ARGUMENT && emp_dialog_content(screen) == NULL &&
                   emp_dialog_close(NULL) == EMP_ERROR_INVALID_ARGUMENT,
               "a different widget is not a dialog");

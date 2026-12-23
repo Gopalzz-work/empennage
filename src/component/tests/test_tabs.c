@@ -151,10 +151,13 @@ static void check_errors(void)
                       strstr(last_error, cases[i].word) != NULL,
                   "a wrong descriptor is an error, and the log names the cause");
     }
+    emp_check(emp_tabs_create(screen, &(emp_tabs_desc_t){.tabs = three_tabs, .tab_count = UINT32_MAX}) == NULL &&
+                  emp_last_error() == EMP_ERROR_LIMIT_REACHED && strstr(last_error, "tab_count") != NULL,
+              "too many tabs are an error");
     emp_check(lv_obj_get_child_count(screen) == 0U, "after an error, there is no new widget");
 
     lv_obj_t *button = emp_button_create(screen, NULL);
-    emp_check(emp_tabs_set_selected(button, 0) == EMP_ERROR_INVALID_ARGUMENT && emp_tabs_selected(button) == 0U &&
+    emp_check(emp_tabs_set_selected(button, 0) == EMP_ERROR_INVALID_ARGUMENT && emp_tabs_selected(button) == EMP_NO_INDEX &&
                   emp_tabs_panel(button, 0) == NULL,
               "a different component is an error");
     lv_obj_delete(button);

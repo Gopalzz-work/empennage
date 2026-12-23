@@ -57,6 +57,8 @@ static void check_errors(void)
     desc.size = EMP_SIZE_MD;
     desc.column_count = 0;
     emp_check(is_error(&desc, EMP_ERROR_INVALID_ARGUMENT, "columns"), "a table without columns is an error");
+    desc.column_count = UINT32_MAX;
+    emp_check(is_error(&desc, EMP_ERROR_LIMIT_REACHED, "column_count"), "too many columns are an error");
     desc.columns = bad_align;
     desc.column_count = 2;
     emp_check(is_error(&desc, EMP_ERROR_INVALID_ARGUMENT, "Column 1"), "a wrong align is an error with the column");

@@ -303,6 +303,9 @@ static emp_result_t check(const lv_obj_t *parent, const emp_table_desc_t *desc)
         result = emp_component_check_enum(&table_type, "size", (uint32_t)desc->size, EMP_SIZE_COUNT);
     }
     if (result == EMP_OK) {
+        result = emp_component_check_limit(&table_type, "column_count", desc->column_count, EMP_TABLE_COLUMNS_MAX);
+    }
+    if (result == EMP_OK) {
         result = check_columns(desc);
     }
     if (result == EMP_OK && desc->get_cell == NULL) {

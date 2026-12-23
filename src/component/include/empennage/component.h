@@ -21,7 +21,8 @@ extern "C" {
  *   each callback. In a callback for LV_EVENT_DELETE, the functions of the component do not work any more: do not call
  *   them there.
  * - A set function changes the value but does not call the callback of the app. It returns
- *   EMP_ERROR_INVALID_ARGUMENT if the object is a different component. A get function then returns 0.
+ *   EMP_ERROR_INVALID_ARGUMENT if the object is a different component. A get function then returns 0, and a
+ *   function that returns an index gives EMP_NO_INDEX.
  * - To disable or enable a component, use lv_obj_set_state with LV_STATE_DISABLED.
  *
  * All descriptors have these fields:

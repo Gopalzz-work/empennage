@@ -14,7 +14,11 @@ enum {
     EMP_FONT_FILES_MAX = 32,       /* font files that an app adds */
     EMP_THEME_FILE_MAX = 256 * 1024, /* bytes in a theme file */
     EMP_TABLE_ROWS_MAX = 1000000,  /* rows of a table. LVGL stores a scroll position in 32 bits. */
-    EMP_SELECT_ITEMS_MAX = 1000000 /* items of a select, for the same reason */
+    EMP_SELECT_ITEMS_MAX = 1000000, /* items of a select, for the same reason */
+    EMP_TABLE_COLUMNS_MAX = 256,
+    EMP_TABS_MAX = 256,            /* tabs of a tabs component */
+    EMP_DIALOG_BUTTONS_MAX = 16,
+    EMP_THEME_BASES_MAX = 16       /* base themes of a theme: its base, the base of this theme, and so on */
 };
 
 #endif

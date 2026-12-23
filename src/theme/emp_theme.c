@@ -6,12 +6,11 @@
 #include <emp_internal/log.h>
 #include <emp_internal/style.h>
 #include <emp_internal/theme.h>
+#include <empennage/limits.h>
 #include <empennage/theme.h>
 
 #include <stdbool.h>
 #include <stddef.h>
-
-enum { BASE_THEMES_MAX = 16 };
 
 static emp_tokens_t active_tokens;
 
@@ -19,7 +18,7 @@ static emp_tokens_t active_tokens;
 static emp_result_t join(const emp_theme_t *theme, emp_tokens_t *tokens)
 {
     const emp_theme_t *current = theme;
-    for (size_t i = 0; i <= BASE_THEMES_MAX && current != NULL; i++) {
+    for (size_t i = 0; i <= EMP_THEME_BASES_MAX && current != NULL; i++) {
         const emp_result_t result = emp_theme_check(current);
         if (result != EMP_OK) {
             return result;
@@ -29,8 +28,8 @@ static emp_result_t join(const emp_theme_t *theme, emp_tokens_t *tokens)
     }
     if (current != NULL) {
         emp_log(EMP_LOG_ERROR, "The theme \"%s\" has more than %d base themes, or its base themes make a circle.",
-                emp_theme_name(theme), (int)BASE_THEMES_MAX);
-        return EMP_ERROR_INVALID_ARGUMENT;
+                emp_theme_name(theme), (int)EMP_THEME_BASES_MAX);
+        return EMP_ERROR_LIMIT_REACHED;
     }
     emp_theme_fill(tokens, &emp_theme_light.tokens);
     return EMP_OK;

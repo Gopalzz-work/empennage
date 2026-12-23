@@ -26,7 +26,7 @@ typedef struct emp_dialog_desc {
     const char *title;
     const char *text; /* NULL: none. For other content, use emp_dialog_content. */
     const emp_dialog_button_t *buttons;
-    uint32_t button_count;
+    uint32_t button_count; /* up to EMP_DIALOG_BUTTONS_MAX */
     emp_dialog_variant_t variant;
     emp_size_t size;
     bool dismissible; /* Escape and a click beside the dialog close it. */

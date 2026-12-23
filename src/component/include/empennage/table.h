@@ -20,7 +20,7 @@ typedef struct emp_table_column {
 
 typedef struct emp_table_desc {
     const emp_table_column_t *columns;
-    uint32_t column_count;
+    uint32_t column_count; /* 1 to EMP_TABLE_COLUMNS_MAX */
     uint32_t row_count; /* up to EMP_TABLE_ROWS_MAX */
     emp_size_t size;
 
@@ -45,7 +45,8 @@ typedef struct emp_table_desc {
  * - The rows and the header use the text fields of the style. A larger font makes them higher.
  * - The table does not scroll to the side. If the columns are wider than the table, the log has a warning.
  * - emp_last_error returns EMP_ERROR_INVALID_ARGUMENT if there are no columns, if a column has a wrong width or align, or if
- *   get_cell is NULL. It returns EMP_ERROR_LIMIT_REACHED for more than EMP_TABLE_ROWS_MAX rows. */
+ *   get_cell is NULL. It returns EMP_ERROR_LIMIT_REACHED for more than EMP_TABLE_ROWS_MAX rows or
+ *   EMP_TABLE_COLUMNS_MAX columns. */
 lv_obj_t *emp_table_create(lv_obj_t *parent, const emp_table_desc_t *desc);
 
 /* Sets the number of rows and reads all visible cells again. Call it after each change of the data. It removes the selection

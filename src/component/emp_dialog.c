@@ -6,6 +6,7 @@
 #include <empennage/dialog.h>
 #include <empennage/display.h>
 #include <empennage/key.h>
+#include <empennage/limits.h>
 
 #include <emp_internal/log.h>
 
@@ -316,6 +317,9 @@ static emp_result_t check(const lv_obj_t *parent, const emp_dialog_desc_t *desc)
     }
     if (result == EMP_OK) {
         result = emp_component_check_enum(&dialog_type, "size", (uint32_t)desc->size, EMP_SIZE_COUNT);
+    }
+    if (result == EMP_OK) {
+        result = emp_component_check_limit(&dialog_type, "button_count", desc->button_count, EMP_DIALOG_BUTTONS_MAX);
     }
     if (result == EMP_OK && desc->button_count > 0U && desc->buttons == NULL) {
         emp_log(EMP_LOG_ERROR, "The descriptor of a dialog has a button_count, but no buttons.");
