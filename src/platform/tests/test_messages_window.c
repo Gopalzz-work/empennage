@@ -57,6 +57,41 @@ static void check_wake(void)
     emp_check(wait_for_message(&handled) < STEP_TIME_MAX / 2, "the event loop does not wait if a message waits");
 }
 
+/* --- The user changes the size of the window --- */
+
+static int SDLCALL send_now(void *data)
+{
+    return (int)emp_post(set_flag, data);
+}
+
+/* An app does this when its thread reports the end of its work. The thread can still be in emp_post. */
+static void wait_for_sender(void *data)
+{
+    int result = -1;
+    SDL_Thread *thread = SDL_CreateThread(send_now, "sender", data);
+    emp_check(thread != NULL, "a thread starts");
+    SDL_WaitThread(thread, &result);
+    emp_check(result == (int)EMP_OK, "a handler can wait for a thread that sends a message");
+}
+
+/* SDL3 sends this event while Windows does not return to the event loop. test_drag_win32.c does it with a real drag. */
+static void push_live_size(void)
+{
+    SDL_Event event = {
+        .window = {.type = SDL_EVENT_WINDOW_EXPOSED, .windowID = SDL_GetWindowID(emp_test_system_window()), .data1 = 1},
+    };
+    emp_check(SDL_PushEvent(&event), "SDL3 accepts a window event");
+}
+
+static void check_live_size(void)
+{
+    bool handled = false;
+    emp_check(emp_post(wait_for_sender, &handled) == EMP_OK, "the message is accepted");
+    push_live_size();
+    push_live_size();
+    emp_check(handled, "messages run while the user changes the size");
+}
+
 /* --- Handlers that end the event loop --- */
 
 static void quit(void *data)
@@ -139,8 +174,13 @@ int main(void)
     emp_test_start_window_app();
     emp_window_t *window = open_window();
     check_wake();
+    check_live_size();
     check_chain(window, &chain);
-    emp_check(emp_post(close_window, window) == EMP_OK && emp_run() == EMP_OK, "a closed window ends emp_run");
+    emp_check(emp_post(close_window, window) == EMP_OK, "the message is accepted");
+    push_live_size();
+    emp_check(emp_window_screen(window) == NULL && emp_test_system_window() != NULL,
+              "the window closes only when SDL3 does not use it");
+    emp_check(emp_run() == EMP_OK && emp_test_system_window() == NULL, "a closed window ends emp_run");
     emp_check(emp_stop() == EMP_OK, "an endless chain of messages does not stop emp_stop");
     emp_check(chain.last_result == EMP_ERROR_NOT_STARTED, "the chain ends in emp_stop");
 

@@ -13,3 +13,6 @@ emp_add_test(component_switch_images MODULE component SOURCES test_switch_images
 emp_add_test(component_tabs MODULE component SOURCES test_tabs.c)
 emp_add_test(component_tabs_input MODULE component SOURCES test_tabs_input.c)
 emp_add_test(component_tabs_images MODULE component SOURCES test_tabs_images.c state_table.c)
+emp_add_test(component_slider MODULE component SOURCES test_slider.c)
+emp_add_test(component_slider_images MODULE component SOURCES test_slider_images.c state_table.c)
+emp_add_test(component_slider_input MODULE component SOURCES test_slider_input.c INTERNALS platform)

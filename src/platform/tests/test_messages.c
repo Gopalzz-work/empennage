@@ -1,5 +1,6 @@
 /* Threads send messages to the UI thread of a windowless app. */
 
+#include "../post_private.h"
 #include "test_thread.h"
 
 #include <emp_internal/platform.h>
@@ -235,28 +236,36 @@ static void check_stop_round(void)
 
 /* --- A thread that wakes the event loop during emp_stop --- */
 
-static SDL_AtomicInt wake_started;
-static SDL_AtomicInt wake_ended;
+static SDL_AtomicInt queue_locked;
+static SDL_AtomicInt queue_released;
 
-/* SDL3 calls this function on the thread that wakes the event loop, in the middle of the wake. */
-static bool SDLCALL slow_down_wake(void *user_data, SDL_Event *event)
+/* SDL3 locks its event queue while it calls this function. A thread that wakes the event loop then waits for the lock. */
+static bool SDLCALL hold_event_queue(void *user_data, SDL_Event *event)
 {
     (void)user_data;
     (void)event;
-    if (SDL_GetCurrentThreadID() != ui_thread) {
-        (void)SDL_SetAtomicInt(&wake_started, 1);
+    if (SDL_SetAtomicInt(&queue_locked, 1) == 0) { /* The first event is sufficient. */
+        for (int i = 0; i < FAILURES_MAX && !emp_messages_waiting(); i++) {
+            emp_test_thread_sleep();
+        }
         for (int i = 0; i < SLOW_WAKE_TIME; i++) {
             emp_test_thread_sleep();
         }
-        (void)SDL_SetAtomicInt(&wake_ended, 1);
+        (void)SDL_SetAtomicInt(&queue_released, 1);
     }
     return true;
+}
+
+static void lock_event_queue(void *data)
+{
+    (void)data;
+    SDL_FilterEvents(hold_event_queue, NULL);
 }
 
 static void check_wake_ended(void *data)
 {
     count_message(data);
-    emp_check(SDL_GetAtomicInt(&wake_ended) == 1, "emp_stop waits until no thread uses SDL3");
+    emp_check(SDL_GetAtomicInt(&queue_released) == 1, "emp_stop waits until no thread uses SDL3");
 }
 
 static void send_one(void *data)
@@ -267,16 +276,21 @@ static void send_one(void *data)
 static void check_stop_during_wake(void)
 {
     unsigned int count = 0;
+    emp_test_thread_t locker;
+    emp_test_thread_t sender;
     emp_check(emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE}) == EMP_OK, "the app starts");
-    emp_check(SDL_AddEventWatch(slow_down_wake, NULL), "SDL3 accepts the function");
-    emp_test_thread_t thread;
-    emp_test_thread_start(&thread, send_one, &count);
-    for (int i = 0; i < FAILURES_MAX && SDL_GetAtomicInt(&wake_started) == 0; i++) {
+    emp_check(SDL_PushEvent(&(SDL_Event){.type = SDL_EVENT_USER}), "SDL3 accepts an event");
+    emp_test_thread_start(&locker, lock_event_queue, NULL);
+    for (int i = 0; i < FAILURES_MAX && SDL_GetAtomicInt(&queue_locked) == 0; i++) {
+        emp_test_thread_sleep();
+    }
+    emp_test_thread_start(&sender, send_one, &count);
+    for (int i = 0; i < FAILURES_MAX && !emp_messages_waiting(); i++) {
         emp_test_thread_sleep();
     }
     emp_check(emp_stop() == EMP_OK && count == 1U, "emp_stop handles the message");
-    emp_test_thread_join(&thread);
-    SDL_RemoveEventWatch(slow_down_wake, NULL);
+    emp_test_thread_join(&sender);
+    emp_test_thread_join(&locker);
 }
 
 static void check_closed_queue(const char *description)
