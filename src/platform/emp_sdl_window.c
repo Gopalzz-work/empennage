@@ -141,8 +141,43 @@ static void move_mouse(emp_window_t *window, float x, float y)
                        });
 }
 
+/* SDL3 also sends mouse events for the first finger. */
+static bool is_finger(const SDL_Event *event)
+{
+    switch (event->type) {
+    case SDL_EVENT_MOUSE_MOTION:
+        return event->motion.which == SDL_TOUCH_MOUSEID;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+        return event->button.which == SDL_TOUCH_MOUSEID;
+    default:
+        return false;
+    }
+}
+
+static void handle_touch(emp_window_t *window, const SDL_TouchFingerEvent *event)
+{
+    /* SDL3 also sends mouse events for a pen, and they include the hover position. */
+    if (event->touchID == SDL_PEN_TOUCHID || event->touchID == SDL_MOUSE_TOUCHID) {
+        return;
+    }
+    const float width = (float)lv_display_get_horizontal_resolution(window->display);
+    const float height = (float)lv_display_get_vertical_resolution(window->display);
+    send_input(window, &(emp_input_t){
+                           .kind = event->type == SDL_EVENT_FINGER_CANCELED ? EMP_INPUT_TOUCH_CANCEL : EMP_INPUT_TOUCH,
+                           .contact = event->fingerID ^ (event->touchID << 32U), /* Two touch screens can use one number. */
+                           .pressed = event->type != SDL_EVENT_FINGER_UP,
+                           .x = event->x * width,
+                           .y = event->y * height,
+                           .modifiers = to_modifiers(SDL_GetModState()),
+                       });
+}
+
 static void handle_mouse_event(emp_window_t *window, const SDL_Event *event)
 {
+    if (is_finger(event)) {
+        return;
+    }
     const uint32_t modifiers = to_modifiers(SDL_GetModState());
     switch (event->type) {
     case SDL_EVENT_MOUSE_MOTION:
@@ -196,6 +231,12 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
                                .text = event->text.text,
                                .modifiers = to_modifiers(SDL_GetModState()),
                            });
+        break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
+        handle_touch(window, &event->tfinger);
         break;
     default:
         handle_mouse_event(window, event);
