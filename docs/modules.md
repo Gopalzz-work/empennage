@@ -62,7 +62,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 **Inspector.** `docs/inspector.md` describes what a developer sees.
 
 - **Input:** the inspector sees each input event before LVGL with `emp_platform_set_input_filter`. A key reaches a widget only if the window has a focused widget, and a widget that catches the mouse ends the hover state of the widget below it. The filter receives only the start of a press. The app ignores the end of a press that it does not know, thus both have the same receiver.
-- **Overlay:** it is on the system layer of the display, above the dialogs. It is updated at `LV_EVENT_REFR_START`, before each frame. The inspector adds nothing to the selected widget, not even an event callback.
+- **Overlay:** it is on the system layer of the display, above the dialogs. It is updated at `LV_EVENT_REFR_START`, before each frame. The selected widget has one more event callback, because the inspector must forget a deleted widget. The callback goes away with the selection.
 - **Source of a value:** `emp_style_describe` writes a mark into the LVGL style of a sheet, reads the widget and restores the value. LVGL sends no event for this. LVGL has no public function that lists the styles of a widget, and only the draw module can use private headers.
 - The code in the style module is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 

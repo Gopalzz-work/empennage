@@ -80,6 +80,7 @@ static void check_selection(void)
     lv_obj_set_width(inner, 80);
     emp_check(emp_test_run(0) == EMP_OK && view_has(screen, "80 x 40 px"), "the panel follows a new size");
     lv_obj_delete(inner);
+    (void)add_box(outer, 10, 10, 50, 50); /* It can get the address of the deleted widget. */
     emp_check(emp_test_run(0) == EMP_OK && view_has(screen, "Click a widget"),
               "the app can delete the selected widget");
     lv_obj_set_hidden(outer, true);

@@ -2,7 +2,7 @@
  *
  * The overlay is on the system layer of the display, thus it is not a child of a screen of the app, and it is in no
  * focus group. The inspector reads the input before LVGL. A widget that catches the mouse would end the hover state of
- * the widget below it. The inspector adds nothing to the selected widget, not even an event callback. */
+ * the widget below it. The selected widget gets only an event callback for its deletion. */
 
 #include "inspector_private.h"
 
@@ -31,8 +31,8 @@ typedef struct inspector {
     uint32_t key;
     emp_window_t *window; /* the window with the overlay */
     overlay_t overlay;
-    lv_obj_t *selected; /* The app can delete it: call check_selection first. */
-    lv_obj_t *clicked;  /* the widget at the last click. Compare only the pointer. */
+    lv_obj_t *selected;    /* forget_selected runs if the app deletes it. */
+    lv_point_t last_click; /* in display pixels */
     bool has_box;
     emp_box_t box_drawn;
     /* The last position of the mouse in a window. mouse_window can be closed: compare only the pointer. */
@@ -57,6 +57,30 @@ static const emp_style_t table_style = {.name = "inspector_table", .flow = EMP_R
 static const emp_style_t names_style = {.name = "inspector_names", .text_color = EMP_SKY_300};
 static const emp_style_t sources_style = {.name = "inspector_sources", .text_color = EMP_AMBER_300};
 
+/* --- Selected widget --- */
+
+static void forget_selected(lv_event_t *event)
+{
+    if (lv_event_get_target_obj(event) == inspector.selected) { /* The event can also come from a child. */
+        inspector.selected = NULL;
+    }
+}
+
+/* NULL selects nothing. */
+static void select_widget(lv_obj_t *widget)
+{
+    if (widget == inspector.selected) {
+        return;
+    }
+    if (inspector.selected != NULL) {
+        (void)lv_obj_remove_event_cb(inspector.selected, forget_selected);
+        inspector.selected = NULL;
+    }
+    if (widget != NULL && lv_obj_add_event_cb(widget, forget_selected, LV_EVENT_DELETE, NULL) != NULL) {
+        inspector.selected = widget;
+    }
+}
+
 /* --- Overlay --- */
 
 /* Runs also if the window closes. */
@@ -65,9 +89,8 @@ static void forget_overlay(lv_event_t *event)
     (void)event;
     inspector.overlay = (overlay_t){0};
     inspector.window = NULL;
-    inspector.selected = NULL;
-    inspector.clicked = NULL;
     inspector.has_box = false;
+    select_widget(NULL);
 }
 
 static void draw_box(lv_event_t *event)
@@ -114,27 +137,12 @@ static void place_panel(void)
     }
 }
 
-static lv_obj_tree_walk_res_t compare_widget(lv_obj_t *widget, void *user_data)
-{
-    if (widget != inspector.selected) {
-        return LV_OBJ_TREE_WALK_NEXT;
-    }
-    bool *is_found = user_data;
-    *is_found = true;
-    return LV_OBJ_TREE_WALK_END;
-}
-
-/* The app can delete the widget or move it to a different display. lv_obj_is_in_widget_tree reads the widget, thus it
- * cannot find a deleted one. An event callback for the deletion would change the widget. */
+/* The app can move the widget to a different display. */
 static void check_selection(void)
 {
-    if (inspector.selected == NULL) {
-        return;
-    }
-    bool is_found = false;
-    lv_obj_tree_walk(NULL, compare_widget, &is_found);
-    if (!is_found || lv_obj_get_display(inspector.selected) != lv_obj_get_display(inspector.overlay.root)) {
-        inspector.selected = NULL;
+    if (inspector.selected != NULL &&
+        lv_obj_get_display(inspector.selected) != lv_obj_get_display(inspector.overlay.root)) {
+        select_widget(NULL);
     }
 }
 
@@ -150,9 +158,8 @@ static void start_frame(lv_event_t *event)
     emp_box_t box = {0};
     if (inspector.selected != NULL) {
         lv_obj_update_layout(inspector.selected); /* LVGL does this after the event. */
-        check_selection();                        /* A callback for the new layout can delete the widget. */
     }
-    if (inspector.selected != NULL) {
+    if (inspector.selected != NULL) { /* A callback for the new layout can delete the widget. */
         box = emp_box_of(inspector.selected);
     }
     set_box(inspector.selected != NULL, &box);
@@ -306,6 +313,22 @@ static lv_obj_t *selectable_parent(lv_obj_t *widget)
     return is_layer ? NULL : parent;
 }
 
+/* Returns true if the widget is the parent, a child of it, or a child of a child. */
+static bool is_in(const lv_obj_t *widget, const lv_obj_t *parent)
+{
+    while (widget != NULL && widget != parent) {
+        widget = lv_obj_get_parent(widget);
+    }
+    return widget != NULL;
+}
+
+/* A click on the same place selects the parent, but a mouse can move a little between two clicks. */
+static bool is_same_place(lv_point_t first, lv_point_t second)
+{
+    const int32_t limit = 4;
+    return LV_ABS(first.x - second.x) <= limit && LV_ABS(first.y - second.y) <= limit;
+}
+
 static void select_at(lv_point_t point)
 {
     if (contains(inspector.overlay.panel, point)) {
@@ -314,11 +337,11 @@ static void select_at(lv_point_t point)
     check_selection();
     lv_obj_t *widget = widget_at(lv_obj_get_display(inspector.overlay.root), point);
     lv_obj_t *parent = NULL;
-    if (widget == inspector.clicked && inspector.selected != NULL) {
+    if (inspector.selected != NULL && is_same_place(point, inspector.last_click) && is_in(widget, inspector.selected)) {
         parent = selectable_parent(inspector.selected); /* NULL: the selection starts again at the widget. */
     }
-    inspector.clicked = widget;
-    inspector.selected = parent != NULL ? parent : widget;
+    inspector.last_click = point;
+    select_widget(parent != NULL ? parent : widget);
     lv_obj_scroll_to_y(inspector.overlay.panel, 0, LV_ANIM_OFF);
     request_update();
 }

@@ -113,7 +113,6 @@ static bool is_open(void)
 typedef struct snapshot {
     lv_area_t areas[3];
     lv_state_t states[3];
-    uint32_t event_callbacks[3];
     uint32_t children;
     int32_t scroll_y;
     lv_obj_t *focused;
@@ -131,7 +130,6 @@ static snapshot_t take_snapshot(void)
     for (size_t i = 0; i < 3U; i++) {
         lv_obj_get_coords(widgets[i], &snapshot.areas[i]);
         snapshot.states[i] = lv_obj_get_state(widgets[i]);
-        snapshot.event_callbacks[i] = lv_obj_get_event_count(widgets[i]);
     }
     snapshot.children = lv_obj_get_child_count(emp_test_screen());
     snapshot.scroll_y = lv_obj_get_scroll_y(emp_test_screen());
@@ -164,6 +162,7 @@ static void check_nothing_changes(void)
               "one button has the hover state, and one button has the focus");
     const snapshot_t before = take_snapshot();
     const uint32_t events = app.events;
+    const uint32_t callbacks = lv_obj_get_event_count(app.other);
 
     press_inspector_key();
     emp_check(is_open(), "the inspector opens");
@@ -184,6 +183,7 @@ static void check_nothing_changes(void)
     press_inspector_key();
     emp_check(!is_open(), "the inspector closes");
     check_unchanged(&before, events, "the closed inspector changed nothing");
+    emp_check(lv_obj_get_event_count(app.other) == callbacks, "the inspector leaves no callback in a widget");
     clean_app();
 }
 
