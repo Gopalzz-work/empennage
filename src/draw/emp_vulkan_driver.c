@@ -12,7 +12,6 @@ typedef struct display {
     emp_gpu_target_t *target;
     emp_draw_frame_t frame;
     bool in_frame;
-    bool in_pass;
     emp_result_t result; /* the result of the last frame */
     VkRect2D changed[AREAS_MAX];
     uint32_t changed_count;
@@ -35,6 +34,7 @@ static display_t *find_display(const lv_display_t *display)
 
 static void stop(void)
 {
+    emp_draw_text_stop();
     emp_draw_boxes_stop();
     emp_gpu_stop();
 }
@@ -45,7 +45,13 @@ static emp_result_t start(const emp_config_t *config)
     if (result != EMP_OK) {
         return result;
     }
-    result = emp_draw_boxes_start();
+    result = emp_draw_batch_start();
+    if (result == EMP_OK) {
+        result = emp_draw_boxes_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_text_start();
+    }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */
         result = emp_draw_unit_start();
@@ -74,10 +80,10 @@ static emp_result_t begin_frame(display_t *state)
     }
     state->in_frame = true;
     state->changed_count = 0;
-    state->frame.width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
-    state->frame.height = (uint32_t)lv_display_get_vertical_resolution(state->display);
-    state->result =
-        emp_gpu_frame_begin(state->target, state->frame.width, state->frame.height, &state->frame.gpu);
+    state->frame.in_pass = false;
+    const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
+    const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(state->display);
+    state->result = emp_gpu_frame_begin(state->target, width, height, &state->frame.gpu);
     /* If the content is lost, the display is new or has a new size. LVGL then draws all of it. */
     return state->result;
 }
@@ -88,11 +94,15 @@ emp_draw_frame_t *emp_draw_frame(lv_display_t *display, const lv_area_t *area)
     if (state == NULL || begin_frame(state) != EMP_OK) {
         return NULL;
     }
-    if (!state->in_pass) {
-        state->result = emp_gpu_pass_begin(&state->frame.gpu, NULL, emp_draw_area(area), false);
-        state->in_pass = state->result == EMP_OK;
+    if (!state->frame.in_pass) {
+        const emp_draw_surface_t surface = {
+            .width = (uint32_t)lv_display_get_horizontal_resolution(display),
+            .height = (uint32_t)lv_display_get_vertical_resolution(display),
+            .area = emp_draw_area(area),
+        };
+        emp_draw_pass_begin(&state->frame, &surface, false);
     }
-    return state->in_pass ? &state->frame : NULL;
+    return state->frame.in_pass ? &state->frame : NULL;
 }
 
 /* LVGL calls it at the end of each changed area. */
@@ -100,17 +110,14 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
     (void)pixels;
     display_t *state = find_display(display);
-    if (state->in_pass) {
-        emp_draw_boxes_flush(&state->frame);
-        emp_gpu_pass_end(&state->frame.gpu);
-        state->in_pass = false;
-    }
+    emp_draw_pass_end(&state->frame);
     if (state->changed_count < AREAS_MAX) {
         state->changed[state->changed_count] = emp_draw_area(area);
         state->changed_count++;
     }
     if (lv_display_flush_is_last(display)) {
-        emp_draw_boxes_end();
+        emp_draw_batch_end();
+        emp_draw_text_end();
         /* A frame that did not begin has no command buffer. */
         if (state->in_frame && state->frame.gpu.commands != NULL) {
             const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);
