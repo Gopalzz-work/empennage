@@ -4,9 +4,9 @@ A theme file contains the values of a theme as JSON. A developer changes the fil
 
 ## Use a file
 
+<!-- code: in a function -->
 ```c
-#include <empennage/devtools.h>
-
+/* Include <empennage/devtools.h>, and call this after emp_start. */
 if (emp_theme_watch("brand.tokens.json") != EMP_OK) {
     /* The log contains the file, the line and the column. */
 }
@@ -107,10 +107,18 @@ The test `no_devtools` in `tests/consumer` proves both facts.
 
 An app can supply its theme file in a release and read it without the watch. The app reads the bytes itself:
 
+<!-- code: with
+#include <stdio.h>
+-->
 ```c
-emp_theme_t theme = {.name = "brand", .base = &emp_theme_dark};
-emp_theme_error_t error;
-if (emp_theme_parse(text, length, &theme, &error) == EMP_OK) {
-    (void)emp_theme_set(&theme);
+static bool use_theme(const char *text, size_t length)
+{
+    emp_theme_t theme = {.name = "brand", .base = &emp_theme_dark};
+    emp_theme_error_t error;
+    if (emp_theme_parse(text, length, &theme, &error) != EMP_OK) {
+        (void)fprintf(stderr, "Line %u: %s\n", (unsigned)error.line, error.message);
+        return false;
+    }
+    return emp_theme_set(&theme) == EMP_OK;
 }
 ```

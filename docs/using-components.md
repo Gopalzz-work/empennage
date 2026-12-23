@@ -1,0 +1,95 @@
+# Components
+
+A component is a ready-made UI part with its behavior, its variants and its states. All components work with the mouse, a touch screen and the keyboard, and they follow the theme. The app in `examples/gallery` shows them. To add a component to Empennage, read [components.md](components.md).
+
+| Component | Header | Variants | Callbacks |
+| --- | --- | --- | --- |
+| Button | `button.h` | Primary, secondary, outline, ghost, danger | `on_click` |
+| Label | `label.h` | Body, title, heading, caption, muted | None |
+| Checkbox | `checkbox.h` | | `on_change` |
+| Switch | `switch.h` | | `on_change` |
+| Slider | `slider.h` | | `on_change`, `on_commit` |
+| Select | `select.h` | | `on_change` |
+| Tabs | `tabs.h` | Underline, pill | `on_change` |
+| Text input, one line | `text_input.h` | | `on_change`, `on_submit` |
+| Dialog | `dialog.h` | Default, danger | `on_select` |
+| Table | `table.h` | | `get_cell`, `on_select` |
+
+`empennage/empennage.h` includes all headers. The comments in a header are the reference of its component. `component.h` has the rules for all of them.
+
+## Create a component
+
+Each component has a descriptor. A field that you do not set has its default. This code opens a dialog and deletes a plan only after a confirmation:
+
+<!-- code: with
+static void delete_plan(void *plan)
+{
+    (void)plan;
+}
+-->
+```c
+static const emp_dialog_button_t choices[] = {
+    {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+    {.text = "Delete", .variant = EMP_BUTTON_DANGER},
+};
+
+static bool confirm(lv_obj_t *dialog, uint32_t index, void *user_data)
+{
+    (void)dialog;
+    if (index == 1) { /* It is EMP_NO_INDEX for Escape. */
+        delete_plan(user_data);
+    }
+    return true; /* The dialog closes. */
+}
+
+static bool ask(lv_obj_t *parent, void *plan)
+{
+    const emp_dialog_desc_t desc = {
+        .title = "Delete the plan?", .text = "You cannot get it back.", .variant = EMP_DIALOG_DANGER,
+        .buttons = choices, .button_count = 2, .dismissible = true, .on_select = confirm, .user_data = plan,
+    };
+    return emp_dialog_create(parent, &desc) != NULL; /* After an error, emp_last_error has the reason. */
+}
+```
+
+- **Copies:** the component copies the texts and the style of the descriptor. `user_data` and the object behind it belong to the app.
+- **Values:** a set function, for example `emp_slider_set_value`, does not call the callback.
+- **Delete:** LVGL deletes a component with its parent. A callback can delete its component, the parent or the window. For a dialog, use `emp_dialog_close`.
+- **Disable:** `lv_obj_set_state(button, LV_STATE_DISABLED, true)`.
+- **Name:** a component without visible text needs `accessible_name`. Empennage stores the name and the role of each component, but it has no screen reader support yet.
+
+## Keyboard
+
+Tab and Shift+Tab move the focus in the order in which the app created the components. While a dialog is open, Tab stays in the dialog. A plain LVGL widget joins this order with `emp_focus_join`.
+
+## Change the look of a component
+
+Set `style` in the descriptor, or call `emp_style_apply` later. The style is stronger than the style of the component.
+
+### Colors
+
+The order of the blocks comes before the order of the styles. The hover block of a component is thus stronger than the base block of your style. A style that sets only `.bg` changes the button only while the mouse is not above it:
+
+```c
+static const emp_style_t wrong = {.bg = EMP_GREEN_700}; /* The button is blue below the mouse. */
+```
+
+Set the color in each block that the component uses:
+
+<!-- code: in a function -->
+```c
+static const emp_style_t go_button = {
+    .bg = EMP_GREEN_700, .text_color = EMP_WHITE,
+    .hover = {.bg = EMP_GREEN_700, .bg.mix = 15},
+    .pressed = {.bg = EMP_GREEN_700, .bg.mix = 30},
+    .disabled = {.bg = EMP_GREEN_700, .bg.opacity = 50},
+};
+
+if (emp_button_create(parent, &(emp_button_desc_t){.text = "Go", .style = &go_button}) == NULL) {
+    /* emp_last_error has the reason. */
+}
+```
+
+- The variants `EMP_BUTTON_OUTLINE` and `EMP_BUTTON_GHOST` also set `text_color` in `hover`, `pressed` and `disabled`, and the variant `EMP_BUTTON_SECONDARY` in `disabled`.
+- To change the color of all buttons, change the token in the theme: `.tokens.color.primary = EMP_GREEN_700`. All states then follow, because they use `mix`.
+- To make a component smaller than 24 by 24 logical pixels, your style must also replace `min_w` and `min_h`.

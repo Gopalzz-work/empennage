@@ -1,6 +1,37 @@
 # Styles and Tailwind CSS
 
-The names and values of a style follow Tailwind CSS v4. `src/style/include/empennage/style_fields.inc` lists all fields with their Tailwind utilities. LVGL draws some values differently. This document lists these differences.
+A style is a constant struct with the appearance and the layout of a widget. The names and values follow Tailwind CSS v4. [tailwind.md](tailwind.md) lists each field with its Tailwind utility.
+
+## Write a style
+
+This card is `flex flex-col gap-2 p-4 w-full rounded-lg bg-card text-card-foreground hover:bg-accent md:w-80` in Tailwind:
+
+<!-- code: in a function -->
+```c
+static const emp_style_t card = {
+    .name = "card", /* for the log and the inspector */
+    .flow = EMP_COLUMN, .gap = 2, .pad = 4, .w = EMP_FULL, .h = EMP_FIT,
+    .radius = EMP_RADIUS_LG, .bg = EMP_CARD, .text_color = EMP_CARD_FOREGROUND,
+    .hover = {.bg = EMP_ACCENT},
+    .md = {.w = 80},
+};
+
+lv_obj_t *widget = lv_obj_create(parent);
+if (emp_style_apply(widget, &card) != EMP_OK) {
+    /* The widget does not change. The log names the style and the field with the wrong value. */
+}
+```
+
+- **Blocks:** a block contains only the fields that change in a state or from a window width. "Order" describes which block is the strongest one.
+- **More than one style:** a widget can have 16 styles for each of its parts (`EMP_STYLES_MAX`). A component uses some of them. A later style is stronger. `emp_style_remove` removes a style.
+- **Parts:** `emp_style_apply_part` applies a style to one part of an LVGL widget, for example `LV_PART_KNOB`.
+- **Copies:** `emp_style_apply` copies the style. A style that is made while the app runs can be a local variable.
+- **LVGL:** the functions of LVGL work together with styles, but they use display pixels. `emp_display_scale` gives the factor.
+- **Wrong values:** the compiler finds a wrong field name, and a color in a number field. All other wrong values are an error of `emp_style_apply`.
+
+## Differences from Tailwind CSS
+
+LVGL draws some values differently:
 
 | Fields | Difference |
 | --- | --- |
@@ -13,7 +44,7 @@ The names and values of a style follow Tailwind CSS v4. `src/style/include/empen
 | `backdrop_blur` | LVGL uses the value as the strength of a fast filter. The result is not equal to a Gaussian blur, and it can be different at the left and the right side. |
 | `from`, `to` | LVGL mixes sRGB values. Tailwind mixes in the OKLab color space, thus the middle of a gradient can have a different color. |
 
-## Layout
+### Layout
 
 A size includes the padding and the border, as `box-sizing: border-box` in Tailwind. A reverse row starts at the right, and a reverse column starts at the bottom, as in CSS.
 
@@ -31,7 +62,7 @@ A size includes the padding and the border, as `box-sizing: border-box` in Tailw
 | `justify` | A single child of a reverse row with `EMP_BETWEEN` is at the left. In CSS, it is at the right. |
 | `flow` | A reverse row or column cannot wrap. |
 
-### Grid
+#### Grid
 
 A child without `col_start` and `row_start` gets the next free cell, in the row order of CSS (`grid-auto-flow: row`). A child with only one of the two values also follows the rules of CSS. A grid without `cols` has one column. A grid adds rows for the children that need them, and an added row is as high as its children.
 
