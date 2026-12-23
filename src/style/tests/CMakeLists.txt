@@ -1,4 +1,9 @@
 emp_add_test(style_values MODULE style SOURCES test_style_values.c)
+emp_add_test(style_apply MODULE style SOURCES test_apply.c)
+emp_add_test(style_images MODULE style SOURCES test_images.c)
+emp_add_test(style_memory MODULE style SOURCES test_memory.c)
+emp_add_test(style_tailwind_values MODULE style SOURCES test_tailwind_values.c)
+emp_add_test(style_wrong_values MODULE style SOURCES test_wrong_values.c)
 
 foreach(name IN ITEMS color_in_number color_in_keyword color_in_radius radius_in_color unknown_field)
   emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)
