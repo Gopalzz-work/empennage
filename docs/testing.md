@@ -34,7 +34,7 @@ A test does not name its renderer. The environment variable `EMP_TEST_RENDERER` 
 cmake -E env EMP_TEST_RENDERER=vulkan ctest --preset linux-gcc-debug
 ```
 
-One entry in the test list runs a test on both renderers:
+`docs/renderers.md` lists the visible differences of the two renderers. One entry in the test list runs a test on both renderers:
 
 ```cmake
 emp_add_test(draw_box MODULE draw SOURCES test_box.c VULKAN)

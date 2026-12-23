@@ -110,6 +110,7 @@ static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
         state->changed_count++;
     }
     if (lv_display_flush_is_last(display)) {
+        emp_draw_boxes_end();
         /* A frame that did not begin has no command buffer. */
         if (state->in_frame && state->frame.gpu.commands != NULL) {
             const emp_result_t result = emp_gpu_frame_end(&state->frame.gpu, state->changed, state->changed_count);
