@@ -15,3 +15,7 @@ endforeach()
 foreach(subject added_later fallback kerning many_fonts own_font sizes steady_frame weights)
   add_text_test(${subject} VULKAN)
 endforeach()
+
+# It starts the app 410 times. In a sanitizer build this needs up to 15 s of CPU time, and more than 60 s if other
+# programs use all processors.
+set_tests_properties(text_damaged PROPERTIES TIMEOUT 300)

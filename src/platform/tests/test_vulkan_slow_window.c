@@ -56,7 +56,24 @@ static rates_t measure(vulkan_spy_t *spy, test_window_t *fast, test_window_t *sl
     return rates;
 }
 
+/* Animates both windows. The load of the computer changes the frame rates. Thus a low frame rate counts only if the fast
+ * window alone was faster directly before, in each of several tries. alone gets its newest frame rate. */
+static rates_t measure_beside(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, const char *name,
+                              float *alone, rates_t minimum)
+{
+    enum { TRIES = 4 };
+    rates_t rates = measure(spy, fast, slow, name);
+    for (int i = 1; i < TRIES && (rates.fast < *alone * minimum.fast || rates.slow < minimum.slow); i++) {
+        *alone = measure(spy, fast, NULL, "The fast window alone, one more time").fast;
+        rates = measure(spy, fast, slow, name);
+    }
+    return rates;
+}
+
 /* --- Checks --- */
+
+/* The part of the frame rate that the fast window keeps beside a different window. Other programs use the computer too. */
+#define ENOUGH 0.8F
 
 /* As a user who moves the edge of the window all the time */
 static void change_size(lv_timer_t *timer)
@@ -68,49 +85,56 @@ static void change_size(lv_timer_t *timer)
 }
 
 /* is_late: the driver returns an image before it is free. */
-static void check_slow(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float enough, bool is_late)
+static void check_slow(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float *alone, bool is_late)
 {
+    const float slow_rate = 1000.0F / (float)SLOW_PERIOD * 0.6F;
     spy->watch.is_late = is_late;
     spy->watch.period = SLOW_PERIOD;
-    rates_t rates = measure(spy, fast, slow, is_late ? "Beside a slow window with late images" : "Beside a slow window");
-    emp_check(rates.fast >= enough, "a slow window does not stop the other window");
-    emp_check(rates.slow >= 1000.0F / (float)SLOW_PERIOD * 0.6F, "the slow window also shows new images");
+    rates_t rates = measure_beside(spy, fast, slow,
+                                   is_late ? "Beside a slow window with late images" : "Beside a slow window", alone,
+                                   (rates_t){.fast = ENOUGH, .slow = slow_rate});
+    emp_check(rates.fast >= *alone * ENOUGH, "a slow window does not stop the other window");
+    emp_check(rates.slow >= slow_rate, "the slow window also shows new images");
     emp_check(emp_test_shows(slow), "the slow window shows its last change");
 
     spy->watch.period = HIDDEN_PERIOD;
-    rates = measure(spy, fast, slow, is_late ? "Beside a hidden window with late images" : "Beside a hidden window");
-    emp_check(rates.fast >= enough, "a window that gets no image does not stop the other window");
+    rates = measure_beside(spy, fast, slow,
+                           is_late ? "Beside a hidden window with late images" : "Beside a hidden window", alone,
+                           (rates_t){.fast = ENOUGH});
+    emp_check(rates.fast >= *alone * ENOUGH, "a window that gets no image does not stop the other window");
     emp_check(rates.slow == 0.0F, "the system gives no image to the hidden window");
     spy->watch.period = 0;
     emp_check(emp_test_shows(slow), "the hidden window shows its last change when it is visible again");
 }
 
 /* A new swapchain needs much time in the driver, thus the other window can lose frames. It must not stop. */
-static void check_changing_size(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float alone)
+static void check_changing_size(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow, float *alone)
 {
+    const rates_t minimum = {.fast = 0.25F};
     lv_timer_t *timer = lv_timer_create(change_size, 30, slow);
     const unsigned int swapchains = spy->swapchains;
-    const rates_t rates = measure(spy, fast, slow, "Beside a window that changes its size");
+    const rates_t rates = measure_beside(spy, fast, slow, "Beside a window that changes its size", alone, minimum);
     lv_timer_delete(timer);
     SDL_Log("The window got %u new swapchains.", spy->swapchains - swapchains);
-    emp_check(rates.fast >= alone * 0.25F, "a window that changes its size does not stop the other window");
+    emp_check(rates.fast >= *alone * minimum.fast, "a window that changes its size does not stop the other window");
     emp_check(emp_test_shows(slow), "the window shows its last change after the changes of the size");
 }
 
 static void check_rates(vulkan_spy_t *spy, test_window_t *fast, test_window_t *slow)
 {
-    const float alone = measure(spy, fast, NULL, "The fast window alone").fast;
+    float alone = measure(spy, fast, NULL, "The fast window alone").fast;
     emp_check(alone > 20.0F, "the fast window shows an animation");
-    const float enough = alone * 0.8F; /* Other programs use the computer too. */
-    rates_t rates = measure(spy, fast, slow, "Two windows with the same speed");
-    emp_check(rates.fast >= enough && rates.slow >= enough, "two windows have the frame rate of one window");
-    check_slow(spy, fast, slow, enough, false);
-    check_slow(spy, fast, slow, enough, true);
-    check_changing_size(spy, fast, slow, alone);
+    rates_t rates = measure_beside(spy, fast, slow, "Two windows with the same speed", &alone,
+                                   (rates_t){.fast = ENOUGH});
+    emp_check(rates.fast >= alone * ENOUGH && rates.slow >= rates.fast * ENOUGH,
+              "two windows have the frame rate of one window");
+    check_slow(spy, fast, slow, &alone, false);
+    check_slow(spy, fast, slow, &alone, true);
+    check_changing_size(spy, fast, slow, &alone);
 
     system_user_minimize(slow->system_window);
-    rates = measure(spy, fast, slow, "Beside a minimized window");
-    emp_check(rates.fast >= enough, "a minimized window does not stop the other window");
+    rates = measure_beside(spy, fast, slow, "Beside a minimized window", &alone, (rates_t){.fast = ENOUGH});
+    emp_check(rates.fast >= alone * ENOUGH, "a minimized window does not stop the other window");
     system_user_restore(slow->system_window);
     emp_check(emp_test_shows(slow) && emp_test_shows(fast), "both windows show their last change");
 }
