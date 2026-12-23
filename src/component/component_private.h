@@ -106,10 +106,11 @@ extern const emp_style_t emp_focus_ring;
 
 enum { EMP_SIZE_COUNT = EMP_SIZE_LG + 1 };
 
-/* --- emp_component_focus.c: the focus group of the window --- */
+/* --- emp_component_focus.c: the focus group of the window or of the dialog --- */
 
-/* Puts the widget at the end of the Tab order of its window. When the keyboard moves the focus to the widget, its
- * parents scroll until it is visible. */
+/* Puts the widget at the end of the Tab order of its window. In an overlay, for example a dialog, it is the Tab order of
+ * the overlay. Only the place of the widget in the widget tree counts, and not which dialog is open now. When the
+ * keyboard moves the focus to the widget, its parents scroll until it is visible. */
 emp_result_t emp_component_join_focus(lv_obj_t *widget);
 
 /* --- emp_component_click.c: clicks --- */
