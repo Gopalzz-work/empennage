@@ -50,7 +50,9 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends clang clang-tidy ninja-build
+          sudo apt-get install --yes --no-install-recommends clang-19 clang-tidy-19 ninja-build
+          # The default clang-tidy of Ubuntu 24.04 is too old.
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
       - run: cmake -P tools/code-rules/check.cmake
 
   own-dependencies:

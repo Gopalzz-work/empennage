@@ -41,7 +41,7 @@ A reviewer must look for these cases:
 
 ## Tools
 
-The checks need Clang, `clang-tidy` 18 or later, CMake and Ninja.
+The checks need Clang, `clang-tidy` 19 or later, CMake and Ninja.
 
 | Check | Tool | Reason |
 | --- | --- | --- |

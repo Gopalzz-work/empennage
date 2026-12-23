@@ -212,8 +212,9 @@ find_program(EMP_CLANG clang REQUIRED)
 cmake_path(GET EMP_CLANG PARENT_PATH clang_folder)
 find_program(EMP_CLANG_TIDY clang-tidy HINTS "${clang_folder}" REQUIRED)
 execute_process(COMMAND "${EMP_CLANG_TIDY}" --version OUTPUT_VARIABLE version COMMAND_ERROR_IS_FATAL ANY)
-if(NOT version MATCHES "version ([0-9]+)" OR CMAKE_MATCH_1 LESS 18)
-  message(FATAL_ERROR "The code rule checks need clang-tidy 18 or later. Found: ${version}")
+# Version 18 cannot check the return values of all functions.
+if(NOT version MATCHES "version ([0-9]+)" OR CMAKE_MATCH_1 LESS 19)
+  message(FATAL_ERROR "The code rule checks need clang-tidy 19 or later. Found: ${version}")
 endif()
 
 execute_process(

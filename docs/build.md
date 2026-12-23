@@ -34,7 +34,7 @@ Run this command before you push. It checks all rules that a tool can detect, on
 cmake -P tools/code-rules/check.cmake
 ```
 
-- It needs Clang, `clang-tidy` 18 or later and Ninja in `PATH`. On Ubuntu, install `clang`, `clang-tidy` and `ninja-build`. On Windows, install LLVM and Ninja, or use the MinGW-w64 packages.
+- It needs Clang, `clang-tidy` 19 or later and Ninja in `PATH`. On Ubuntu, install `clang`, `clang-tidy` and `ninja-build`. On Ubuntu 24.04, install `clang-19` and `clang-tidy-19`, and put `/usr/lib/llvm-19/bin` first in `PATH`. On Windows, install LLVM and Ninja, or use the MinGW-w64 packages.
 - It uses `EMP_DEPS_DIR` from the environment at its first run. The dependencies supply only headers, thus it does not build them.
 - It checks only changed files again. The result is in `build/code-rules`.
 
