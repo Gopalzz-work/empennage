@@ -166,12 +166,13 @@ static void check_names(void)
     lv_obj_delete(input);
 }
 
+/* The color has its final value after the transition. */
 static bool has_border(const lv_obj_t *input, emp_color_t color)
 {
     lv_color32_t value = {0};
+    emp_check(emp_test_run(1000) == EMP_OK && emp_color_resolve(color, &value) == EMP_OK, "the color has a value");
     const lv_color_t border = lv_obj_get_style_border_color(input, LV_PART_MAIN);
-    return emp_test_run(1000) == EMP_OK && emp_color_resolve(color, &value) == EMP_OK && border.red == value.red &&
-           border.green == value.green && border.blue == value.blue;
+    return border.red == value.red && border.green == value.green && border.blue == value.blue;
 }
 
 static void check_error_state(void)
@@ -179,11 +180,11 @@ static void check_error_state(void)
     static const emp_style_t blue = {.border_color = EMP_BLUE_500};
     lv_obj_t *input = add_input(&(emp_text_input_desc_t){.style = &blue, .error = true, .accessible_name = "City"});
     emp_check(has_border(input, (emp_color_t)EMP_DANGER), "the error is stronger than the style of the app");
-    emp_check(emp_text_input_set_error(input, false) == EMP_OK && emp_test_run(1000) == EMP_OK &&
+    emp_check(emp_text_input_set_error(input, false) == EMP_OK &&
                   has_border(input, (emp_color_t)EMP_BLUE_500),
               "the app can remove the error");
     emp_check(emp_text_input_set_error(input, false) == EMP_OK && emp_text_input_set_error(input, true) == EMP_OK &&
-                  emp_text_input_set_error(input, true) == EMP_OK && emp_test_run(1000) == EMP_OK &&
+                  emp_text_input_set_error(input, true) == EMP_OK &&
                   has_border(input, (emp_color_t)EMP_DANGER),
               "the app can set each value two times");
     lv_obj_delete(input);
