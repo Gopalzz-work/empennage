@@ -35,7 +35,7 @@ static bool build(lv_obj_t *page)
                                                       .border = 1, .border_color = EMP_BORDER,
                                                       .shadow = shadows[i].shadow}) != NULL;
     }
-    section = gallery_add_section(page, "Corner radius");
+    section = gallery_add_section(page, "Corner radii");
     for (size_t i = 0; i < sizeof(radii) / sizeof(radii[0]) && added; i++) {
         added = gallery_add_box(gallery_add_cell(section, radii[i].name),
                                 &(emp_style_t){.w = 24, .h = 20, .bg = EMP_PRIMARY, .radius = radii[i].radius}) != NULL;
