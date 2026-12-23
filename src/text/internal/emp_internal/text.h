@@ -5,6 +5,7 @@
 
 #include <empennage/core.h>
 #include <lvgl.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -33,7 +34,8 @@ typedef struct emp_glyph_image {
     int32_t top;  /* from the baseline up to the top edge */
     uint32_t width; /* pixels. A space has the size 0 x 0. */
     uint32_t height;
-    size_t stride; /* bytes from one row to the next */
+    bool is_subpixel; /* Each pixel has 3 bytes. false: 1 byte */
+    size_t stride;    /* bytes from one row to the next */
     const uint8_t *pixels;
 } emp_glyph_image_t;
 

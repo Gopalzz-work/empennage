@@ -69,6 +69,17 @@ emp_add_test(platform_real_windows
   SOURCES test_real_windows.c real_window.c
   LIBRARIES SDL3::SDL3)
 
+emp_add_test(platform_pixel_order
+  WINDOW
+  MODULE platform
+  SOURCES test_pixel_order.c real_window.c font_settings_$<IF:$<BOOL:${WIN32}>,win32,x11>.c
+  INTERNALS platform
+  LIBRARIES SDL3::SDL3)
+list(APPEND window_tests platform_pixel_order)
+if(NOT WIN32)
+  target_compile_definitions(test_platform_pixel_order PRIVATE _POSIX_C_SOURCE=200809L) # The test uses setenv.
+endif()
+
 # A second X11 program acts as the user.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(X11)
@@ -115,7 +126,8 @@ if(WIN32 OR X11_FOUND)
   elseif(UNIX)
     target_compile_definitions(vulkan_spy PRIVATE _POSIX_C_SOURCE=200809L) # The library waits with nanosleep.
   endif()
-  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_slow_window vulkan_window_order vulkan_components)
+  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_slow_window vulkan_window_order
+      vulkan_components vulkan_pixel_order)
     emp_add_test(platform_${name}
       WINDOW
       VULKAN_ONLY

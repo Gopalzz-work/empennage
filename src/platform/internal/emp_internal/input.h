@@ -21,7 +21,8 @@ typedef enum emp_input_kind {
     EMP_INPUT_SIZE,         /* x, y: the new size of the display */
     EMP_INPUT_SCALE,        /* x: the new display scale */
     EMP_INPUT_CLOSE,        /* The user wants to close the window. */
-    EMP_INPUT_TOUCH_CANCEL  /* contact. The system took the finger away, thus the touch is not a click. */
+    EMP_INPUT_TOUCH_CANCEL, /* contact. The system took the finger away, thus the touch is not a click. */
+    EMP_INPUT_PIXEL_ORDER   /* pixel_order: the order of the monitor that shows the window now */
 } emp_input_kind_t;
 
 /* The comment of each kind names the fields that it uses. Positions and sizes are in display pixels, not in logical
@@ -36,6 +37,7 @@ typedef struct emp_input {
     uint32_t modifiers; /* flags of emp_modifier_t */
     const char *text;   /* UTF-8. Invalid bytes are skipped. */
     bool repeated;      /* EMP_INPUT_KEY and EMP_INPUT_TEXT: the user holds the key. */
+    emp_subpixel_t pixel_order; /* EMP_SUBPIXEL_RGB, EMP_SUBPIXEL_BGR, or EMP_SUBPIXEL_OFF for grayscale text */
 } emp_input_t;
 
 /* Sends one input event to the widgets of the window. The callbacks of the widgets run before the function returns. */

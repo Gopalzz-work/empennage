@@ -78,6 +78,7 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
 | `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
+| `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
@@ -85,6 +86,7 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_vulkan_slow_window_vulkan` | A window keeps its frame rate beside a slow, hidden or minimized window. Beside a window that changes its size, it continues. The test writes the frame rates to its output. |
 | `platform_vulkan_window_order_vulkan` | Up to `EMP_WINDOWS_MAX` windows open, close and change their size and scale in a random order with a fixed seed, also in callbacks. All of them use one GPU device and one glyph texture. |
 | `platform_vulkan_components_vulkan` | A window shows a button, a checkbox and a slider. The image is equal to the golden image of the software renderer, except for the differences in `docs/renderers.md`. |
+| `platform_vulkan_pixel_order_vulkan` | The pixel order of the monitor changes, and each image of the window then has the text for the new order. |
 
 What each system proves:
 
@@ -113,6 +115,8 @@ No test can change the monitor of a window. Do these steps on Windows with two m
 4. Put a window at the left edge with Win+Left, then use Win+Shift+Right. It fills one half of the other monitor.
 5. Change the scale of a monitor in the Windows settings while a window is open.
 6. If the monitors have different frequencies, move an animation to the faster monitor. It becomes smoother.
+7. Use the Vulkan renderer, and look at the text with the magnifier of Windows. Its edges have colors. Turn a monitor to portrait format in the Windows settings. The text in a window on this monitor becomes grayscale, and the text on the other monitor keeps its colors.
+8. Turn off ClearType in the Windows settings, then click the window. Its text becomes grayscale.
 
 ## Tests with more than one thread
 

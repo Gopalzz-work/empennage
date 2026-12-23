@@ -12,7 +12,7 @@ An app looks almost equal with the software renderer of LVGL and with the Vulkan
 | Shadow of a box with a radius of 2 pixels or more | | Equal size and strength. The difference is 4 from 255 or less, also at the full opacity of the shadow. |
 | Shadow of a box with square corners | Its image of a corner is too small for its filter. A shadow with a small blur is up to 15 percent weaker, and a shadow with a blur of 2 pixels is a sharp line. | The same shadow as for a small radius |
 | Shadow that is larger than its box | It draws one corner and mirrors it. In the middle, the shadow is a little stronger. | It calculates each pixel from the full box. The difference is 4 from 255 for `EMP_SHADOW_2XL`, and 9 at the full opacity. |
-| Text | | Equal glyph images and positions. The difference is 3 from 255 or less. |
+| Text | Always grayscale | Grayscale text has equal glyph images and positions. The difference is 3 from 255 or less. Subpixel text has equal positions. `docs/fonts.md` describes when the renderer uses it. |
 | Turned letters | It cuts the smooth edge at the end of a glyph image. | It draws the full edge. One edge pixel can have a large difference. The size and the position are equal. |
 | Gradients and transparent colors | It rounds each step down. | It rounds one time. The difference is 3 from 255 or less. |
 
@@ -37,7 +37,7 @@ LVGL divides a frame into draw tasks. This table contains all types of version 9
 | 1 | `FILL`: boxes and gradients | yes | Gradients that are not horizontal or vertical, and gradients with more than two colors |
 | 2 | `BORDER`: borders and outlines | yes | |
 | 3 | `BOX_SHADOW` | yes | |
-| 4, 5 | `LETTER`, `LABEL` | yes | Fonts with colored images or outlines. The renderer does not use the scale and the skew of `lv_draw_letter`. The software renderer does not use them either. Subpixel text is the subject of ticket #28. |
+| 4, 5 | `LETTER`, `LABEL` | yes | Fonts with colored images or outlines. The renderer does not use the scale and the skew of `lv_draw_letter`. The software renderer does not use them either. Text has two shaders: one for grayscale text and one for subpixel text. See `docs/fonts.md`. |
 | 6 | `IMAGE` | yes | See "Images" |
 | 7 | `LAYER`: a widget with its children, for `opacity`, `clip = EMP_CLIP_ROUNDED`, rotation and scale | yes | Skew, blend modes and bitmap masks |
 | 8 | `LINE` | yes | Dashes of diagonal lines. The line is then solid, as with the software renderer. |
@@ -90,13 +90,14 @@ FreeType makes the image of a glyph on the CPU one time. The renderer then copie
 
 | Limit | Value | Reason |
 | --- | --- | --- |
-| Size of a page | 2048 x 2048 pixels, 1 byte for each pixel | A draw command uses one page. A page has 4 million pixels, and 10 fonts with 100 characters and a text size of 40 pixels need approximately 1 million. Thus one page is usually sufficient. |
+| Size of a page | 2048 x 2048 bytes. A grayscale image has 1 byte for each pixel, and a subpixel image has 3. | A draw command uses one page. A page has 4 million bytes, and 10 fonts with 100 characters and a text size of 40 pixels need approximately 1 million, or 3 million for subpixel text. Thus one page is usually sufficient. |
 | Pages | 4 | 16 MB, as the cache of the text module. The renderer makes a page only when it needs one. |
 | Images | 8192 | As the cache of the text module |
 | New images in one frame | 64 MB | The limit of the GPU module for one frame |
 
 - **Full texture:** the page that the text did not use for the longest time loses all of its images. The renderer makes them again when a text needs them. This also works in the middle of a frame: the GPU keeps the old page until it completed the frame. Thus one frame can draw more glyphs than the texture can contain, but it is slow.
-- **Large glyphs:** an image that is larger than a page gets a page with its own size.
+- **Pixel orders:** grayscale text and each pixel order have their own pages. If no window uses an order any more, the renderer releases its pages at the next frame.
+- **Large glyphs:** an image that is larger than a page gets a page with its own size. A glyph that is wider than 682 pixels is always grayscale, because its subpixel image does not fit into a page. Some GPUs have no larger textures than 4096 pixels.
 - **Fonts of the app:** an app can delete an LVGL font that it made itself, and a new font can have the same address. For such a font, the renderer reads each visible glyph one time in each frame and compares it with the glyph texture. It does not do this for the fonts of Empennage and for fonts with `static_bitmap`, for example the symbols of LVGL.
 - **Missing image:** if the renderer cannot make an image, the glyph is not visible, and each such frame writes one error to the log.
 
