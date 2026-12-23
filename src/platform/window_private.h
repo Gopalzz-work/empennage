@@ -39,6 +39,7 @@ struct SDL_Window;
 struct emp_window {
     lv_display_t *display; /* NULL: this place is free. */
     struct SDL_Window *system_window; /* NULL in windowless mode */
+    bool key_repeats;                 /* The last event of the system was a key that the user holds. Its text is next. */
     bool show_failed;                 /* The window did not show the last image of the software renderer. */
     bool closing;          /* The window closes when the current event ends. */
     emp_present_mode_t present_mode;

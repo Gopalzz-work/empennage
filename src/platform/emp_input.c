@@ -19,12 +19,18 @@ enum {
     LAST_CHARACTER = 0x10FFFF
 };
 
-/* The modifiers of the event that the app handles now */
+/* Facts about the event that the app handles now */
 static uint32_t current_modifiers;
+static bool current_repeated;
 
 uint32_t emp_key_modifiers(void)
 {
     return current_modifiers;
+}
+
+bool emp_key_is_repeated(void)
+{
+    return current_repeated;
 }
 
 /* --- Pointer --- */
@@ -398,7 +404,9 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
         return EMP_OK;
     }
     const uint32_t outer_modifiers = current_modifiers;
+    const bool outer_repeated = current_repeated;
     current_modifiers = input->modifiers;
+    current_repeated = input->repeated;
     /* LVGL 9.6.1 searches the widget below the mouse on the default display, not on the display of the device. */
     lv_display_t *outer_display = lv_display_get_default();
     lv_display_set_default(window->display);
@@ -407,6 +415,7 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input)
     lv_display_set_default(outer_display);
     emp_windows_end_callbacks();
     current_modifiers = outer_modifiers;
+    current_repeated = outer_repeated;
     return result;
 }
 

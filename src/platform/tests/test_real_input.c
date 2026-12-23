@@ -19,6 +19,7 @@ typedef struct ui {
     unsigned int clicks;
     uint32_t last_key;
     uint32_t last_modifiers;
+    bool last_repeated;
 } ui_t;
 
 static void count_click(lv_event_t *event)
@@ -32,6 +33,7 @@ static void record_key(lv_event_t *event)
     ui_t *ui = lv_event_get_user_data(event);
     ui->last_key = lv_event_get_key(event);
     ui->last_modifiers = emp_key_modifiers();
+    ui->last_repeated = emp_key_is_repeated();
 }
 
 /* Sizes and positions are in display pixels. */
@@ -188,6 +190,37 @@ static void check_keys(ui_t *ui)
     emp_check(lv_obj_has_state(ui->button, LV_STATE_FOCUSED), "Shift+Tab moves the focus back");
 }
 
+/* Sends the key events of a held key. The text events are separate. */
+static void hold_key(SDL_Keycode key, bool repeat)
+{
+    push((SDL_Event){
+        .key = {.type = SDL_EVENT_KEY_DOWN, .windowID = window_id(), .key = key, .down = true, .repeat = repeat},
+    });
+}
+
+static void check_held_keys(ui_t *ui)
+{
+    lv_group_focus_obj(ui->button);
+    hold_key(SDLK_DOWN, false);
+    emp_check(ui->last_key == LV_KEY_DOWN && !ui->last_repeated, "the first event of a held key is a new press");
+    ui->last_key = 0;
+    hold_key(SDLK_DOWN, true);
+    emp_check(ui->last_key == LV_KEY_DOWN && ui->last_repeated, "the next event is a repeat, and the widget gets it");
+
+    hold_key(SDLK_SPACE, false);
+    type_text(" ");
+    emp_check(ui->last_key == ' ' && !ui->last_repeated, "the first character of a held key is a new press");
+    hold_key(SDLK_SPACE, true);
+    type_text(" ");
+    emp_check(ui->last_repeated, "the next character is a repeat");
+    type_text(" ");
+    emp_check(!ui->last_repeated, "a text without a key event is not a repeat");
+    hold_key(SDLK_SPACE, true);
+    press_key(SDLK_LSHIFT, 0);
+    type_text(" ");
+    emp_check(!ui->last_repeated, "the release of a key ends the repeat");
+}
+
 static void check_text(const ui_t *ui)
 {
     lv_group_focus_obj(ui->text_area);
@@ -213,6 +246,7 @@ int main(void)
     check_mouse(&ui);
     check_wheel(&ui);
     check_keys(&ui);
+    check_held_keys(&ui);
     check_text(&ui);
     emp_check(emp_stop() == EMP_OK, "the app stops");
     return emp_check_exit_code();
