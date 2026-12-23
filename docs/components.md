@@ -130,6 +130,8 @@ static void click(lv_event_t *event)
 ```
 
 - **The call of the app is the last step.** The callback can delete the widget, its parent or its window. After it, do not read the widget or the data. If you must call two callbacks, stop when `lv_obj_send_event` returns `LV_RESULT_INVALID`, or call them from two events.
+- Do not call the app in `LV_EVENT_VALUE_CHANGED` of `lv_slider`. LVGL sends this event also while it handles a release, and it then writes into the slider after the callback deleted it. `emp_slider.c` thus draws and moves the slider itself.
+- A component with two callbacks, for example `on_change` and `on_commit`, adds one LVGL callback for each of them to the same event. LVGL does not call the second one if the first one deleted the widget.
 - A component with a value first changes the value and the appearance, then calls the app.
 - A set function changes the value and does not call the app.
 
