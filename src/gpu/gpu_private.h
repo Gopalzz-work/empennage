@@ -24,8 +24,17 @@ typedef struct emp_gpu_functions {
     PFN_vkGetPhysicalDeviceFeatures GetPhysicalDeviceFeatures;
     PFN_vkGetPhysicalDeviceQueueFamilyProperties GetPhysicalDeviceQueueFamilyProperties;
     PFN_vkGetPhysicalDeviceMemoryProperties GetPhysicalDeviceMemoryProperties;
+    PFN_vkGetPhysicalDeviceFormatProperties GetPhysicalDeviceFormatProperties;
+    PFN_vkEnumerateDeviceExtensionProperties EnumerateDeviceExtensionProperties;
     PFN_vkCreateDevice CreateDevice;
     PFN_vkGetDeviceProcAddr GetDeviceProcAddr;
+
+    /* Functions of the instance, only for windows */
+    PFN_vkDestroySurfaceKHR DestroySurfaceKHR;
+    PFN_vkGetPhysicalDeviceSurfaceSupportKHR GetPhysicalDeviceSurfaceSupportKHR;
+    PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR GetPhysicalDeviceSurfaceCapabilitiesKHR;
+    PFN_vkGetPhysicalDeviceSurfaceFormatsKHR GetPhysicalDeviceSurfaceFormatsKHR;
+    PFN_vkGetPhysicalDeviceSurfacePresentModesKHR GetPhysicalDeviceSurfacePresentModesKHR;
 
     /* Functions of the instance, only with the validation layer */
     PFN_vkCreateDebugUtilsMessengerEXT CreateDebugUtilsMessengerEXT;
@@ -80,6 +89,7 @@ typedef struct emp_gpu_functions {
     PFN_vkCmdCopyImageToBuffer CmdCopyImageToBuffer;
     PFN_vkCmdCopyBufferToImage CmdCopyBufferToImage;
     PFN_vkCmdCopyImage CmdCopyImage;
+    PFN_vkCmdBlitImage CmdBlitImage;
     PFN_vkCmdBeginRendering CmdBeginRendering;
     PFN_vkCmdEndRendering CmdEndRendering;
     PFN_vkCmdSetViewport CmdSetViewport;
@@ -88,14 +98,22 @@ typedef struct emp_gpu_functions {
     PFN_vkCmdBindDescriptorSets CmdBindDescriptorSets;
     PFN_vkCmdBindVertexBuffers CmdBindVertexBuffers;
     PFN_vkCmdPushConstants CmdPushConstants;
+
+    /* Functions of the device, only for windows */
+    PFN_vkCreateSwapchainKHR CreateSwapchainKHR;
+    PFN_vkDestroySwapchainKHR DestroySwapchainKHR;
+    PFN_vkGetSwapchainImagesKHR GetSwapchainImagesKHR;
+    PFN_vkAcquireNextImageKHR AcquireNextImageKHR;
+    PFN_vkQueuePresentKHR QueuePresentKHR;
 } emp_gpu_functions_t;
 
 extern emp_gpu_functions_t emp_vk;
 
-/* These functions fill emp_vk. A missing function gives EMP_ERROR_NO_VULKAN and a message in the log. */
+/* These functions fill emp_vk. A missing function gives EMP_ERROR_NO_VULKAN and a message in the log. windows adds the
+ * functions for windows. */
 emp_result_t emp_gpu_load_library(void);
-emp_result_t emp_gpu_load_instance(VkInstance instance, bool validation);
-emp_result_t emp_gpu_load_device(VkDevice device);
+emp_result_t emp_gpu_load_instance(VkInstance instance, bool validation, bool windows);
+emp_result_t emp_gpu_load_device(VkDevice device, bool windows);
 
 /* Changes a Vulkan result to a result of Empennage. An error goes to the log with the name of the Vulkan function. */
 emp_result_t emp_gpu_check(VkResult result, const char *function);
@@ -121,6 +139,9 @@ emp_result_t emp_gpu_queue_start(void);
 /* Waits for the GPU, then destroys the objects of this file. A failed start also calls it. */
 void emp_gpu_queue_stop(void);
 
+/* The CPU records one frame while the GPU draws the other frame. */
+enum { EMP_GPU_FRAMES_IN_FLIGHT = 2 };
+
 /* Command buffers for one submission at a time. A reset gives an empty command buffer. */
 typedef struct emp_gpu_commands {
     VkCommandPool pool;
@@ -137,14 +158,23 @@ void emp_gpu_commands_destroy(emp_gpu_commands_t *commands);
 /* Waits for the last submission of these commands, then starts to record. */
 emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands);
 
+/* The semaphores of a frame that a window shows. VK_NULL_HANDLE: none */
+typedef struct emp_gpu_semaphores {
+    VkSemaphore wait;   /* The copy to the image of the window waits for it. */
+    VkSemaphore signal; /* The window waits for it. */
+} emp_gpu_semaphores_t;
+
 /* Ends the recording and gives the commands to the GPU. */
-emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands);
+emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores);
 
 /* Waits until the GPU completed the last submission of these commands. */
 emp_result_t emp_gpu_commands_wait(const emp_gpu_commands_t *commands);
 
 /* Waits for all submissions. */
 emp_result_t emp_gpu_wait(void);
+
+/* Also waits until no present operation uses its semaphore. */
+emp_result_t emp_gpu_queue_wait(void);
 
 /* Returns the number of the last submission, or 0. */
 uint64_t emp_gpu_last_submission(void);
@@ -229,6 +259,37 @@ void emp_gpu_image_clear(VkCommandBuffer commands, emp_gpu_image_t *image);
 
 /* Waits for the GPU and copies the image to pixels, without padding between the rows. No frame is active. */
 emp_result_t emp_gpu_image_read(emp_gpu_image_t *image, void *pixels, size_t size);
+
+/* --- Windows, in emp_gpu_window.c --- */
+
+/* The surface and the swapchain of a window */
+typedef struct emp_gpu_window emp_gpu_window_t;
+
+/* The first image makes the swapchain. Returns EMP_ERROR_NOT_SUPPORTED if the GPU cannot copy to the window. */
+emp_result_t emp_gpu_window_create(emp_window_t *window, emp_gpu_window_t **created);
+
+/* Waits for the GPU. window can be NULL. */
+void emp_gpu_window_destroy(emp_gpu_window_t *window);
+
+/* The image of the target changed in these areas. The window shows them later. */
+void emp_gpu_window_add_areas(emp_gpu_window_t *window, const VkRect2D *changed, uint32_t changed_count);
+
+/* Gets the next image of the window, and makes a new swapchain if necessary. acquired is false if the window shows no image
+ * now. After true, the caller calls emp_gpu_window_copy, submits the commands and calls emp_gpu_window_present. If it
+ * cannot do this, it calls emp_gpu_window_lose_image. frame is less than EMP_GPU_FRAMES_IN_FLIGHT, and the GPU completed the
+ * last submission with this number. */
+emp_result_t emp_gpu_window_acquire(emp_gpu_window_t *window, size_t frame, bool *acquired);
+
+/* Records the copy of all areas that the image does not have yet. Returns the semaphores for the submission. */
+emp_gpu_semaphores_t emp_gpu_window_copy(emp_gpu_window_t *window, VkCommandBuffer commands, emp_gpu_image_t *source);
+
+emp_result_t emp_gpu_window_present(emp_gpu_window_t *window);
+
+/* The GPU did not get the commands. The next frame makes a new swapchain, thus the image is not lost forever. */
+void emp_gpu_window_lose_image(emp_gpu_window_t *window);
+
+/* See emp_gpu_target_is_behind. */
+bool emp_gpu_window_is_behind(const emp_gpu_window_t *window);
 
 /* --- Uploads, in emp_gpu_upload.c --- */
 

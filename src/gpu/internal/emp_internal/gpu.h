@@ -139,7 +139,8 @@ void emp_gpu_pipeline_destroy(emp_gpu_pipeline_t *pipeline);
  * display has a window, the target also has the swapchain. */
 typedef struct emp_gpu_target emp_gpu_target_t;
 
-/* Makes the target of one display. window is NULL for a windowless display. */
+/* Makes the target of one display. window is NULL for a windowless display. Returns EMP_ERROR_NOT_SUPPORTED if the GPU cannot
+ * copy images to the window. The log contains the reason. */
 emp_result_t emp_gpu_target_create(emp_window_t *window, emp_gpu_target_t **target);
 
 /* Waits for the frames of this target. Other targets continue. target can be NULL. */
@@ -184,9 +185,17 @@ void emp_gpu_pass_end(emp_gpu_frame_t *frame);
 emp_result_t emp_gpu_copy(emp_gpu_frame_t *frame, const emp_gpu_texture_t *source, VkRect2D area,
                           emp_gpu_texture_t *destination);
 
-/* Submits the frame. If the target has a window, it also shows the changed areas. A minimized window shows nothing and
- * does not wait. */
+/* Submits the frame. If the target has a window, it also shows the changed areas. A minimized or hidden window shows
+ * nothing, does not wait, and returns EMP_OK. The first frame after the user makes it visible shows all changes. */
 emp_result_t emp_gpu_frame_end(emp_gpu_frame_t *frame, const VkRect2D *changed, uint32_t changed_count);
+
+/* Returns true if the window shows an older image after the last frame, because the system gave no image for it in time or
+ * the size of the window changed. The caller then calls emp_gpu_target_show from time to time. */
+bool emp_gpu_target_is_behind(const emp_gpu_target_t *target);
+
+/* Tries to show the image of the target in its window again. It draws no widgets. If the system still gives no image, it
+ * does not wait and submits nothing, and the window stays behind. Do not call it during a frame. */
+emp_result_t emp_gpu_target_show(emp_gpu_target_t *target);
 
 /* Waits for the last frame and copies the image, with 4 bytes red, green, blue and alpha for each pixel. Do not call it
  * during a frame. */

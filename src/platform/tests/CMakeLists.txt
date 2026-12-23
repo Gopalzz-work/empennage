@@ -104,5 +104,34 @@ elseif(X11_FOUND)
   target_compile_definitions(test_platform_real_clipboard PRIVATE _POSIX_C_SOURCE=200809L) # The test starts a process.
   list(APPEND window_tests platform_real_clipboard)
 endif()
+
+# These tests show Vulkan images in a window. vulkan_spy is a Vulkan library that the tests load while they run.
+if(WIN32 OR X11_FOUND)
+  add_library(vulkan_spy MODULE vulkan_spy.c)
+  emp_target_defaults(vulkan_spy)
+  target_link_libraries(vulkan_spy PRIVATE Vulkan::Headers ${CMAKE_DL_LIBS})
+  if(MSVC)
+    target_link_options(vulkan_spy PRIVATE /EXPORT:vkGetInstanceProcAddr /EXPORT:emp_test_vulkan_spy)
+  elseif(UNIX)
+    target_compile_definitions(vulkan_spy PRIVATE _POSIX_C_SOURCE=200809L) # The library waits with nanosleep.
+  endif()
+  foreach(name IN ITEMS vulkan_window vulkan_window_errors vulkan_windows vulkan_components)
+    emp_add_test(platform_${name}
+      WINDOW
+      VULKAN_ONLY
+      MODULE platform
+      SOURCES test_${name}.c vulkan_window.c real_window.c system_user_$<IF:$<BOOL:${WIN32}>,win32,x11>.c
+      INTERNALS core platform
+      LIBRARIES SDL3::SDL3 Vulkan::Headers $<$<BOOL:${X11_FOUND}>:X11::X11>)
+    add_dependencies(test_platform_${name} vulkan_spy)
+    if(EMP_TEST_VULKAN)
+      list(APPEND window_tests platform_${name}_vulkan)
+      # Programs that draw over other windows add their own Vulkan code to each app. Its errors are not errors of Empennage.
+      set_property(TEST platform_${name}_vulkan APPEND PROPERTY
+        ENVIRONMENT "EMP_TEST_VULKAN_SPY=$<TARGET_FILE:vulkan_spy>;VK_LOADER_LAYERS_DISABLE=~implicit~")
+    endif()
+  endforeach()
+endif()
+
 set_property(TEST ${window_tests} APPEND PROPERTY
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/system_leaks.supp:print_suppressions=0")
