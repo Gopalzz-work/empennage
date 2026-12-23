@@ -1,13 +1,9 @@
-/* Boxes, borders and shadows. The renderer collects them and draws them with one command. */
+/* Boxes, borders and shadows */
 
 #include "draw_private.h"
 
 #include "shaders/generated/box_frag.h"
 #include "shaders/generated/box_vert.h"
-
-#include <emp_internal/log.h>
-
-#include <string.h>
 
 /* The input of box.vert: a rounded box minus a rounded hole. All lengths are display pixels. */
 typedef struct shape {
@@ -30,15 +26,7 @@ typedef struct edges {
     float bottom;
 } edges_t;
 
-typedef struct push_constants {
-    float pixel_width;
-    float pixel_height;
-} push_constants_t;
-
-enum {
-    SHAPES_MAX = 256,    /* The shapes of one draw command */
-    SHADOW_WIDTH_MIN = 4 /* pixels. The software renderer of LVGL draws a smaller shadow without a blur. */
-};
+enum { SHADOW_WIDTH_MIN = 4 }; /* pixels. The software renderer of LVGL draws a smaller shadow without a blur. */
 
 static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 0, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(shape_t, area)},
@@ -51,21 +39,9 @@ static const VkVertexInputAttributeDescription attributes[] = {
 };
 
 static emp_gpu_pipeline_t *pipeline;
-static PFN_vkCmdDraw draw_command;
-
-/* The shapes of the active pass. Only one display draws at a time. */
-static shape_t shapes[SHAPES_MAX];
-static size_t shape_count;
-static size_t lost_count; /* the shapes of the active frame that the renderer cannot draw */
 
 emp_result_t emp_draw_boxes_start(void)
 {
-    shape_count = 0;
-    lost_count = 0;
-    draw_command = (PFN_vkCmdDraw)emp_gpu_function("vkCmdDraw");
-    if (draw_command == NULL) {
-        return EMP_ERROR_GPU;
-    }
     return emp_gpu_pipeline_create(
         &(emp_gpu_pipeline_desc_t){
             .vertex = {box_vert, sizeof(box_vert)},
@@ -73,7 +49,7 @@ emp_result_t emp_draw_boxes_start(void)
             .instance_size = sizeof(shape_t),
             .attributes = attributes,
             .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .push_constant_size = sizeof(push_constants_t),
+            .push_constant_size = sizeof(float[2]),
             .blend = EMP_GPU_BLEND_ALPHA,
             .target_format = EMP_GPU_TARGET_FORMAT,
         },
@@ -84,34 +60,6 @@ void emp_draw_boxes_stop(void)
 {
     emp_gpu_pipeline_destroy(pipeline);
     pipeline = NULL;
-}
-
-void emp_draw_boxes_flush(emp_draw_frame_t *frame)
-{
-    if (shape_count == 0U) {
-        return;
-    }
-    void *data = NULL;
-    const size_t size = shape_count * sizeof(shapes[0]);
-    if (emp_gpu_instances(&frame->gpu, size, &data) == EMP_OK) {
-        (void)memcpy(data, shapes, size);
-        const push_constants_t constants = {2.0f / (float)frame->width, 2.0f / (float)frame->height};
-        emp_gpu_bind(&frame->gpu, pipeline, NULL);
-        emp_gpu_push(&frame->gpu, &constants, sizeof(constants));
-        draw_command(frame->gpu.commands, 4, (uint32_t)shape_count, 0, 0);
-    } else {
-        lost_count += shape_count;
-    }
-    shape_count = 0;
-}
-
-void emp_draw_boxes_end(void)
-{
-    if (lost_count > 0U) {
-        emp_log(EMP_LOG_ERROR, "A frame has too many boxes, borders and shadows. %u of them are not visible.",
-                (unsigned int)lost_count);
-        lost_count = 0;
-    }
 }
 
 /* --- Values of a shape --- */
@@ -162,7 +110,7 @@ static shape_t make_shape(const edges_t *edges, int32_t radius, lv_color_t color
     return shape;
 }
 
-/* Adds the shape to the batch. It changes only the pixels that are in bounds and in clip. */
+/* Draws the shape. It changes only the pixels that are in bounds and in clip. */
 static void add_shape(emp_draw_frame_t *frame, shape_t *shape, const lv_area_t *bounds, const lv_area_t *clip)
 {
     const lv_area_t visible = {
@@ -174,15 +122,11 @@ static void add_shape(emp_draw_frame_t *frame, shape_t *shape, const lv_area_t *
     if (visible.x1 > visible.x2 || visible.y1 > visible.y2) {
         return;
     }
-    if (shape_count == SHAPES_MAX) {
-        emp_draw_boxes_flush(frame);
-    }
     shape->area[0] = (float)visible.x1;
     shape->area[1] = (float)visible.y1;
     shape->area[2] = (float)lv_area_get_width(&visible);
     shape->area[3] = (float)lv_area_get_height(&visible);
-    shapes[shape_count] = *shape;
-    shape_count++;
+    emp_draw_add(frame, pipeline, NULL, shape, sizeof(*shape));
 }
 
 /* --- Shapes --- */

@@ -48,7 +48,7 @@ An app can add a font while it runs. All fonts that exist then get the new file,
 
 **Fonts:** each display scale needs new sizes, and LVGL keeps pointers to fonts, thus Empennage cannot remove a font. An app with 6 sizes and 3 weights uses 18 fonts for each scale. It reaches the limit only after 56 different scales. Its text then stays visible, but the size can be a little wrong.
 
-**Cache:** a window with 3840 x 2160 pixels has 8.3 million pixels, and glyph images have 1 byte for each pixel. Thus the images of two such windows full of text fit into the cache. In a steady frame, text makes no new glyph image. The test `text_steady_frame` proves it.
+**Cache:** a window with 3840 x 2160 pixels has 8.3 million pixels, and glyph images have 1 byte for each pixel. Thus the images of two such windows full of text fit into the cache. In a steady frame, text makes no new glyph image. The test `text_steady_frame` proves it. The Vulkan renderer copies each image into the glyph texture, which `docs/renderers.md` describes.
 
 ## Decisions
 

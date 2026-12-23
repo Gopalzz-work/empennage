@@ -1,5 +1,6 @@
 /* The windows and the events of the operating system, through SDL3. */
 
+#include "post_private.h"
 #include "window_private.h"
 
 #include <emp_internal/input.h>
@@ -128,6 +129,7 @@ static uint32_t to_key(const SDL_KeyboardEvent *event)
 
 static void send_key(emp_window_t *window, const SDL_KeyboardEvent *event)
 {
+    window->key_repeats = event->down && event->repeat;
     const uint32_t key = to_key(event);
     if (key != 0U) {
         send_input(window, &(emp_input_t){
@@ -135,8 +137,23 @@ static void send_key(emp_window_t *window, const SDL_KeyboardEvent *event)
                                .key = key,
                                .pressed = event->down,
                                .modifiers = to_modifiers(event->mod),
+                               .repeated = window->key_repeats,
                            });
     }
+}
+
+/* SDL3 sends the text of a key directly after the key. A text without a key, for example from an input method, is not a
+ * repeat, thus the value of a key applies only one time. */
+static void send_text(emp_window_t *window, const char *text)
+{
+    const bool repeated = window->key_repeats;
+    window->key_repeats = false;
+    send_input(window, &(emp_input_t){
+                           .kind = EMP_INPUT_TEXT,
+                           .text = text,
+                           .modifiers = to_modifiers(SDL_GetModState()),
+                           .repeated = repeated,
+                       });
 }
 
 /* Sends the position before each mouse event, because a window can open or move below a mouse that does not move. */
@@ -244,11 +261,7 @@ static void handle_window_event(emp_window_t *window, const SDL_Event *event)
         send_key(window, &event->key);
         break;
     case SDL_EVENT_TEXT_INPUT:
-        send_input(window, &(emp_input_t){
-                               .kind = EMP_INPUT_TEXT,
-                               .text = event->text.text,
-                               .modifiers = to_modifiers(SDL_GetModState()),
-                           });
+        send_text(window, event->text.text);
         break;
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
@@ -292,16 +305,20 @@ static void handle_event(const SDL_Event *event)
 }
 
 /* While the user moves the edge of a window, Windows does not return to handle_events. SDL3 then calls this function on
- * the UI thread. For all other events, the thread can be a different one. */
+ * the UI thread each 10 ms or more. For all other events, the thread can be a different one. */
 static bool SDLCALL draw_live_size(void *user_data, SDL_Event *event)
 {
     (void)user_data;
     if (event->type == SDL_EVENT_WINDOW_EXPOSED && event->window.data1 == 1) {
         emp_windows_begin_callbacks();
         handle_event(event);
+        emp_messages_handle();
         (void)lv_timer_handler(); /* It returns the time until the next timer. */
         lv_refr_now(NULL);
-        emp_windows_end_callbacks();
+        emp_windows_leave_callbacks();
+        if (emp_platform_step_must_end()) {
+            emp_sdl_end_drag(SDL_GetWindowFromEvent(event));
+        }
     }
     return true; /* SDL3 ignores the value. */
 }
@@ -331,7 +348,10 @@ static emp_result_t handle_events(uint32_t max_wait_ms)
 static void wake(void)
 {
     SDL_Event event = {.type = wake_event};
-    (void)SDL_PushEvent(&event); /* If the event queue is full, the event loop does not wait. */
+    /* SDL_PushEvent also calls the event watches, and it first waits until draw_live_size ends. A message handler in
+     * draw_live_size that waits for this thread would then block the app. If the event queue is full, the event loop does
+     * not wait. */
+    (void)SDL_PeepEvents(&event, 1, SDL_ADDEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
 /* --- Windows --- */

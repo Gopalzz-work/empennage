@@ -89,6 +89,49 @@ static emp_color_t read_color(const emp_tokens_t *tokens, size_t index)
     return color;
 }
 
+/* --- Names --- */
+
+static bool has_name(const char *text, const number_group_t *group, size_t index)
+{
+    const char *const parts[] = {group->prefix, group->names[index], group->suffix};
+    for (size_t i = 0; i < sizeof(parts) / sizeof(parts[0]); i++) {
+        const size_t size = strlen(parts[i]);
+        if (strncmp(text, parts[i], size) != 0) {
+            return false;
+        }
+        text += size;
+    }
+    return *text == '\0';
+}
+
+bool emp_theme_find_number(const char *name, emp_theme_number_t *number)
+{
+    for (size_t i = 0; i < GROUP_COUNT; i++) {
+        const number_group_t *group = &groups[i];
+        for (size_t j = 0; j < group->count; j++) {
+            if (has_name(name, group, j)) {
+                *number = (emp_theme_number_t){
+                    .offset = group->offset + j * group->stride, .minimum = group->minimum, .maximum = group->maximum};
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool emp_theme_find_color(const char *name, size_t *offset)
+{
+    static const char prefix[] = "color.";
+    const size_t size = sizeof(prefix) - 1U;
+    for (size_t i = 0; i < COLOR_COUNT && strncmp(name, prefix, size) == 0; i++) {
+        if (strcmp(name + size, color_names[i]) == 0) {
+            *offset = offsetof(emp_tokens_t, color) + i * sizeof(emp_color_t);
+            return true;
+        }
+    }
+    return false;
+}
+
 /* --- Check --- */
 
 const char *emp_theme_name(const emp_theme_t *theme)
@@ -104,10 +147,10 @@ static bool is_theme_color(emp_color_t color)
 static bool is_valid_color(emp_color_t color)
 {
     if (color.color == 0U) {
-        return color.opacity == 0U && color.rgb == 0U; /* not set */
+        return color.opacity == 0U && color.mix == 0U && color.rgb == 0U; /* not set */
     }
     lv_color32_t value;
-    return !is_theme_color(color) && color.opacity <= 100U &&
+    return !is_theme_color(color) && color.opacity <= 100U && color.mix == 0U &&
            color.rgb <= (color.color == EMP_COLOR_ID_RGB ? 0xFFFFFFU : 0U) &&
            emp_color_resolve(color, &value) == EMP_OK;
 }
@@ -118,7 +161,7 @@ static emp_result_t check_colors(const emp_theme_t *theme)
         if (!is_valid_color(read_color(&theme->tokens, i))) {
             emp_log(EMP_LOG_ERROR,
                     "The theme \"%s\" has a wrong value in color.%s. It must be a palette color or a fixed color, "
-                    "such as EMP_BLUE_500 or EMP_RGB(0x2B7FFF), with an opacity up to 100.",
+                    "such as EMP_BLUE_500 or EMP_RGB(0x2B7FFF), with an opacity up to 100 and without a mix.",
                     emp_theme_name(theme), color_names[i]);
             return EMP_ERROR_INVALID_ARGUMENT;
         }

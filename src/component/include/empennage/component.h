@@ -17,14 +17,17 @@ extern "C" {
  *   example EMP_ERROR_INVALID_ARGUMENT, and the log has the details.
  * - desc can be a compound literal: the function copies the texts and the style. A field with the value 0 has its
  *   default. NULL is a descriptor with all values 0.
- * - LVGL deletes the component together with its parent. To delete it earlier, use lv_obj_delete.
+ * - LVGL deletes the component together with its parent. To delete it earlier, use lv_obj_delete. The app can do this in
+ *   each callback. In a callback for LV_EVENT_DELETE, the functions of the component do not work any more: do not call
+ *   them there.
  * - A set function changes the value but does not call the callback of the app. It returns
  *   EMP_ERROR_INVALID_ARGUMENT if the object is a different component. A get function then returns 0.
  * - To disable or enable a component, use lv_obj_set_state with LV_STATE_DISABLED.
  *
  * All descriptors have these fields:
  * - style is stronger than the style of the component. It can be NULL.
- * - accessible_name is the name for a screen reader. NULL: the visible text of the component.
+ * - accessible_name is the name for a screen reader. NULL: the visible text of the component, also after a change. If
+ *   there is no visible text, the log has a warning.
  * - user_data goes to the callbacks. Empennage does not use it. */
 
 /* The value of an index that is not set, for example if no item is selected. */

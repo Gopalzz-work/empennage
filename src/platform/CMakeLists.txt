@@ -4,6 +4,12 @@ if(EMP_BUILD_TESTS)
   set(test_sources emp_png_file.c)
 endif()
 
+# Only the devtools use these sources.
+set(devtools_sources "")
+if(EMP_BUILD_DEVTOOLS)
+  set(devtools_sources emp_file.c)
+endif()
+
 emp_add_module(platform
   SOURCES
     emp_clipboard.c
@@ -11,6 +17,7 @@ emp_add_module(platform
     emp_platform.c
     emp_post.c
     emp_sdl_clipboard.c
+    emp_sdl_drag.c
     emp_sdl_monitor.c
     emp_sdl_window.c
     emp_software_driver.c
@@ -19,5 +26,6 @@ emp_add_module(platform
     emp_window.c
     emp_windowless.c
     ${test_sources}
+    ${devtools_sources}
   DEPENDS core
   LIBRARIES lvgl::lvgl SDL3::SDL3)

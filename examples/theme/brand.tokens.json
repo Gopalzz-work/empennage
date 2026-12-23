@@ -1,0 +1,45 @@
+{
+  "$description": "An example of a theme file. docs/theme-files.md describes the format.",
+  "palette": {
+    "$type": "color",
+    "teal": {
+      "600": { "$value": { "colorSpace": "oklch", "components": [0.6, 0.118, 184.704] } },
+      "700": { "$value": { "colorSpace": "oklch", "components": [0.511, 0.096, 186.391] } }
+    },
+    "white": { "$value": { "colorSpace": "srgb", "components": [1, 1, 1], "hex": "#ffffff" } },
+    "soft-black": { "$value": { "colorSpace": "srgb", "components": [0, 0, 0], "alpha": 0.12 } }
+  },
+  "color": {
+    "primary": { "$value": "{palette.teal.700}" },
+    "primary_foreground": { "$value": "{palette.white}" },
+    "ring": { "$value": "{palette.teal.600}" }
+  },
+  "spacing": { "$type": "dimension", "$value": { "value": 0.25, "unit": "rem" } },
+  "radius": {
+    "$type": "dimension",
+    "md": { "$value": { "value": 10, "unit": "px" } },
+    "lg": { "$value": { "value": 14, "unit": "px" } }
+  },
+  "text": {
+    "base": {
+      "$type": "dimension",
+      "size": { "$value": { "value": 1, "unit": "rem" } },
+      "line_height": { "$value": { "value": 26, "unit": "px" } }
+    }
+  },
+  "shadow": {
+    "md": {
+      "$type": "shadow",
+      "$value": {
+        "color": "{palette.soft-black}",
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 4, "unit": "px" },
+        "blur": { "value": 12, "unit": "px" },
+        "spread": { "value": -2, "unit": "px" }
+      }
+    }
+  },
+  "font": {
+    "sans": { "$type": "fontFamily", "$value": ["Inter", "sans-serif"] }
+  }
+}

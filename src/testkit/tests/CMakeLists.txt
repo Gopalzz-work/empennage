@@ -1,6 +1,6 @@
 emp_add_test(testkit_allocations MODULE testkit SOURCES test_allocations.c)
 emp_add_test(testkit_app MODULE testkit SOURCES test_app.c INTERNALS core platform)
-emp_add_test(testkit_button_click MODULE testkit SOURCES test_button_click.c)
+emp_add_test(testkit_button_click MODULE testkit SOURCES test_button_click.c VULKAN)
 emp_add_test(testkit_drawing MODULE testkit SOURCES test_drawing.c)
 emp_add_test(testkit_exit_code MODULE testkit SOURCES test_exit_code.c)
 emp_add_test(testkit_second_renderer MODULE testkit SOURCES test_second_renderer.c INTERNALS platform)
