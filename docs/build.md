@@ -52,6 +52,7 @@ cmake -P tools/shaders/compile.cmake
 - It needs `glslc` from the Vulkan SDK 1.4.370.0. A different version gives different C data, thus the script accepts only this one. It looks in `PATH` and in the folder of the `VULKAN_SDK` variable. For a different place, add `-D GLSLC=<path>` before `-P`.
 - A CI job compiles the shaders again and fails if the C data is different. `-D CHECK=ON` before `-P` does the same check.
 - A new shader needs no entry in a list. `box.vert` gives the file `box_vert.h` with the array `box_vert`.
+- A shader that only a test uses is in `src/<module>/tests/shaders`.
 
 ## Build options
 

@@ -42,7 +42,10 @@ static emp_result_t activate(const emp_theme_t *theme)
     emp_tokens_t tokens = {0};
     emp_result_t result = join(theme, &tokens);
     if (result == EMP_OK) {
-        result = emp_style_set_tokens(&tokens);
+        result = emp_theme_screen_set(&tokens.color);
+    }
+    if (result == EMP_OK) {
+        result = emp_style_set_tokens(&tokens); /* It also reports the new colors of the screens to LVGL. */
     }
     if (result == EMP_OK) {
         active_tokens = tokens;
@@ -54,12 +57,21 @@ static emp_result_t activate(const emp_theme_t *theme)
 emp_result_t emp_theme_start(const emp_config_t *config)
 {
     (void)config;
-    return activate(&emp_theme_light);
+    emp_result_t result = emp_theme_screen_start();
+    if (result != EMP_OK) {
+        return result;
+    }
+    result = activate(&emp_theme_light);
+    if (result != EMP_OK) {
+        emp_theme_screen_stop();
+    }
+    return result;
 }
 
 void emp_theme_stop(void)
 {
     is_active = false;
+    emp_theme_screen_stop();
 }
 
 emp_result_t emp_theme_set(const emp_theme_t *theme)
