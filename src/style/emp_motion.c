@@ -66,8 +66,9 @@ static float bezier(float first, float second, float position)
 float emp_ease(emp_ease_t ease, float time)
 {
     /* cubic-bezier(x1, y1, x2, y2) of Tailwind CSS. For all curves, y1 is 0 and y2 is 1. */
-    static const float x1[] = {[EMP_EASE_IN] = 0.4f, [EMP_EASE_OUT] = 0.0f, [EMP_EASE_IN_OUT] = 0.4f};
-    static const float x2[] = {[EMP_EASE_IN] = 1.0f, [EMP_EASE_OUT] = 0.2f, [EMP_EASE_IN_OUT] = 0.2f};
+    /* From EMP_EASE_IN */
+    static const float x1[] = {0.4f, 0.0f, 0.4f};
+    static const float x2[] = {1.0f, 0.2f, 0.2f};
     if (ease < EMP_EASE_IN || ease > EMP_EASE_IN_OUT || time <= 0.0f || time >= 1.0f) {
         return time;
     }
@@ -76,7 +77,7 @@ float emp_ease(emp_ease_t ease, float time)
     float high = 1.0f;
     for (int i = 0; i < 16; i++) {
         const float middle = (low + high) / 2.0f;
-        if (bezier(x1[ease], x2[ease], middle) < time) {
+        if (bezier(x1[ease - EMP_EASE_IN], x2[ease - EMP_EASE_IN], middle) < time) {
             low = middle;
         } else {
             high = middle;

@@ -24,6 +24,8 @@ emp_add_test(style_transitions MODULE style SOURCES test_transitions.c transitio
 foreach(name IN ITEMS color_in_number color_in_keyword color_in_radius radius_in_color unknown_field)
   emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)
 endforeach()
-if(NOT MSVC) # MSVC has no warning for this mistake. Empennage finds it while the program runs.
-  emp_add_compile_error_test(style_number_in_color MODULE style SOURCE compile_error/number_in_color.c)
+if(NOT MSVC) # MSVC has no warning for these mistakes. Empennage finds them while the program runs.
+  foreach(name IN ITEMS number_in_color keyword_in_keyword)
+    emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)
+  endforeach()
 endif()

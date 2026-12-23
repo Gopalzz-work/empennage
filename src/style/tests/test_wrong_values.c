@@ -82,6 +82,17 @@ static const wrong_case_t keywords[] = {
     {"self", {.self = EMP_AROUND}},
     {"border_sides", {.border_sides = (emp_sides_t)(EMP_SIDES_NONE | EMP_SIDE_TOP)}},
     {"decoration", {.decoration = (emp_decoration_t)99}},
+    {"decoration", {.decoration = (emp_decoration_t)(EMP_NO_UNDERLINE - 1)}},
+    /* A keyword of a different field */
+    {"items", {.items = (emp_align_t)EMP_ROW}},
+    {"flow", {.flow = (emp_flow_t)EMP_CENTER}},
+    {"justify", {.justify = (emp_align_t)EMP_TEXT_CENTER}},
+    {"text_align", {.text_align = (emp_text_align_t)EMP_CENTER}},
+    {"gradient", {.gradient = (emp_gradient_t)EMP_COLUMN}},
+    {"clip", {.clip = (emp_clip_t)EMP_GRADIENT_NONE}},
+    {"border_sides", {.border_sides = (emp_sides_t)EMP_ROW}},
+    {"transition", {.transition = (emp_transition_t)EMP_EASE_IN}},
+    {"ease", {.ease = (emp_ease_t)EMP_TRANSITION_ALL}},
 };
 
 static const wrong_case_t blocks[] = {

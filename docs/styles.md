@@ -27,7 +27,7 @@ if (emp_style_apply(widget, &card) != EMP_OK) {
 - **Parts:** `emp_style_apply_part` applies a style to one part of an LVGL widget, for example `LV_PART_KNOB`.
 - **Copies:** `emp_style_apply` copies the style. A style that is made while the app runs can be a local variable.
 - **LVGL:** the functions of LVGL work together with styles, but they use display pixels. `emp_display_scale` gives the factor.
-- **Wrong values:** the compiler finds a wrong field name, and a color in a number field. All other wrong values are an error of `emp_style_apply`.
+- **Wrong values:** the compiler finds a wrong field name, and a color in a number field. GCC and Clang also find a plain number in a color field, and a keyword of a different field, for example `.items = EMP_ROW`. All other wrong values are an error of `emp_style_apply`, and the log names the field.
 
 ## Differences from Tailwind CSS
 

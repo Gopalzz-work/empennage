@@ -18,17 +18,14 @@ static bool is_flex(emp_flow_t flow)
 
 static void write_flow(emp_flow_t flow, lv_style_t *style)
 {
+    /* From EMP_ROW */
     static const lv_flex_flow_t flex_flows[] = {
-        [EMP_ROW] = LV_FLEX_FLOW_ROW,
-        [EMP_ROW_WRAP] = LV_FLEX_FLOW_ROW_WRAP,
-        [EMP_ROW_REVERSE] = LV_FLEX_FLOW_ROW_REVERSE,
-        [EMP_COLUMN] = LV_FLEX_FLOW_COLUMN,
-        [EMP_COLUMN_WRAP] = LV_FLEX_FLOW_COLUMN_WRAP,
-        [EMP_COLUMN_REVERSE] = LV_FLEX_FLOW_COLUMN_REVERSE,
+        LV_FLEX_FLOW_ROW,    LV_FLEX_FLOW_ROW_WRAP,    LV_FLEX_FLOW_ROW_REVERSE,
+        LV_FLEX_FLOW_COLUMN, LV_FLEX_FLOW_COLUMN_WRAP, LV_FLEX_FLOW_COLUMN_REVERSE,
     };
     if (is_flex(flow)) {
         set_number(style, LV_STYLE_LAYOUT, LV_LAYOUT_FLEX);
-        set_number(style, LV_STYLE_FLEX_FLOW, (int32_t)flex_flows[flow]);
+        set_number(style, LV_STYLE_FLEX_FLOW, (int32_t)flex_flows[flow - EMP_ROW]);
     } else if (flow == EMP_GRID) {
         set_number(style, LV_STYLE_LAYOUT, LV_LAYOUT_GRID);
     } else if (flow == EMP_FLOW_NONE) {
@@ -38,27 +35,25 @@ static void write_flow(emp_flow_t flow, lv_style_t *style)
 
 static void write_flex_align(lv_style_t *style, lv_style_prop_t property, emp_align_t align)
 {
+    /* From EMP_START. A flex layout of LVGL has no value for EMP_STRETCH. */
     static const lv_flex_align_t flex_aligns[] = {
-        [EMP_START] = LV_FLEX_ALIGN_START,          [EMP_CENTER] = LV_FLEX_ALIGN_CENTER,
-        [EMP_END] = LV_FLEX_ALIGN_END,              [EMP_STRETCH] = LV_FLEX_ALIGN_START,
-        [EMP_BETWEEN] = LV_FLEX_ALIGN_SPACE_BETWEEN, [EMP_AROUND] = LV_FLEX_ALIGN_SPACE_AROUND,
-        [EMP_EVENLY] = LV_FLEX_ALIGN_SPACE_EVENLY,
+        LV_FLEX_ALIGN_START,         LV_FLEX_ALIGN_CENTER,       LV_FLEX_ALIGN_END,          LV_FLEX_ALIGN_START,
+        LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_SPACE_AROUND, LV_FLEX_ALIGN_SPACE_EVENLY,
     };
     if (align != EMP_ALIGN_UNSET) {
-        set_number(style, property, (int32_t)flex_aligns[align]);
+        set_number(style, property, (int32_t)flex_aligns[align - EMP_START]);
     }
 }
 
 static void write_grid_align(lv_style_t *style, lv_style_prop_t property, emp_align_t align)
 {
+    /* From EMP_START */
     static const lv_grid_align_t grid_aligns[] = {
-        [EMP_START] = LV_GRID_ALIGN_START,          [EMP_CENTER] = LV_GRID_ALIGN_CENTER,
-        [EMP_END] = LV_GRID_ALIGN_END,              [EMP_STRETCH] = LV_GRID_ALIGN_STRETCH,
-        [EMP_BETWEEN] = LV_GRID_ALIGN_SPACE_BETWEEN, [EMP_AROUND] = LV_GRID_ALIGN_SPACE_AROUND,
-        [EMP_EVENLY] = LV_GRID_ALIGN_SPACE_EVENLY,
+        LV_GRID_ALIGN_START,         LV_GRID_ALIGN_CENTER,       LV_GRID_ALIGN_END,          LV_GRID_ALIGN_STRETCH,
+        LV_GRID_ALIGN_SPACE_BETWEEN, LV_GRID_ALIGN_SPACE_AROUND, LV_GRID_ALIGN_SPACE_EVENLY,
     };
     if (align != EMP_ALIGN_UNSET) {
-        set_number(style, property, (int32_t)grid_aligns[align]);
+        set_number(style, property, (int32_t)grid_aligns[align - EMP_START]);
     }
 }
 

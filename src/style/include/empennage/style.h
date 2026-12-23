@@ -44,11 +44,12 @@ enum {
     EMP_WIDTH_LG = 1024
 };
 
-/* --- Keywords. In each type, 0 is "not set". --- */
+/* --- Keywords. In each type, 0 is "not set". No two types have the same number, thus emp_style_apply finds a keyword
+ * of a different type. --- */
 
 typedef enum emp_flow {
     EMP_FLOW_UNSET = 0,
-    EMP_FLOW_NONE, /* No layout. The children use left and top. */
+    EMP_FLOW_NONE = 101, /* No layout. The children use left and top. */
     EMP_ROW,
     EMP_ROW_WRAP,
     EMP_ROW_REVERSE, /* The first child is at the right. LVGL cannot wrap a reverse row or column as CSS does. */
@@ -61,7 +62,7 @@ typedef enum emp_flow {
 /* The comment of each field names the values that it does not accept. */
 typedef enum emp_align {
     EMP_ALIGN_UNSET = 0,
-    EMP_START,
+    EMP_START = 201,
     EMP_CENTER,
     EMP_END,
     EMP_STRETCH,
@@ -72,21 +73,21 @@ typedef enum emp_align {
 
 typedef enum emp_text_align {
     EMP_TEXT_ALIGN_UNSET = 0,
-    EMP_TEXT_LEFT,
+    EMP_TEXT_LEFT = 301,
     EMP_TEXT_CENTER,
     EMP_TEXT_RIGHT
 } emp_text_align_t;
 
 typedef enum emp_decoration {
     EMP_DECORATION_UNSET = 0,
-    EMP_NO_UNDERLINE, /* Removes the lines. */
+    EMP_NO_UNDERLINE = 401, /* Removes the lines. */
     EMP_UNDERLINE,
     EMP_LINE_THROUGH
 } emp_decoration_t;
 
 typedef enum emp_gradient {
     EMP_GRADIENT_UNSET = 0,
-    EMP_GRADIENT_NONE,
+    EMP_GRADIENT_NONE = 501,
     EMP_GRADIENT_TO_RIGHT,
     EMP_GRADIENT_TO_LEFT,
     EMP_GRADIENT_TO_BOTTOM,
@@ -95,24 +96,24 @@ typedef enum emp_gradient {
 
 typedef enum emp_clip {
     EMP_CLIP_UNSET = 0,
-    EMP_CLIP_SQUARE, /* LVGL cuts the children at the edges of the widget, but not at its rounded corners. */
+    EMP_CLIP_SQUARE = 601, /* LVGL cuts the children at the edges of the widget, but not at its rounded corners. */
     EMP_CLIP_ROUNDED /* The GPU needs more time for this. */
 } emp_clip_t;
 
 /* Flags, for example EMP_SIDE_TOP | EMP_SIDE_BOTTOM */
 typedef enum emp_sides {
     EMP_SIDES_UNSET = 0,
-    EMP_SIDE_TOP = 1,
-    EMP_SIDE_RIGHT = 2,
-    EMP_SIDE_BOTTOM = 4,
-    EMP_SIDE_LEFT = 8,
-    EMP_SIDES_ALL = 15,
-    EMP_SIDES_NONE = 16
+    EMP_SIDE_TOP = 0x1000,
+    EMP_SIDE_RIGHT = 0x2000,
+    EMP_SIDE_BOTTOM = 0x4000,
+    EMP_SIDE_LEFT = 0x8000,
+    EMP_SIDES_ALL = 0xF000,
+    EMP_SIDES_NONE = 0x10000
 } emp_sides_t;
 
 typedef enum emp_transition {
     EMP_TRANSITION_UNSET = 0,
-    EMP_TRANSITION_NONE, /* The change is immediate. */
+    EMP_TRANSITION_NONE = 701, /* The change is immediate. */
     EMP_TRANSITION_COLORS,
     EMP_TRANSITION_OPACITY,
     EMP_TRANSITION_ALL /* colors, opacity, size and position */
@@ -120,7 +121,7 @@ typedef enum emp_transition {
 
 typedef enum emp_ease {
     EMP_EASE_UNSET = 0,
-    EMP_EASE_LINEAR,
+    EMP_EASE_LINEAR = 801,
     EMP_EASE_IN,
     EMP_EASE_OUT,
     EMP_EASE_IN_OUT

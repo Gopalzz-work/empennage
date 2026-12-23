@@ -17,7 +17,8 @@ typedef enum field_kind {
     KIND_TRACKS,     /* an array of tracks */
     KIND_COLOR,
     KIND_TOKEN,      /* a struct with one uint16_t */
-    KIND_KEYWORD     /* an enum */
+    KIND_KEYWORD,    /* an enum */
+    KIND_SIDES       /* flags of emp_sides_t */
 } field_kind_t;
 
 typedef struct field {
@@ -25,28 +26,24 @@ typedef struct field {
     size_t offset;
     size_t size;
     field_kind_t kind;
-    uint32_t first;   /* KIND_TOKEN: the smallest number */
-    uint32_t last;    /* KIND_TOKEN: the largest number. KIND_KEYWORD: one bit for each permitted value. */
-    const char *hint; /* KIND_TOKEN and KIND_KEYWORD: what the field accepts */
+    uint32_t first;   /* KIND_TOKEN and KIND_KEYWORD: the smallest number */
+    uint32_t last;    /* KIND_TOKEN and KIND_KEYWORD: the largest number */
+    const char *hint; /* KIND_TOKEN, KIND_KEYWORD and KIND_SIDES: what the field accepts */
+    bool no_stretch;  /* The field does not accept EMP_STRETCH. */
 } field_t;
 
 #define FIELD(field_name) \
     .name = #field_name, .offset = offsetof(emp_style_values_t, field_name), \
     .size = sizeof(((emp_style_values_t *)0)->field_name)
-#define BIT(value) (1U << (value))
-
-enum {
-    ALIGN_CENTER = BIT(EMP_START) | BIT(EMP_CENTER) | BIT(EMP_END),
-    ALIGN_CELL = ALIGN_CENTER | BIT(EMP_STRETCH),
-    ALIGN_CONTENT = ALIGN_CENTER | BIT(EMP_BETWEEN) | BIT(EMP_AROUND) | BIT(EMP_EVENLY)
-};
 
 /* In the order of style_fields.inc */
 static const field_t fields[] = {
-    {FIELD(flow), KIND_KEYWORD, .last = BIT(EMP_GRID + 1) - 2U, .hint = "a value of emp_flow_t"},
-    {FIELD(justify), KIND_KEYWORD, .last = ALIGN_CONTENT, .hint = "a value of emp_align_t, but not EMP_STRETCH"},
-    {FIELD(items), KIND_KEYWORD, .last = ALIGN_CENTER, .hint = "EMP_START, EMP_CENTER or EMP_END"},
-    {FIELD(content), KIND_KEYWORD, .last = ALIGN_CONTENT, .hint = "a value of emp_align_t, but not EMP_STRETCH"},
+    {FIELD(flow), KIND_KEYWORD, EMP_FLOW_NONE, EMP_GRID, "a value of emp_flow_t"},
+    {FIELD(justify), KIND_KEYWORD, EMP_START, EMP_EVENLY, "a value of emp_align_t, but not EMP_STRETCH",
+     .no_stretch = true},
+    {FIELD(items), KIND_KEYWORD, EMP_START, EMP_END, "EMP_START, EMP_CENTER or EMP_END"},
+    {FIELD(content), KIND_KEYWORD, EMP_START, EMP_EVENLY, "a value of emp_align_t, but not EMP_STRETCH",
+     .no_stretch = true},
     {FIELD(gap), KIND_NUMBER},
     {FIELD(gap_x), KIND_NUMBER},
     {FIELD(gap_y), KIND_NUMBER},
@@ -60,8 +57,8 @@ static const field_t fields[] = {
     {FIELD(row_start), KIND_COUNT},
     {FIELD(col_span), KIND_COUNT},
     {FIELD(row_span), KIND_COUNT},
-    {FIELD(justify_self), KIND_KEYWORD, .last = ALIGN_CELL, .hint = "EMP_START, EMP_CENTER, EMP_END or EMP_STRETCH"},
-    {FIELD(self), KIND_KEYWORD, .last = ALIGN_CELL, .hint = "EMP_START, EMP_CENTER, EMP_END or EMP_STRETCH"},
+    {FIELD(justify_self), KIND_KEYWORD, EMP_START, EMP_STRETCH, "EMP_START, EMP_CENTER, EMP_END or EMP_STRETCH"},
+    {FIELD(self), KIND_KEYWORD, EMP_START, EMP_STRETCH, "EMP_START, EMP_CENTER, EMP_END or EMP_STRETCH"},
     {FIELD(left), KIND_ANY_NUMBER},
     {FIELD(top), KIND_ANY_NUMBER},
     {FIELD(translate_x), KIND_ANY_NUMBER},
@@ -90,13 +87,13 @@ static const field_t fields[] = {
     {FIELD(margin_l), KIND_ANY_NUMBER},
 
     {FIELD(bg), KIND_COLOR},
-    {FIELD(gradient), KIND_KEYWORD, .last = BIT(EMP_GRADIENT_TO_TOP + 1) - 2U, .hint = "a value of emp_gradient_t"},
+    {FIELD(gradient), KIND_KEYWORD, EMP_GRADIENT_NONE, EMP_GRADIENT_TO_TOP, "a value of emp_gradient_t"},
     {FIELD(from), KIND_COLOR},
     {FIELD(to), KIND_COLOR},
     {FIELD(radius), KIND_TOKEN, EMP_RADIUS_ID_NONE, EMP_RADIUS_ID_FULL, "a radius such as EMP_RADIUS_MD"},
-    {FIELD(clip), KIND_KEYWORD, .last = BIT(EMP_CLIP_ROUNDED + 1) - 2U, .hint = "a value of emp_clip_t"},
+    {FIELD(clip), KIND_KEYWORD, EMP_CLIP_SQUARE, EMP_CLIP_ROUNDED, "a value of emp_clip_t"},
     {FIELD(border), KIND_NUMBER},
-    {FIELD(border_sides), KIND_KEYWORD, .last = BIT(EMP_SIDES_NONE + 1) - 2U, .hint = "flags of emp_sides_t"},
+    {FIELD(border_sides), KIND_SIDES, .hint = "flags of emp_sides_t"},
     {FIELD(border_color), KIND_COLOR},
     {FIELD(outline), KIND_NUMBER},
     {FIELD(outline_offset), KIND_ANY_NUMBER},
@@ -110,16 +107,16 @@ static const field_t fields[] = {
     {FIELD(text_size), KIND_TOKEN, EMP_TEXT_ID_XS, EMP_TEXT_ID_9XL, "a text size such as EMP_TEXT_SM"},
     {FIELD(weight), KIND_TOKEN, EMP_WEIGHT_ID_THIN, EMP_WEIGHT_ID_BLACK, "a weight such as EMP_WEIGHT_BOLD"},
     {FIELD(text_color), KIND_COLOR},
-    {FIELD(text_align), KIND_KEYWORD, .last = BIT(EMP_TEXT_RIGHT + 1) - 2U, .hint = "a value of emp_text_align_t"},
+    {FIELD(text_align), KIND_KEYWORD, EMP_TEXT_LEFT, EMP_TEXT_RIGHT, "a value of emp_text_align_t"},
     {FIELD(leading), KIND_TOKEN, EMP_LEADING_ID_NONE, EMP_LEADING_ID_LOOSE, "a line height such as EMP_LEADING_TIGHT"},
     {FIELD(tracking), KIND_TOKEN, EMP_TRACKING_ID_TIGHTER, EMP_TRACKING_ID_WIDEST,
      "a letter space such as EMP_TRACKING_WIDE"},
-    {FIELD(decoration), KIND_KEYWORD, .last = BIT(EMP_LINE_THROUGH + 1) - 2U, .hint = "a value of emp_decoration_t"},
+    {FIELD(decoration), KIND_KEYWORD, EMP_NO_UNDERLINE, EMP_LINE_THROUGH, "a value of emp_decoration_t"},
 
-    {FIELD(transition), KIND_KEYWORD, .last = BIT(EMP_TRANSITION_ALL + 1) - 2U, .hint = "a value of emp_transition_t"},
+    {FIELD(transition), KIND_KEYWORD, EMP_TRANSITION_NONE, EMP_TRANSITION_ALL, "a value of emp_transition_t"},
     {FIELD(duration), KIND_NUMBER},
     {FIELD(delay), KIND_NUMBER},
-    {FIELD(ease), KIND_KEYWORD, .last = BIT(EMP_EASE_IN_OUT + 1) - 2U, .hint = "a value of emp_ease_t"},
+    {FIELD(ease), KIND_KEYWORD, EMP_EASE_LINEAR, EMP_EASE_IN_OUT, "a value of emp_ease_t"},
 };
 
 enum { FIELD_COUNT = sizeof(fields) / sizeof(fields[0]) };
@@ -181,6 +178,7 @@ static bool is_set(const emp_style_values_t *values, const field_t *field)
     }
     case KIND_TOKEN:
     case KIND_KEYWORD:
+    case KIND_SIDES:
         return read_name(values, field) != 0U;
     default:
         return read_number(values, field, 0) != 0.0f;
@@ -268,13 +266,15 @@ static const char *check_field(const emp_style_values_t *values, const field_t *
     switch (field->kind) {
     case KIND_COLOR:
         return check_color(read_color(values, field));
-    case KIND_TOKEN: {
-        const uint32_t token = read_name(values, field);
-        return token >= field->first && token <= field->last ? NULL : field->hint;
-    }
+    case KIND_TOKEN:
     case KIND_KEYWORD: {
-        const uint32_t keyword = read_name(values, field);
-        return keyword < 32U && (field->last & BIT(keyword)) != 0U ? NULL : field->hint;
+        const uint32_t name = read_name(values, field);
+        const bool is_refused = field->no_stretch && name == EMP_STRETCH;
+        return name >= field->first && name <= field->last && !is_refused ? NULL : field->hint;
+    }
+    case KIND_SIDES: {
+        const uint32_t sides = read_name(values, field);
+        return (sides & ~(uint32_t)EMP_SIDES_ALL) == 0U || sides == EMP_SIDES_NONE ? NULL : field->hint;
     }
     case KIND_TRACKS:
         return check_tracks(values, field);
