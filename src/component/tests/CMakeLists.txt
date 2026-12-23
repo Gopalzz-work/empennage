@@ -20,3 +20,7 @@ emp_add_test(component_tabs_images MODULE component SOURCES test_tabs_images.c s
 emp_add_test(component_slider MODULE component SOURCES test_slider.c)
 emp_add_test(component_slider_images MODULE component SOURCES test_slider_images.c state_table.c)
 emp_add_test(component_slider_input MODULE component SOURCES test_slider_input.c INTERNALS platform)
+emp_add_test(component_table MODULE component SOURCES test_table.c table_app.c)
+emp_add_test(component_table_input MODULE component SOURCES test_table_input.c table_app.c)
+emp_add_test(component_table_images MODULE component SOURCES test_table_images.c table_app.c)
+emp_add_test(component_table_steps MODULE component SOURCES test_table_steps.c table_app.c)
