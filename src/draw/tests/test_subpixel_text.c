@@ -128,6 +128,39 @@ static void check_rotation(void)
     stop();
 }
 
+static lv_obj_t *add_box(lv_obj_t *parent, int32_t x, int32_t y, int32_t width, int32_t height, const char *text)
+{
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_pos(box, x, y);
+    lv_obj_set_size(box, width, height);
+    (void)add_label(box, text, 16, 6, 6);
+    return box;
+}
+
+/* The pixels of a layer can be transparent, thus its text is grayscale. The text outside the layers has colors. */
+static void check_layers(void)
+{
+    lv_obj_t *screen = start(EMP_SUBPIXEL_RGB);
+    (void)add_box(screen, 0, 0, 160, 32, "No layer: |llIiH|");
+    lv_obj_set_style_opa_layered(add_box(screen, 160, 0, 160, 32, "Opacity: |llIiH|"), LV_OPA_80, 0);
+    lv_obj_set_style_transform_scale(add_box(screen, 0, 36, 150, 32, "Scale: |llIiH|"), 320, 0);
+    lv_obj_set_style_transform_rotation(add_box(screen, 200, 40, 110, 32, "Turned: |llIiH|"), 100, 0);
+
+    /* The app draws again after the layers. */
+    (void)add_box(screen, 0, 80, 160, 32, "No layer: |llIiH|");
+
+    /* LVGL uses layers only for the rows that contain a round corner. */
+    lv_obj_t *round = add_box(screen, 6, 116, 180, 80, "Corner: |llIiH|\nCenter: |llIiH|\nCorner: |llIiH|");
+    lv_obj_set_style_bg_color(round, lv_color_hex(0xE4E4E7), 0);
+    lv_obj_set_style_bg_opa(round, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(round, 24, 0);
+    lv_obj_set_style_clip_corner(round, true, 0);
+    emp_check_image("subpixel_layers");
+    stop();
+}
+
 /* docs/renderers.md gives the largest width of a letter with subpixel text. The wider letter W is grayscale. */
 static void check_large_letter(void)
 {
@@ -151,6 +184,7 @@ int main(void)
     check_orders();
     check_grayscale();
     check_rotation();
+    check_layers();
     check_large_letter();
     return emp_check_exit_code();
 }

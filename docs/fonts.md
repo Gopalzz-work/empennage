@@ -52,7 +52,7 @@ An app does not have to do anything. `subpixel_text` in `emp_config_t` changes t
 All text is grayscale if the GPU has no dual-source blending. `emp_renderer_info` reports this. With subpixel text, these items are also grayscale:
 
 - turned text
-- text in a widget that LVGL draws into a layer first: a widget with an opacity, a rotation or a scale, and the rows at the corners of a widget with `clip = EMP_CLIP_ROUNDED`
+- text in a widget that LVGL draws into a layer first: a widget with an opacity, a rotation or a scale, and the rows at the corners of a widget with `clip = EMP_CLIP_ROUNDED`. If a corner ends in the middle of a line of text, the upper and the lower part of this line are different.
 - characters from a font of LVGL, for example `LV_SYMBOL_OK`, and characters that are wider than 682 display pixels
 
 ### What the system reports
