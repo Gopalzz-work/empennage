@@ -5,7 +5,7 @@ The names and values of a style follow Tailwind CSS v4. `src/style/include/empen
 | Fields | Difference |
 | --- | --- |
 | `shadow` | LVGL draws one shadow for each widget. The Tailwind shadows `sm`, `md`, `lg` and `xl` have two layers. Empennage draws only the first layer, which is the larger one. The second layer is small and near the edge, thus a shadow of Empennage is a little lighter there. |
-| `shadow` | The blur of LVGL is an approximation of the Gaussian blur of CSS. Its size is equal. |
+| `shadow` | The blur of LVGL is an approximation of the Gaussian blur of CSS. Its size is equal, or up to 1 pixel smaller. The Vulkan renderer uses the same blur. |
 | `text_size`, `leading` | CSS puts one half of the additional line height above each line and one half below it. LVGL puts it only between two lines. Thus a text with one line is as high as its font. |
 | `tracking` | LVGL uses whole display pixels. At a small font size, the narrow steps are 0. A child with a different text size uses the factor with its own size. |
 | `border_color`, `outline_color` | The default in Tailwind is the text color. The default here is the color of the LVGL theme, or black. Set the color together with the width. |
