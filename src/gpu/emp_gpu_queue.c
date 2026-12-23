@@ -122,7 +122,7 @@ emp_result_t emp_gpu_commands_begin(emp_gpu_commands_t *commands)
     return emp_gpu_check(emp_vk.BeginCommandBuffer(commands->buffer, &info), "vkBeginCommandBuffer");
 }
 
-emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semaphores_t semaphores)
+emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, VkSemaphore drawn)
 {
     const emp_result_t result = emp_gpu_check(emp_vk.EndCommandBuffer(commands->buffer), "vkEndCommandBuffer");
     if (result != EMP_OK) {
@@ -131,11 +131,6 @@ emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semap
     const VkCommandBufferSubmitInfo buffer = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
         .commandBuffer = commands->buffer,
-    };
-    const VkSemaphoreSubmitInfo wait = {
-        .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-        .semaphore = semaphores.wait,
-        .stageMask = VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, /* The GPU draws before the window has a free image. */
     };
     const VkSemaphoreSubmitInfo signals[] = {
         {
@@ -146,17 +141,15 @@ emp_result_t emp_gpu_commands_submit(emp_gpu_commands_t *commands, emp_gpu_semap
         },
         {
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
-            .semaphore = semaphores.signal,
+            .semaphore = drawn,
             .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
         },
     };
     const VkSubmitInfo2 submit = {
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
-        .waitSemaphoreInfoCount = semaphores.wait != VK_NULL_HANDLE ? 1U : 0U,
-        .pWaitSemaphoreInfos = &wait,
         .commandBufferInfoCount = 1,
         .pCommandBufferInfos = &buffer,
-        .signalSemaphoreInfoCount = semaphores.signal != VK_NULL_HANDLE ? 2U : 1U,
+        .signalSemaphoreInfoCount = drawn != VK_NULL_HANDLE ? 2U : 1U,
         .pSignalSemaphoreInfos = signals,
     };
     const emp_result_t submitted =

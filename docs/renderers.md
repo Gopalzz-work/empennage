@@ -58,7 +58,9 @@ The Vulkan renderer keeps one image for each window and draws only the changed a
 | `EMP_PRESENT_LATEST` | `VK_PRESENT_MODE_MAILBOX_KHR` |
 | `EMP_PRESENT_IMMEDIATE` | `VK_PRESENT_MODE_IMMEDIATE_KHR` |
 
-- **Minimized and hidden windows** show nothing. The app does not wait for them, and it submits a frame only if its UI changes. Some systems do not tell the app that a window is hidden, but only give no image to it. The app then waits 100 ms one time. After that, it tries again each 250 ms without a wait, until the window is visible.
+- **Minimized and hidden windows** show nothing. The app does not wait for them, and it submits a frame only if its UI changes. Some systems do not tell the app that a window is hidden, but only give no image to it. The app then tries again each 4 ms, and after 100 ms each 250 ms, until the window is visible.
+- **More windows:** all windows use one device, one queue, one glyph texture and one UI thread. Thus no window waits for the image of a different window. If the app has one window, a frame waits up to 100 ms for the next image. With more windows it waits 2 ms or less, and it shows the image later. A submission to the GPU never waits for an image, because the submissions of all windows are in one queue.
+- **A new size** needs a new swapchain, and the driver makes it on the UI thread. On an AMD GPU with Windows this needs 10 ms to 20 ms. While the user changes the size of one window, the others thus show fewer frames, but they do not stop.
 
 ## Limits of a frame
 

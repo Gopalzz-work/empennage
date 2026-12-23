@@ -17,8 +17,19 @@ typedef struct vulkan_spy_fault {
     unsigned int count; /* the number of these calls. UINT_MAX: all calls */
 } vulkan_spy_fault_t;
 
+/* One window that shows its images slowly. A different window can then show if it waits for this one. */
+typedef struct vulkan_spy_watch {
+    VkSwapchainKHR swapchain; /* The test selects it. VK_NULL_HANDLE: none */
+    uint32_t period; /* The system gives the next image so many milliseconds after the last one. 0: as the real system */
+    bool is_late; /* vkAcquireNextImageKHR returns at once, and the fence gets its signal when the image is free. Some
+                   * drivers do this. false: vkAcquireNextImageKHR waits for the image. */
+    unsigned int presents; /* The library counts the images that this window got. */
+} vulkan_spy_watch_t;
+
 typedef struct vulkan_spy {
     /* The library writes these members. The numbers contain all windows since the start of the program. */
+    unsigned int devices;         /* the calls of vkCreateDevice */
+    unsigned int textures;        /* the images that a shader can read. The images of windows are not textures. */
     unsigned int submissions;
     unsigned int presents;        /* the images that a window got */
     unsigned int swapchains;      /* the calls of vkCreateSwapchainKHR */
@@ -27,11 +38,13 @@ typedef struct vulkan_spy {
     uint64_t wait_limit;          /* the time limit of the last vkAcquireNextImageKHR in nanoseconds */
     uint32_t present_modes;       /* bit n: the surface supports the VkPresentModeKHR n. */
     VkSwapchainCreateInfoKHR swapchain; /* the description of the newest swapchain, without its pointers */
+    VkSwapchainKHR newest_swapchain;
 
     /* The test writes these members. */
     vulkan_spy_fault_t acquire; /* VK_TIMEOUT waits until the time limit of the call. */
     vulkan_spy_fault_t present;
     vulkan_spy_fault_t submit;
+    vulkan_spy_watch_t watch;
     bool no_size;   /* The surface has the size 0 x 0, as a minimized window on Windows. */
     bool only_fifo; /* The surface has no other present mode. */
     bool only_srgb; /* The surface has only formats that convert the colors. */
