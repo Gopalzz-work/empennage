@@ -2,6 +2,7 @@
  * the monitor. */
 
 #include "../window_private.h"
+#include "cpu_time.h"
 #include "real_window.h"
 
 #include <emp_internal/platform.h>
@@ -10,13 +11,6 @@
 #include <lvgl.h>
 
 #include <SDL3/SDL.h>
-
-#if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include <time.h>
-#endif
 
 enum {
     IDLE_TIME = 1000,       /* milliseconds */
@@ -27,26 +21,6 @@ enum {
     WAKE_DELAY = 100,
     ANIMATION_TIME = 1000
 };
-
-/* Returns the CPU time of all threads of this program in milliseconds. */
-static uint64_t used_cpu_time(void)
-{
-#if defined(_WIN32)
-    /* clock() of Windows is not the CPU time. */
-    FILETIME created;
-    FILETIME ended;
-    FILETIME kernel;
-    FILETIME user;
-    emp_check(GetProcessTimes(GetCurrentProcess(), &created, &ended, &kernel, &user) != 0, "the CPU time is known");
-    const uint64_t kernel_time = (uint64_t)kernel.dwHighDateTime << 32U | kernel.dwLowDateTime;
-    const uint64_t user_time = (uint64_t)user.dwHighDateTime << 32U | user.dwLowDateTime;
-    return (kernel_time + user_time) / 10000U; /* The unit is 100 ns. */
-#else
-    const clock_t time = clock();
-    emp_check(time != (clock_t)-1, "the CPU time is known");
-    return (uint64_t)time * 1000U / (uint64_t)CLOCKS_PER_SEC;
-#endif
-}
 
 static void count_frame(lv_event_t *event)
 {
@@ -119,9 +93,9 @@ static void check_idle(emp_window_t *window)
 
     frames = 0;
     const uint64_t start_time = SDL_GetTicks();
-    const uint64_t start_cpu_time = used_cpu_time();
+    const uint64_t start_cpu_time = emp_test_cpu_time();
     emp_test_run_window(IDLE_TIME);
-    const uint64_t cpu_time = used_cpu_time() - start_cpu_time;
+    const uint64_t cpu_time = emp_test_cpu_time() - start_cpu_time;
     const uint64_t time = SDL_GetTicks() - start_time;
     SDL_Log("The idle app used %u ms of CPU time in %u ms.", (unsigned int)cpu_time, (unsigned int)time);
     emp_check(cpu_time <= IDLE_CPU_TIME_MAX, "an idle app uses almost no CPU time");

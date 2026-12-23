@@ -7,7 +7,7 @@ This document describes the interfaces between the modules and the reasons for t
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
-| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h` |
@@ -23,7 +23,7 @@ Four points are different from the table in the spec:
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h` and `input.h`.
-- **devtools uses platform** for the key codes.
+- **devtools uses platform** for the key codes and the files.
 
 ## Start and stop
 
@@ -53,6 +53,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 **Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. While the user moves the edge of a window on Windows, SDL3 does not return to `emp_platform_step`, thus the messages wait until the user releases the mouse button.
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
+
+**Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
@@ -157,7 +159,7 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | #27, #28 Text on Vulkan | `draw`: new files, and `text/emp_glyph.c` |
 | #29 Vulkan window | `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | #31 Fallback and reset | `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, and `start/emp_start.c`: remove the exception for `EMP_RENDERER_AUTO`. The fallback is there already. |
-| #34 Theme file | `theme/emp_theme_file.c`, `devtools/emp_theme_watch.c` |
+| #34 Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
 | #35 Inspector | `devtools/emp_inspector.c`, `style/emp_style_describe.c` |
 
 Notes for these tickets:
