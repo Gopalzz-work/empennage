@@ -94,6 +94,10 @@ static void check_hidden(void)
 static void check_late_image(void)
 {
     enum { PERIOD = 10000, WAIT_MAX = 20 * 1000 * 1000 /* nanoseconds. The windows wait one after the other. */ };
+    /* The new size gives the second window the newest swapchain. */
+    emp_check(emp_window_set_size(app.second.window, 330, 240) == EMP_OK && emp_test_has_size(&app.second, 330, 240) &&
+                  emp_test_shows(&app.second),
+              "the second window changes its size");
     app.spy->watch = (vulkan_spy_watch_t){.swapchain = app.spy->newest_swapchain, .period = PERIOD, .is_late = true};
     for (int i = 0; i < 3; i++) {
         reset_app_change(&app.second);

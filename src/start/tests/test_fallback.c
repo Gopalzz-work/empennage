@@ -95,12 +95,15 @@ static void check_failed_functions(vulkan_spy_t *spy)
         {"vkCreateSemaphore", VK_ERROR_OUT_OF_DEVICE_MEMORY, "out of memory"},
         {"vkCreateGraphicsPipelines", VK_ERROR_OUT_OF_DEVICE_MEMORY, "out of memory"},
     };
+    static const VkPhysicalDeviceType gpu = VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
+    spy->device_type = &gpu; /* CI has only a driver that draws with the CPU, and EMP_RENDERER_AUTO does not start it. */
     for (size_t i = 0; i < sizeof(failures) / sizeof(failures[0]); i++) {
         spy->failing_function = failures[i].function;
         spy->failure = (vulkan_spy_fault_t){failures[i].result, UINT32_MAX};
         check_no_vulkan(spy, failures[i].reason, failures[i].function);
     }
     spy->failing_function = NULL;
+    spy->device_type = NULL;
 }
 
 static void check_devices(vulkan_spy_t *spy)
