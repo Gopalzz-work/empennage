@@ -161,7 +161,9 @@ typedef struct emp_style {
 } emp_style_t;
 
 /* Applies the style to a widget. The widget can be from LVGL or from Empennage.
- * - A style that the app applies later is stronger. If the widget already has the same style, it becomes the last one.
+ * - In each block, a style that the app applies later is stronger. But the order of the blocks comes first, as in
+ *   Tailwind CSS: the hover block of an earlier style is stronger than the base block of a later style.
+ * - If the widget already has the same style, it becomes the last one.
  * - The function copies the style, and equal styles share one copy. Thus style can be a local variable.
  * - The widget follows the window width, the display scale, the theme and its states without more calls.
  * Returns EMP_ERROR_INVALID_ARGUMENT if a field has a wrong value. The log then names the style and the field, and the
