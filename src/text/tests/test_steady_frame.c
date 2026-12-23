@@ -28,12 +28,14 @@ static void check_steady_frames(void)
     const uint64_t images = emp_text_image_count();
     emp_check(images > 15U * 20U, "the first frame makes the glyph images");
     const uint32_t frames = emp_test_frame_count();
+    const uint64_t own_allocations = emp_test_own_allocation_count();
     for (uint32_t i = 0; i < 100U; i++) {
         lv_obj_set_style_bg_color(emp_test_screen(), lv_color_hex(0xFFFFFFU - i), 0);
         emp_check(emp_test_run(10) == EMP_OK, "a steady frame");
     }
     emp_check(emp_test_frame_count() >= frames + 10U, "the app draws steady frames");
     emp_check(emp_text_image_count() == images, "steady frames make no glyph image");
+    emp_check(emp_test_own_allocation_count() == own_allocations, "Empennage allocates nothing in steady frames");
 
     emp_check(emp_test_run(100) == EMP_OK, "LVGL finishes its work");
     const uint64_t allocations = emp_test_allocation_count();
