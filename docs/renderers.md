@@ -16,17 +16,73 @@ An app looks almost equal with the software renderer of LVGL and with the Vulkan
 | Turned letters | It cuts the smooth edge at the end of a glyph image. | It draws the full edge. One edge pixel can have a large difference. The size and the position are equal. |
 | Gradients and transparent colors | It rounds each step down. | It rounds one time. The difference is 3 from 255 or less. |
 
-Straight edges, square boxes, borders, the colors of a gradient at its two ends and the order of all items are equal.
+| Diagonal lines | It moves a line to full pixels. | The line is up to one half of a pixel to the side. |
+| Vertical lines with dashes | | A dash can start one pixel later. |
+| Transparent lines with round ends | The end and the line cover each other. This part is darker. | No part is darker. |
+| Images with a scale or a rotation | It rounds the position of each pixel down to 1/256 of a pixel. | The edge of a turned image is smoother. The size and the position are equal. |
+| Images with round corners and a new color | It draws no round corners. | It draws the round corners. |
+| Blur | It filters the pixels in the memory one after the other. With a radius of 8 or more, it uses only each second or third pixel, thus small squares are visible. | Equal strength, without squares |
+| Blur in a layer with transparent parts | It blurs the colors, but not the opacity. The edge of an item stays sharp. | It blurs the colors and the opacity. |
+
+Straight edges, square boxes, borders, the colors of a gradient at its two ends, images without a scale or a rotation, and the order of all items are equal.
 
 LVGL moves the edge of some shadows by one half of a pixel or one pixel to the inside. This depends on the blur. The Vulkan renderer does the same, because the two shadows must have the same size. LVGL does not blur a shadow with a width of less than 4 pixels, and the Vulkan renderer does not either.
 
 ## What Vulkan draws
 
-One shader draws boxes, borders, outlines, gradients and shadows. `src/draw/shaders/box.frag` describes it. Two shaders draw text from the glyph texture: one for grayscale text and one for subpixel text. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error for each type of draw task to the log. The number in the message is a value of `lv_draw_task_type_t`.
+LVGL divides a frame into draw tasks. This table contains all types of version 9.6.1. A type without a number does not exist in the configuration of Empennage. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error for each type of draw task to the log. The number in the message is the number in this table.
 
-- **Not complete yet:** images, layers and blur (#25). Layers are necessary for `opacity` and for `clip = EMP_CLIP_ROUNDED`.
-- **Not supported:** arcs, lines and triangles of LVGL, gradients that are not horizontal or vertical, and gradients with more than two colors. The styles and components of Empennage do not use them.
-- **Text that is not supported:** fonts of LVGL with colored images or outlines. The renderer does not use `scale_x`, `scale_y`, `skew_x` and `skew_y` of `lv_draw_letter`. The software renderer does not use them either.
+| Number | Type, `LV_DRAW_TASK_TYPE_...` | Vulkan | Not supported |
+| --- | --- | --- | --- |
+| 1 | `FILL`: boxes and gradients | yes | Gradients that are not horizontal or vertical, and gradients with more than two colors |
+| 2 | `BORDER`: borders and outlines | yes | |
+| 3 | `BOX_SHADOW` | yes | |
+| 4, 5 | `LETTER`, `LABEL` | yes | Fonts with colored images or outlines. The renderer does not use the scale and the skew of `lv_draw_letter`. The software renderer does not use them either. Text has two shaders: one for grayscale text and one for subpixel text. See `docs/fonts.md`. |
+| 6 | `IMAGE` | yes | See "Images" |
+| 7 | `LAYER`: a widget with its children, for `opacity`, `clip = EMP_CLIP_ROUNDED`, rotation and scale | yes | Skew, blend modes and bitmap masks |
+| 8 | `LINE` | yes | Dashes of diagonal lines. The line is then solid, as with the software renderer. |
+| 9 | `ARC` | yes | Arcs that show an image |
+| 10 | `TRIANGLE` | yes | The same gradients as for `FILL` |
+| 11 | `MASK_RECTANGLE`: rounded clip areas | yes | |
+| 12 | `MASK_BITMAP` | no | LVGL 9.6.1 does not make this task. |
+| 13 | `BLUR`: `backdrop_blur`, and the shadow of an image, a line, an arc or a text | yes | |
+| none | `VECTOR` | no | It needs `LV_USE_VECTOR_GRAPHIC`, which is off. |
+| none | `3D` | no | It needs `LV_USE_3DTEXTURE`, which is off. |
+
+The styles and components of Empennage do not use the parts that are not supported.
+
+**Canvas:** the software renderer draws all that an app draws into its own memory, for example with `lv_canvas_init_layer`. The app can read these pixels immediately. The Vulkan renderer then shows the canvas as an image.
+
+## Images
+
+The image decoders of LVGL read a file or a variable. The renderer then copies the pixels into a texture. An image in a steady frame reads nothing and copies nothing.
+
+- **Color formats:** `ARGB8888`, `ARGB8888_PREMULTIPLIED`, `XRGB8888`, `RGB888`, `RGB565`, `RGB565A8`, `L8`, `AL88`, `A8`, and all formats that a decoder of LVGL changes to one of them, for example `I8`. An image with only an alpha gets the color of `image_recolor`.
+- **Not supported:** skew, blend modes, a color key (`colorkey`) and a bitmap mask.
+
+### When the renderer reads an image again
+
+The pixels in the texture stay valid until one of these events:
+
+- The app calls `lv_image_cache_drop` for the source, or for all sources with `NULL`. **Call it after each change of the pixels or of the file, and before you release the memory of an image.** LVGL has the same rule for its own cache.
+- The size, the color format or the data address in the `lv_image_dsc_t` changes.
+- A new frame starts, and the source is a canvas or a draw buffer with the flag `LV_IMAGE_FLAGS_MODIFIABLE`. An app can change these pixels at any time, thus the renderer copies them in each frame that draws them. `lv_draw_buf_create` sets this flag.
+
+### Limits
+
+| Limit | Value | Reason |
+| --- | --- | --- |
+| Images with a width and a height of 128 pixels or less | They share textures of 512 x 512 pixels. | The GPU module has 1024 textures, and one draw command uses one texture. |
+| Images | 2048 | |
+| Larger images | 512, with 256 MB together | One image above 256 MB works if it is the only one. |
+
+If a limit is reached, the image that the app did not use for the longest time loses its texture. The renderer reads it again when a frame needs it.
+
+## Layers and blur
+
+A layer has a texture with the size of its visible part. A blur needs two textures. The renderer keeps up to 64 of these textures for the next frame, and it releases a texture that no frame used for 600 frames. A blur always uses the pixels of its visible part only, as the software renderer does.
+
+LVGL 9.6.1 gives no corner radius to the blur of a backdrop. Thus the corners outside a widget with round corners are also blurred, with both renderers. A blur of the content of a widget obeys its round corners.
 
 ## The glyph texture
 
@@ -63,6 +119,6 @@ The Vulkan renderer keeps one image for each window and draws only the changed a
 
 ## Limits of a frame
 
-A frame can draw 100,000 boxes, borders and shadows. A widget usually needs one to four of them. If a frame has more, the last ones are not visible, and each such frame writes one error to the log, also in a release build. The next frame works again.
+A frame can draw approximately 100,000 items: boxes, borders, shadows, lines, images and letters. A widget usually needs one to four of them, and one for each letter. If a frame has more, the last ones are not visible, and each such frame writes one error to the log, also in a release build. The next frame works again.
 
-The first 13,000 shapes use memory that exists from the start. The first larger frame allocates more memory, and the window keeps it. Thus equal frames allocate nothing.
+The first 13,000 items use memory that exists from the start. The first larger frame allocates more memory, and the window keeps it. Thus equal frames allocate nothing.

@@ -116,6 +116,7 @@ Your LVGL must obey these rules:
 - It is version 9.6.1 or later.
 - It is a static library.
 - Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
+- Its `lv_conf.h` sets `LV_DRAW_LAYER_SIMPLE_BUF_SIZE` to `(128 * 1024 * 1024)`. An app with a smaller value works, but a large widget with `opacity` is slow: LVGL draws the widget in many strips. A widget with 1920 x 1080 pixels has 360 strips with the default value of LVGL. The value must be 4 bytes or more for each pixel in the width of the largest window.
 
 `tests/consumer` is a full example, and CI builds it.
 

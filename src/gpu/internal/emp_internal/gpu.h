@@ -102,7 +102,10 @@ typedef struct emp_gpu_shader {
 typedef enum emp_gpu_blend {
     EMP_GPU_BLEND_NONE,
     EMP_GPU_BLEND_ALPHA,      /* The color of the shader is already multiplied by its alpha. */
-    EMP_GPU_BLEND_DUAL_SOURCE /* The shader supplies one alpha for each color. It needs dual_source_blending. */
+    EMP_GPU_BLEND_DUAL_SOURCE, /* The shader supplies one alpha for each color. It needs dual_source_blending. */
+    /* The shader supplies only an alpha. It multiplies the color and the alpha of the target. This is correct only if the
+     * colors of the target are multiplied by their alpha. */
+    EMP_GPU_BLEND_MASK
 } emp_gpu_blend_t;
 
 enum { EMP_GPU_PUSH_CONSTANTS_MAX = 128 }; /* bytes. Vulkan does not guarantee more. */
