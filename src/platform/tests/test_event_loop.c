@@ -67,7 +67,7 @@ static void check_idle(emp_window_t *window)
     emp_test_run_window(IDLE_TIME);
     const uint64_t cpu_time = used_cpu_time() - start_cpu_time;
     const uint64_t time = SDL_GetTicks() - start_time;
-    SDL_Log("The idle app used %" SDL_PRIu64 " ms of CPU time in %" SDL_PRIu64 " ms.", cpu_time, time);
+    SDL_Log("The idle app used %u ms of CPU time in %u ms.", (unsigned int)cpu_time, (unsigned int)time);
     emp_check(cpu_time <= IDLE_CPU_TIME_MAX, "an idle app uses almost no CPU time");
     emp_check(frames == 0U, "an idle app draws no frame");
     emp_check(time >= IDLE_TIME && time < 2 * IDLE_TIME, "an LVGL timer ends the wait at the correct time");
