@@ -6,9 +6,10 @@ emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
 emp_add_test(platform_held_input MODULE platform SOURCES test_held_input.c INTERNALS platform)
 emp_add_test(platform_windows MODULE platform SOURCES test_windows.c INTERNALS platform)
+emp_add_test(platform_window_order MODULE platform SOURCES test_window_order.c INTERNALS platform)
 
 # These tests open a window on the monitor. They call SDL3 to act as the user. docs/testing.md describes them.
-set(window_tests platform_real_window platform_event_loop platform_real_input)
+set(window_tests platform_real_window platform_event_loop platform_real_input platform_real_windows)
 emp_add_test(platform_real_window
   WINDOW
   MODULE platform
@@ -24,6 +25,12 @@ emp_add_test(platform_real_input
   WINDOW
   MODULE platform
   SOURCES test_real_input.c real_window.c
+  LIBRARIES SDL3::SDL3)
+
+emp_add_test(platform_real_windows
+  WINDOW
+  MODULE platform
+  SOURCES test_real_windows.c real_window.c
   LIBRARIES SDL3::SDL3)
 
 # A second X11 program acts as the user.
@@ -53,6 +60,7 @@ elseif(X11_FOUND)
     MODULE platform
     SOURCES test_real_clipboard.c real_window.c other_program_x11.c
     LIBRARIES SDL3::SDL3 X11::X11)
+  target_compile_definitions(test_platform_real_clipboard PRIVATE _POSIX_C_SOURCE=200809L) # The test starts a process.
   list(APPEND window_tests platform_real_clipboard)
 endif()
 set_property(TEST ${window_tests} APPEND PROPERTY

@@ -18,6 +18,7 @@ enum {
 
 static emp_window_t windows[EMP_WINDOWS_MAX];
 static unsigned int callback_depth;
+static bool stopping; /* All windows close, and no new window can open. */
 
 bool emp_window_is_open(const emp_window_t *window)
 {
@@ -153,6 +154,9 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     *window = NULL;
+    if (stopping) {
+        return EMP_ERROR_NOT_STARTED;
+    }
     if (emp_platform_window_system() == NULL || emp_platform_renderer() == NULL) {
         return EMP_ERROR_NOT_SUPPORTED;
     }
@@ -186,12 +190,26 @@ emp_result_t emp_window_close(emp_window_t *window)
     if (result != EMP_OK) {
         return result;
     }
-    if (callback_depth > 0U) {
-        window->closing = true;
-    } else {
-        delete_window(window);
-    }
+    emp_windows_begin_callbacks();
+    window->closing = true;
+    emp_windows_end_callbacks();
     return EMP_OK;
+}
+
+/* The widgets of a window run callbacks when LVGL deletes them. Such a callback can close more windows, thus one round is
+ * not always sufficient. If a round opens new windows again and again, the rest closes in the next step. */
+static void delete_closing_windows(void)
+{
+    bool deleted = true;
+    for (int round = 0; round < EMP_WINDOWS_MAX && deleted; round++) {
+        deleted = false;
+        for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+            if (windows[i].closing) {
+                delete_window(&windows[i]);
+                deleted = true;
+            }
+        }
+    }
 }
 
 void emp_windows_begin_callbacks(void)
@@ -201,25 +219,22 @@ void emp_windows_begin_callbacks(void)
 
 void emp_windows_end_callbacks(void)
 {
+    if (callback_depth == 1U) {
+        delete_closing_windows(); /* The depth stays 1, thus a callback cannot delete a window inside of this call. */
+    }
     callback_depth--;
-    if (callback_depth > 0U) {
-        return;
-    }
-    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
-        if (windows[i].closing) {
-            delete_window(&windows[i]);
-        }
-    }
 }
 
 void emp_windows_close_all(void)
 {
-    callback_depth = 0;
+    stopping = true;
+    callback_depth = 1;
     for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
-        if (windows[i].display != NULL) {
-            delete_window(&windows[i]);
-        }
+        windows[i].closing = windows[i].display != NULL;
     }
+    delete_closing_windows();
+    callback_depth = 0;
+    stopping = false;
 }
 
 lv_obj_t *emp_window_screen(const emp_window_t *window)
