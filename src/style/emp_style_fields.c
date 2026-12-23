@@ -187,6 +187,16 @@ static bool is_set(const emp_style_values_t *values, const field_t *field)
     }
 }
 
+bool emp_style_has_field(const emp_style_values_t *values, size_t offset)
+{
+    for (size_t i = 0; i < FIELD_COUNT; i++) {
+        if (fields[i].offset == offset) {
+            return is_set(values, &fields[i]);
+        }
+    }
+    return false;
+}
+
 /* --- Check --- */
 
 /* The special sizes start at this number. */

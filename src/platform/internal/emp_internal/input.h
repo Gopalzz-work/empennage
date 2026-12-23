@@ -41,6 +41,19 @@ typedef struct emp_input {
 /* Sends one input event to the widgets of the window. The callbacks of the widgets run before the function returns. */
 emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input);
 
+/* Sees an input event before the app. Returns true to keep the event from the app. The filter receives only the events of
+ * the pointer, the wheel, a finger, a key and a text. The app always gets the size, the scale, the request to close the
+ * window and the cancel of a touch.
+ * A press and its release have the same receiver:
+ * - The filter receives the start of a press, but not its release. If it keeps the press, the release has no effect on
+ *   the app. For a finger, this is also true for each move.
+ * - While the app has a press of the pointer, the app gets each move. The filter also sees it, but cannot keep it.
+ * The filter can close windows. */
+typedef bool (*emp_input_filter_fn_t)(emp_window_t *window, const emp_input_t *input);
+
+/* Sets the filter of all windows. NULL removes it, and emp_stop also removes it. Only the devtools module calls it. */
+void emp_platform_set_input_filter(emp_input_filter_fn_t filter);
+
 /* The LVGL group whose widgets receive the keyboard input of a display. Each window has its own group, and a component
  * adds its widget to the group of its display. Returns NULL if the display does not belong to a window. */
 lv_group_t *emp_display_focus_group(const lv_display_t *display);

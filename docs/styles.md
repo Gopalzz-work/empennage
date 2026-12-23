@@ -119,6 +119,8 @@ static const emp_style_t save_button = {
 
 ## Order
 
+The inspector shows the result of these rules for each value of a widget. See `docs/inspector.md`.
+
 - A field with the value 0 is not set. `EMP_ZERO` forces 0. For a token, use its value for "nothing", such as `EMP_RADIUS_NONE` or `EMP_TRANSPARENT`.
 - A style of Empennage is stronger than the theme of LVGL. A local style, such as from `lv_obj_set_style_pad_top`, is stronger than Empennage. An LVGL style that the app adds after the first Empennage style also stays stronger.
 - The order of the blocks is base, `sm`, `md`, `lg`, `hover`, `focus`, `pressed`, `disabled`. It comes before the order of the styles: the `hover` block of an earlier style is stronger than the base block of a later style.
