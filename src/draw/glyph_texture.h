@@ -7,22 +7,27 @@
 
 #include <emp_internal/text.h>
 
-/* The key of an image. A second format gets its own pages, because its pixels have a different size. */
+/* texels. The width and the height of a page. A larger image gets a page with its own size. */
+enum { EMP_GLYPH_PAGE_SIZE = 2048 };
+
+/* The key of an image. Each format has its own pages, thus the renderer can release all images of a pixel order. */
 typedef struct emp_glyph_key {
     const lv_font_t *font;
     uint32_t glyph;
     emp_glyph_format_t format;
 } emp_glyph_key_t;
 
-/* An image in the texture. left and top are those of emp_glyph_image_t. */
+/* An image in the texture. width, height, left, top and is_subpixel are those of emp_glyph_image_t. The texture has one
+ * byte in each texel, thus a pixel of a subpixel image has three texels side by side. */
 typedef struct emp_texture_glyph {
     emp_gpu_texture_t *texture;
-    uint32_t x;
+    uint32_t x; /* the first texel */
     uint32_t y;
     uint32_t width;
     uint32_t height;
     int32_t left;
     int32_t top;
+    bool is_subpixel;
 } emp_texture_glyph_t;
 
 emp_result_t emp_glyph_texture_start(void);
@@ -42,6 +47,9 @@ const emp_texture_glyph_t *emp_glyph_texture_find(const emp_glyph_key_t *key);
  * wait, and the GPU module keeps the page until the GPU completed the frame. */
 emp_result_t emp_glyph_texture_add(emp_draw_frame_t *frame, const emp_glyph_key_t *key, const emp_glyph_image_t *image,
                                    bool is_permanent);
+
+/* Releases all images of a format, and the memory of their pages. Call it only outside a pass. */
+void emp_glyph_texture_remove_format(emp_glyph_format_t format);
 
 /* Call it at the end of each frame. */
 void emp_glyph_texture_end_frame(void);

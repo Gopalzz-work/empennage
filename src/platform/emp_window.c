@@ -172,6 +172,7 @@ static emp_result_t make_display(emp_window_t *window, const emp_window_size_t *
         display_setup(display);
     }
     emp_window_set_frame_period(window, size->frame_period);
+    window->pixel_order = size->pixel_order;
     return EMP_OK;
 }
 
@@ -362,8 +363,26 @@ emp_present_mode_t emp_window_present_mode(const emp_window_t *window)
     return window->present_mode;
 }
 
-emp_subpixel_t emp_window_pixel_order(const emp_window_t *window)
+emp_result_t emp_window_set_pixel_order(emp_window_t *window, emp_subpixel_t order)
 {
-    (void)window;
-    return EMP_SUBPIXEL_OFF;
+    if (order != EMP_SUBPIXEL_OFF && order != EMP_SUBPIXEL_RGB && order != EMP_SUBPIXEL_BGR) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    const emp_subpixel_t old_order = emp_display_pixel_order(window->display);
+    window->pixel_order = order;
+    if (emp_display_pixel_order(window->display) != old_order) {
+        /* The active screen fills the window. After a failure, there is no visible widget. */
+        (void)lv_obj_invalidate(lv_display_get_screen_active(window->display));
+    }
+    return EMP_OK;
+}
+
+emp_subpixel_t emp_display_pixel_order(const lv_display_t *display)
+{
+    const emp_subpixel_t selected = emp_platform_subpixel_text();
+    if (selected != EMP_SUBPIXEL_AUTO) {
+        return selected;
+    }
+    const emp_window_t *window = emp_window_of_display(display);
+    return window != NULL ? window->pixel_order : EMP_SUBPIXEL_OFF;
 }

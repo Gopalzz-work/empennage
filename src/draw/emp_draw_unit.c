@@ -16,6 +16,7 @@ static uint32_t reported_types; /* One bit for each type of draw task that is in
 
 /* LVGL gives draw_text_part no pointer of the caller, thus these values of the active text are here. */
 static emp_draw_frame_t *text_frame;
+static lv_area_t text_clip; /* The text can change only these pixels. */
 static bool text_supported;
 static bool text_has_images; /* The renderer made the missing images of the text already. */
 
@@ -43,14 +44,14 @@ static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
 /* --- Text --- */
 
 /* No font has the character. LVGL then shows a rectangle, but only in a label. */
-static bool draw_placeholder(const lv_draw_glyph_dsc_t *letter, const lv_area_t *clip)
+static bool draw_placeholder(const lv_draw_glyph_dsc_t *letter)
 {
     lv_draw_border_dsc_t border;
     lv_draw_border_dsc_init(&border);
     border.color = letter->color;
     border.opa = letter->opa;
     border.width = 1;
-    return letter->bg_coords == NULL || emp_draw_border(text_frame, &border, letter->bg_coords, clip);
+    return letter->bg_coords == NULL || emp_draw_border(text_frame, &border, letter->bg_coords, &text_clip);
 }
 
 /* Returns false for a colored image or an outline. */
@@ -104,15 +105,15 @@ static void make_images(lv_draw_task_t *task, const emp_draw_glyph_t *glyph)
 static bool draw_letter(lv_draw_task_t *task, const lv_draw_glyph_dsc_t *letter)
 {
     if (letter->format == LV_FONT_GLYPH_FORMAT_NONE) {
-        return draw_placeholder(letter, &task->clip_area);
+        return draw_placeholder(letter);
     }
     if (!has_coverage(letter)) {
         return false;
     }
     const emp_draw_glyph_t glyph = glyph_of(letter);
-    if (!emp_draw_glyph(text_frame, &glyph, &task->clip_area)) {
+    if (!emp_draw_glyph(text_frame, &glyph, &text_clip)) {
         make_images(task, &glyph);
-        (void)emp_draw_glyph(text_frame, &glyph, &task->clip_area); /* emp_draw_text_end reports a missing image. */
+        (void)emp_draw_glyph(text_frame, &glyph, &text_clip); /* emp_draw_text_end reports a missing image. */
     }
     return true;
 }
@@ -124,7 +125,7 @@ static void draw_text_part(lv_draw_task_t *task, lv_draw_glyph_dsc_t *letter, lv
     if (letter != NULL && !draw_letter(task, letter)) {
         text_supported = false;
     }
-    if (fill != NULL && fill_area != NULL && !emp_draw_fill(text_frame, fill, fill_area, &task->clip_area)) {
+    if (fill != NULL && fill_area != NULL && !emp_draw_fill(text_frame, fill, fill_area, &text_clip)) {
         text_supported = false;
     }
 }
@@ -132,9 +133,14 @@ static void draw_text_part(lv_draw_task_t *task, lv_draw_glyph_dsc_t *letter, lv
 static bool draw_label(emp_draw_frame_t *frame, lv_draw_task_t *task)
 {
     text_frame = frame;
+    text_clip = task->clip_area;
     text_supported = true;
     text_has_images = false;
+    /* LVGL skips the letters outside the clip area, but it knows only their grayscale images. A subpixel image is up to one
+     * pixel wider at each side. */
+    lv_area_increase(&task->clip_area, 1, 0);
     lv_draw_label_iterate_characters(task, task->draw_dsc, &task->area, draw_text_part);
+    task->clip_area = text_clip;
     return text_supported;
 }
 
@@ -148,6 +154,7 @@ static bool draw_single_letter(emp_draw_frame_t *frame, lv_draw_task_t *task)
     letter.rotation = source->rotation;
     letter.pivot = source->pivot;
     text_frame = frame;
+    text_clip = task->clip_area;
     text_supported = true;
     text_has_images = false;
     const lv_point_t position = {task->area.x1, task->area.y1};

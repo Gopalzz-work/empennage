@@ -3,6 +3,7 @@
 #include "draw_private.h"
 
 #include <emp_internal/vulkan_driver.h>
+#include <emp_internal/vulkan_surface.h>
 #include <empennage/limits.h>
 
 enum {
@@ -89,6 +90,20 @@ VkRect2D emp_draw_area(const lv_area_t *area)
     };
 }
 
+/* If no display uses the old order now, its glyph images only take the space of others. */
+static void set_pixel_order(display_t *state, emp_subpixel_t order)
+{
+    const emp_subpixel_t old_order = state->frame.pixel_order;
+    state->frame.pixel_order = order;
+    bool is_used = false;
+    for (size_t i = 0; i < EMP_WINDOWS_MAX; i++) {
+        is_used = is_used || (displays[i].display != NULL && displays[i].frame.pixel_order == old_order);
+    }
+    if (!is_used) {
+        emp_draw_text_forget_order(old_order);
+    }
+}
+
 /* A failed frame returns the same error until its end. */
 static emp_result_t begin_frame(display_t *state)
 {
@@ -98,6 +113,7 @@ static emp_result_t begin_frame(display_t *state)
     state->in_frame = true;
     state->changed_count = 0;
     state->frame.in_pass = false;
+    set_pixel_order(state, emp_display_pixel_order(state->display));
     const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(state->display);
     const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(state->display);
     state->result = emp_gpu_frame_begin(state->target, width, height, &state->frame.gpu);
@@ -230,6 +246,7 @@ static void remove_display(lv_display_t *display)
 {
     display_t *state = display != NULL ? find_display(display) : NULL;
     if (state != NULL) {
+        set_pixel_order(state, EMP_SUBPIXEL_OFF);
         if (state->retry != NULL) {
             lv_timer_delete(state->retry);
         }

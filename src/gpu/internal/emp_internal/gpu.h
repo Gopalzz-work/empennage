@@ -207,4 +207,8 @@ emp_result_t emp_gpu_target_read(emp_gpu_target_t *target, uint8_t *pixels, size
 /* For tests: the next frame returns EMP_ERROR_GPU_LOST. */
 void emp_gpu_simulate_reset(void);
 
+/* For tests: the next emp_gpu_start acts as if the GPU had no dual-source blending. The later ones are normal again. The
+ * device starts without the feature, thus the validation layers find a use of it. */
+void emp_gpu_simulate_no_dual_source(void);
+
 #endif
