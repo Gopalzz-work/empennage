@@ -10,8 +10,8 @@ emp_add_test(devtools_inspector_values
   SOURCES test_inspector_values.c inspector_view.c
   LIBRARIES empennage::devtools)
 
-# docs/modules.md names the tickets that add VULKAN to this test.
 emp_add_test(devtools_inspector_image
+  VULKAN
   MODULE devtools
   SOURCES test_inspector_image.c
   LIBRARIES empennage::devtools)
