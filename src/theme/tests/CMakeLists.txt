@@ -7,7 +7,7 @@ emp_add_test(theme_file_palette MODULE theme SOURCES test_file_palette.c parse_t
 # SDL3 only starts the threads.
 emp_add_test(theme_file_threads MODULE theme SOURCES test_file_threads.c LIBRARIES SDL3::SDL3)
 emp_add_test(theme_file_values MODULE theme SOURCES test_file_values.c parse_text.c)
-emp_add_test(theme_images MODULE theme SOURCES test_images.c)
+emp_add_test(theme_images MODULE theme SOURCES test_images.c VULKAN)
 emp_add_test(theme_memory MODULE theme SOURCES test_memory.c LIBRARIES mimalloc-static)
 emp_add_test(theme_screens MODULE theme SOURCES test_screens.c)
 emp_add_test(theme_wrong_themes MODULE theme SOURCES test_wrong_themes.c)

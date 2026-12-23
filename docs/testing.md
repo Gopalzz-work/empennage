@@ -54,7 +54,7 @@ The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers.
 
 With the address sanitizer, the leak check also sees the drivers. The `vulkan` job in `.github/workflows/ci.yml` has two environment variables that prevent false alarms.
 
-The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. This command shows the GPU, its driver and its features:
+The validation layers are on in each test, and each of their messages is a failed check. `gpu_validation_vulkan` proves this with an intentional error. In a debug build, a draw task that the Vulkan renderer cannot draw is also a failed check, and `draw_unsupported_vulkan` proves this. A release build does not report such a task. This command shows the GPU, its driver and its features:
 
 ```sh
 ctest --preset linux-gcc-debug -R gpu_device_report -V
@@ -68,7 +68,8 @@ These tests are about a reset of the GPU driver and other errors of Vulkan:
 | --- | --- |
 | `start_fallback` | `EMP_RENDERER_AUTO` and `EMP_RENDERER_VULKAN` without a Vulkan library, with an old one, without a suitable GPU, with a CPU driver and after a failed start |
 | `draw_reset` | `emp_test_reset_gpu` changes no pixel and no value of an app with two windows. Many resets do not increase the memory that Empennage uses. The test does not see the memory of the driver. |
-| `draw_failures` | Each Vulkan function returns an error, one after the other, during a repair and in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
+| `draw_failures` | A Vulkan function returns an error in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
+| `draw_failed_restarts` | After a reset, each Vulkan function returns an error, one after the other. The next try repairs the renderer. |
 
 A real reset of the driver needs a person. On Windows, open an app with Vulkan and press Win+Ctrl+Shift+B. The monitor becomes black for a short time, and the app then shows its UI again. All other programs that use the GPU also see this reset.
 
@@ -109,7 +110,7 @@ What each system proves:
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
-- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback` and `draw_failures` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback`, `draw_failures` and `draw_failed_restarts` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
 - **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.

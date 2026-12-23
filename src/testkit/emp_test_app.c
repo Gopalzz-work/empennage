@@ -31,11 +31,12 @@ static uint32_t fake_time(void)
     return now;
 }
 
-static void check_validation(emp_log_level_t level, const char *message, void *user_data)
+static void check_renderer(emp_log_level_t level, const char *message, void *user_data)
 {
     (void)level;
     (void)user_data;
-    if (strncmp(message, EMP_VALIDATION_PREFIX, sizeof(EMP_VALIDATION_PREFIX) - 1U) == 0) {
+    if (strncmp(message, EMP_VALIDATION_PREFIX, sizeof(EMP_VALIDATION_PREFIX) - 1U) == 0 ||
+        strncmp(message, EMP_UNSUPPORTED_PREFIX, sizeof(EMP_UNSUPPORTED_PREFIX) - 1U) == 0) {
         emp_check(false, message);
     }
 }
@@ -114,7 +115,7 @@ emp_result_t emp_test_start(const emp_test_desc_t *desc)
     }
     now = START_TIME;
     frame_count = 0;
-    emp_log_watch(check_validation, NULL);
+    emp_log_watch(check_renderer, NULL);
     emp_system_set_reduced_motion(used.reduced_motion);
     emp_platform_set_windowless(true);
     result = emp_start(&config);

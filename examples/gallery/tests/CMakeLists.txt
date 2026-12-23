@@ -4,6 +4,6 @@ emp_target_defaults(gallery_steps)
 target_include_directories(gallery_steps PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(gallery_steps PUBLIC example_gallery_ui empennage::testkit)
 
-emp_add_test(gallery_images MODULE gallery SOURCES test_images.c LIBRARIES gallery_steps)
+emp_add_test(gallery_images MODULE gallery SOURCES test_images.c VULKAN LIBRARIES gallery_steps)
 emp_add_test(gallery_keyboard MODULE gallery SOURCES test_keyboard.c LIBRARIES gallery_steps)
-emp_add_test(gallery_layout MODULE gallery SOURCES test_layout.c LIBRARIES gallery_steps)
+emp_add_test(gallery_layout MODULE gallery SOURCES test_layout.c VULKAN LIBRARIES gallery_steps)

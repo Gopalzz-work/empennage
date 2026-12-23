@@ -58,13 +58,15 @@ Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubu
 | Blur | It filters the pixels in the memory one after the other. With a radius of 8 or more, it uses only each second or third pixel, thus small squares are visible. | Equal strength, without squares |
 | Blur in a layer with transparent parts | It blurs the colors, but not the opacity. The edge of an item stays sharp. | It blurs the colors and the opacity. |
 
+**Measured:** the tests compare each page of the gallery and each component in both themes. Between the golden images of the two renderers, the largest difference is 58 from 255, at the round end of a slider. No flat area and no straight edge has a difference of more than 3.
+
 Straight edges, square boxes, borders, the colors of a gradient at its two ends, images without a scale or a rotation, and the order of all items are equal.
 
 LVGL moves the edge of some shadows by one half of a pixel or one pixel to the inside. This depends on the blur. The Vulkan renderer does the same, because the two shadows must have the same size. LVGL does not blur a shadow with a width of less than 4 pixels, and the Vulkan renderer does not either.
 
 ## What Vulkan draws
 
-LVGL divides a frame into draw tasks. This table contains all types of version 9.6.1. A type without a number does not exist in the configuration of Empennage. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error for each type of draw task to the log. The number in the message is the number in this table.
+LVGL divides a frame into draw tasks. This table contains all types of version 9.6.1. A type without a number does not exist in the configuration of Empennage. The Vulkan renderer never uses the CPU to draw. If it does not support a draw task or a value, the item is not visible. A debug build then writes one error for each type of draw task to the log, and a test with the testkit fails. The number in the message is the number in this table.
 
 | Number | Type, `LV_DRAW_TASK_TYPE_...` | Vulkan | Not supported |
 | --- | --- | --- | --- |

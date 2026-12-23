@@ -40,7 +40,7 @@ typedef struct emp_test_desc {
 
 /* Calls emp_start without SDL video, opens one window that is not visible, and starts a fake clock. NULL is a
  * description with all values 0. The Vulkan validation layers are always on, and each of their messages is a failed
- * check. */
+ * check. In a debug build, a draw task that the Vulkan renderer cannot draw is also a failed check. */
 emp_result_t emp_test_start(const emp_test_desc_t *desc);
 
 /* Calls emp_stop. */

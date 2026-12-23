@@ -7,12 +7,14 @@ emp_add_test(draw_reset MODULE draw SOURCES test_reset.c image_data.c VULKAN_ONL
   INTERNALS platform gpu
   LIBRARIES mimalloc-static Vulkan::Headers)
 if(TARGET vulkan_spy)
-  emp_add_test(draw_failures MODULE draw SOURCES test_failures.c VULKAN_ONLY
-    INTERNALS core platform
-    LIBRARIES SDL3::SDL3 Vulkan::Headers)
-  emp_use_vulkan_spy(draw_failures)
+  foreach(name IN ITEMS failures failed_restarts)
+    emp_add_test(draw_${name} MODULE draw SOURCES test_${name}.c failing_app.c VULKAN_ONLY
+      INTERNALS core platform
+      LIBRARIES SDL3::SDL3 Vulkan::Headers)
+    emp_use_vulkan_spy(draw_${name})
+  endforeach()
 endif()
-emp_add_test(draw_unsupported MODULE draw SOURCES test_unsupported.c VULKAN_ONLY)
+emp_add_test(draw_unsupported MODULE draw SOURCES test_unsupported.c VULKAN_ONLY INTERNALS core)
 emp_add_test(draw_images MODULE draw SOURCES test_images.c draw_test.c image_data.c VULKAN)
 emp_add_test(draw_image_changes MODULE draw SOURCES test_image_changes.c draw_test.c image_data.c VULKAN
   INTERNALS gpu
