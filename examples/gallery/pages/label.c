@@ -26,4 +26,5 @@ const gallery_page_t gallery_page_label = {
     .title = "Label",
     .text = "Shows a text. It has no states and no sizes.",
     .build = build,
+    .is_static = true,
 };

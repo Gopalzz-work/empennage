@@ -14,6 +14,7 @@ typedef struct gallery_page {
     const char *title; /* in the navigation and above the page */
     const char *text;  /* what the page shows, and what the user can try */
     bool (*build)(lv_obj_t *page); /* Adds the content to a column. Returns false after an error. */
+    bool is_static; /* The page has no component that the keyboard can reach. */
     bool opens; /* Enter on the first component opens something above the UI. The tests then also check this image. */
 } gallery_page_t;
 

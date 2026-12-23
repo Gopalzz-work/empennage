@@ -48,4 +48,5 @@ const gallery_page_t gallery_page_typography = {
     .title = "Typography",
     .text = "The text sizes and the font weights of the theme.",
     .build = build,
+    .is_static = true,
 };

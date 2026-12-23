@@ -36,7 +36,7 @@ static void check_page(const gallery_t *gallery)
         press(LV_KEY_NEXT, 0);
     }
     emp_check(focused_widget(gallery) == gallery->theme_switch, "Tab comes to the theme switch after the page");
-    emp_check(components > 0U || !gallery_page_at(gallery->page)->opens, "Tab reaches the components of the page");
+    emp_check((components == 0U) == gallery_page_at(gallery->page)->is_static, "Tab reaches the components of the page");
 }
 
 static void check_all_pages(gallery_t *gallery)

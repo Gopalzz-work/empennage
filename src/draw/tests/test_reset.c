@@ -2,13 +2,13 @@
  * widgets do not see the reset, thus each image is equal to the image without a reset. */
 
 #include "image_data.h"
+#include "used_memory.h"
 
 #include <emp_internal/gpu.h>
 #include <emp_internal/platform.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <lvgl.h>
-#include <mimalloc.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -286,24 +286,6 @@ static void check_new_window(void)
 }
 
 /* --- Memory --- */
-
-static bool mi_cdecl add_area(const mi_heap_t *heap, const mi_heap_area_t *area, void *block, size_t size, void *user_data)
-{
-    (void)heap;
-    (void)block;
-    (void)size;
-    size_t *used = user_data;
-    *used += area->used * area->block_size;
-    return true;
-}
-
-/* Returns the number of bytes that LVGL and Empennage use now. */
-static size_t used_memory(void)
-{
-    size_t used = 0;
-    emp_check(mi_heap_visit_blocks(mi_heap_main(), false, add_area, &used) && used > 0U, "mimalloc counts the memory");
-    return used;
-}
 
 static void check_many_resets(void)
 {

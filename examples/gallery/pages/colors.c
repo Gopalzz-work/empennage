@@ -56,4 +56,5 @@ const gallery_page_t gallery_page_colors = {
     .title = "Colors",
     .text = "The color tokens of the theme. Change the theme to see their other values.",
     .build = build,
+    .is_static = true,
 };

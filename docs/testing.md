@@ -71,6 +71,9 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 | --- | --- |
 | `start_fallback` | `EMP_RENDERER_AUTO` and `EMP_RENDERER_VULKAN` without a Vulkan library, with an old one, without a suitable GPU, with a driver that draws with the CPU and after a failed start. With `EMP_RENDERER_AUTO` the log contains one warning and no error. |
 | `draw_reset` | `emp_test_reset_gpu` changes no pixel and no value of an app with two windows. Many resets do not increase the memory that Empennage uses. The test does not see the memory of the driver. |
+| `draw_memory_growth` | The memory of LVGL and Empennage does not grow in 1500 frames of a steady UI, a UI that scrolls, and a UI that changes its states, with both renderers. |
+| `draw_full_memory` | The memory for the objects of a frame is full. The frame is then drawn again. |
+| `draw_changing_canvas` | A canvas that changes in each frame makes no new Vulkan buffer. |
 | `draw_failures` | A Vulkan function returns an error in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
 | `draw_failed_restarts` | After a reset, each Vulkan function returns an error, one after the other. The next try repairs the renderer. |
 
@@ -142,18 +145,22 @@ The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R "platform_messages|platform_stop|platform_wrong_thread|theme_file_threads"
+ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|core_ui_thread|theme_file_threads|devtools_theme_watch$'
 ```
 
 | Test | What it proves |
 | --- | --- |
 | `platform_messages` | Several threads send messages at the same time. Each accepted message runs one time, in the order of its thread. Threads that send during `emp_start` and `emp_stop` lose no accepted message. |
+| `core_ui_thread` | Each thread sees that it is not the UI thread. |
+| `platform_event_loop` | A message of a different thread wakes the event loop. See the table above. |
+| `devtools_theme_watch` | The watch of a theme file refuses a different thread. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
 | `theme_file_threads` | Two threads read theme files at the same time, before `emp_start`. |
 
 - A new test with threads must be in the `tests` value of this job in `ci.yml`.
+- `gpu_validation` also starts a thread, but it needs Vulkan. The driver of Mesa has threads that the sanitizer does not know, thus this test is not in the list.
 - The sanitizer reports no false errors of SDL3, mimalloc or the system libraries, thus there is no list of ignored errors. If you must add one, give the reason for each line.
 - **Threads in a test:** use `src/platform/tests/test_thread.h` for a thread that runs during `emp_stop`. `emp_stop` also stops SDL3, and `SDL_WaitThread` then returns before the thread ends. Such a thread must not call SDL3.
 

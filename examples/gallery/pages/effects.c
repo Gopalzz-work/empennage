@@ -48,4 +48,5 @@ const gallery_page_t gallery_page_effects = {
     .title = "Shadow and radius",
     .text = "The shadows and the corner radii of the theme.",
     .build = build,
+    .is_static = true,
 };
