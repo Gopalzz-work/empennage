@@ -89,6 +89,8 @@ static void check_keys(void)
     press(LV_KEY_NEXT, 0);
     lv_obj_t *dialog = open_dialog(&app, true);
     emp_check(!has_ring(behind), "the button behind the dialog has no ring");
+    press(LV_KEY_ENTER, 0);
+    emp_check(app.behind_clicks == 0U && app.selections == 0U, "Enter selects nothing before the user presses Tab");
     for (int i = 0; i < 3 && !has_ring(find_component(panel_of(dialog), "Save")); i++) {
         press(LV_KEY_NEXT, 0);
     }
