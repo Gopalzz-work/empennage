@@ -29,6 +29,12 @@ static bool draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
         return emp_draw_border(frame, task->draw_dsc, &task->area, &task->clip_area);
     case LV_DRAW_TASK_TYPE_BOX_SHADOW:
         return emp_draw_box_shadow(frame, task->draw_dsc, &task->area, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_LINE:
+        return emp_draw_line(frame, task->draw_dsc, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_ARC:
+        return emp_draw_arc(frame, task->draw_dsc, &task->area, &task->clip_area);
+    case LV_DRAW_TASK_TYPE_TRIANGLE:
+        return emp_draw_triangle(frame, task->draw_dsc, &task->clip_area);
     default:
         return false;
     }

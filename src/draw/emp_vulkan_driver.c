@@ -34,6 +34,7 @@ static display_t *find_display(const lv_display_t *display)
 
 static void stop(void)
 {
+    emp_draw_lines_stop();
     emp_draw_boxes_stop();
     emp_gpu_stop();
 }
@@ -47,6 +48,9 @@ static emp_result_t start(const emp_config_t *config)
     result = emp_draw_batch_start();
     if (result == EMP_OK) {
         result = emp_draw_boxes_start();
+    }
+    if (result == EMP_OK) {
+        result = emp_draw_lines_start();
     }
     if (result == EMP_OK) {
         /* LVGL has no function that removes a draw unit, thus this step is the last one. */

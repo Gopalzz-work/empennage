@@ -5,6 +5,9 @@
 //   border: the hole is the area inside the border
 //   shadow: the box has a blur, and the hole is the area below the widget
 
+#extension GL_GOOGLE_include_directive : require
+#include "shape.glsl"
+
 // emp_draw_box.c describes these values.
 layout(location = 0) in flat vec4 box;            // the center and one half of the size, in display pixels
 layout(location = 1) in flat vec4 hole;           // the same. A negative size is no hole.
@@ -16,15 +19,6 @@ layout(location = 5) in flat vec3 gradient;       // The position is x * gradien
 layout(location = 0) out vec4 pixel; // multiplied by its alpha
 
 const int ROW_COUNT = 8; // The largest error of a shadow is 3 / 255 of its opacity.
-
-// Returns how much of the pixel is in the rounded box, from 0 to 1. The distance from the center of the pixel to the
-// edge gives a smooth edge that is one pixel wide. position is relative to the center of the box.
-float coverage(vec2 position, vec2 half_size, float radius)
-{
-    vec2 corner = abs(position) - half_size + radius;
-    float edge_distance = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - radius;
-    return clamp(0.5 - edge_distance, 0.0, 1.0);
-}
 
 // The blur filter has the shape of a triangle that ends at -blur and at blur. It is equal to two box filters, one after
 // the other, as in the software renderer of LVGL. Returns the part of the filter from its start to the position.
@@ -75,13 +69,12 @@ void main()
 {
     vec2 position = gl_FragCoord.xy; // the center of the pixel
     float blur = radii_and_blur.z;
-    float visible = 1.0 - coverage(position - hole.xy, hole.zw, radii_and_blur.y);
+    float visible = 1.0 - box_coverage(position - hole.xy, hole.zw, radii_and_blur.y);
     if (blur <= 0.0) {
         // The difference is correct if the hole is inside the box. Where the edges cross, one pixel has a small error.
-        visible = max(visible + coverage(position - box.xy, box.zw, radii_and_blur.x) - 1.0, 0.0);
+        visible = max(visible + box_coverage(position - box.xy, box.zw, radii_and_blur.x) - 1.0, 0.0);
     } else if (visible > 0.0) {
         visible *= blurred_box(position - box.xy, box.zw, radii_and_blur.x, blur);
     }
-    vec4 color = mix(start_color, end_color, clamp(dot(vec3(position, 1.0), gradient), 0.0, 1.0));
-    pixel = vec4(color.rgb * color.a, color.a) * visible;
+    pixel = gradient_color(position, start_color, end_color, gradient) * visible;
 }

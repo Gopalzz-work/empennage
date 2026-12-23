@@ -1,14 +1,16 @@
 /* Overlapping items keep their order. Each item covers a part of the items before it. The types of the items change, thus
  * an item in the wrong order or a missing item changes the image. */
 
+#include "draw_test.h"
+
 #include <empennage/testkit.h>
-#include <lvgl.h>
 
 enum {
+    ITEM_WIDTH = 40,
+    ITEM_HEIGHT = 32,
     WIDTH = 320,
     HEIGHT = 240,
-    ITEM_COUNT = 1000, /* The renderer needs several batches for them. */
-    TYPE_COUNT = 5
+    ITEM_COUNT = 1000
 };
 
 static lv_color_t color_of(int32_t index)
@@ -17,69 +19,110 @@ static lv_color_t color_of(int32_t index)
     return lv_color_hex(colors[index % (int32_t)(sizeof(colors) / sizeof(colors[0]))]);
 }
 
-/* The item becomes one or more draw tasks. */
-static lv_draw_rect_dsc_t make_item(int32_t index)
+/* --- Items. Each function draws one item in the area. --- */
+
+static void draw_rounded_box(lv_layer_t *layer, const lv_area_t *area, int32_t index)
 {
-    lv_draw_rect_dsc_t item;
-    lv_draw_rect_dsc_init(&item);
-    item.bg_color = color_of(index);
-    switch (index % TYPE_COUNT) {
-    case 0: /* a square box */
-        break;
-    case 1: /* a rounded box that is partly transparent */
-        item.radius = 10;
-        item.bg_opa = LV_OPA_60;
-        break;
-    case 2: /* a border without a background */
-        item.bg_opa = LV_OPA_TRANSP;
-        item.radius = 8;
-        item.border_width = 5;
-        item.border_color = color_of(index);
-        break;
-    case 3: /* a gradient */
-        item.radius = 6;
-        item.bg_grad.dir = LV_GRAD_DIR_VER;
-        item.bg_grad.stops[0].color = color_of(index);
-        item.bg_grad.stops[0].opa = LV_OPA_COVER;
-        item.bg_grad.stops[1].color = lv_color_white();
-        item.bg_grad.stops[1].opa = LV_OPA_COVER;
-        break;
-    default: /* a shadow, a box, a border and an outline */
-        item.radius = 12;
-        item.shadow_width = 16;
-        item.shadow_offset_y = 4;
-        item.shadow_opa = LV_OPA_70;
-        item.border_width = 2;
-        item.border_color = lv_color_white();
-        item.outline_width = 2;
-        item.outline_color = color_of(index + 3);
-        break;
-    }
-    return item;
+    lv_draw_rect_dsc_t box;
+    lv_draw_rect_dsc_init(&box);
+    box.bg_color = color_of(index);
+    box.radius = 10;
+    box.bg_opa = LV_OPA_60;
+    lv_draw_rect(layer, &box, area);
+}
+
+static void draw_border(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_rect_dsc_t box;
+    lv_draw_rect_dsc_init(&box);
+    box.bg_opa = LV_OPA_TRANSP;
+    box.radius = 8;
+    box.border_width = 5;
+    box.border_color = color_of(index);
+    lv_draw_rect(layer, &box, area);
+}
+
+static void draw_gradient(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_rect_dsc_t box;
+    lv_draw_rect_dsc_init(&box);
+    box.radius = 6;
+    box.bg_grad.dir = LV_GRAD_DIR_VER;
+    box.bg_grad.stops[0].color = color_of(index);
+    box.bg_grad.stops[0].opa = LV_OPA_COVER;
+    box.bg_grad.stops[1].color = lv_color_white();
+    box.bg_grad.stops[1].opa = LV_OPA_COVER;
+    lv_draw_rect(layer, &box, area);
+}
+
+static void draw_shadow(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_rect_dsc_t box;
+    lv_draw_rect_dsc_init(&box);
+    box.bg_color = color_of(index);
+    box.radius = 12;
+    box.shadow_width = 16;
+    box.shadow_offset_y = 4;
+    box.shadow_opa = LV_OPA_70;
+    box.border_width = 2;
+    box.border_color = lv_color_white();
+    box.outline_width = 2;
+    box.outline_color = color_of(index + 3);
+    lv_draw_rect(layer, &box, area);
+}
+
+static void draw_line(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = color_of(index);
+    line.width = 9;
+    line.p1 = (lv_point_precise_t){area->x1, area->y2};
+    line.p2 = (lv_point_precise_t){area->x2, area->y1};
+    lv_draw_line(layer, &line);
+}
+
+static void draw_arc(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_arc_dsc_t arc;
+    lv_draw_arc_dsc_init(&arc);
+    arc.color = color_of(index);
+    arc.width = 6;
+    arc.radius = ITEM_HEIGHT / 2;
+    arc.center = (lv_point_t){area->x1 + ITEM_WIDTH / 2, area->y1 + ITEM_HEIGHT / 2};
+    arc.start_angle = index % 360;
+    arc.end_angle = arc.start_angle + 250;
+    lv_draw_arc(layer, &arc);
+}
+
+static void draw_triangle(lv_layer_t *layer, const lv_area_t *area, int32_t index)
+{
+    lv_draw_triangle_dsc_t triangle;
+    lv_draw_triangle_dsc_init(&triangle);
+    triangle.color = color_of(index);
+    triangle.p[0] = (lv_point_precise_t){area->x1, area->y1};
+    triangle.p[1] = (lv_point_precise_t){area->x2, area->y1 + 10};
+    triangle.p[2] = (lv_point_precise_t){area->x1 + 12, area->y2};
+    lv_draw_triangle(layer, &triangle);
 }
 
 static void draw_items(lv_event_t *event)
 {
+    static void (*const draw_functions[])(lv_layer_t *layer, const lv_area_t *area, int32_t index) = {
+        draw_rounded_box, draw_line, draw_border, draw_arc, draw_gradient, draw_triangle, draw_shadow};
     lv_layer_t *layer = lv_event_get_layer(event);
     for (int32_t i = 0; i < ITEM_COUNT; i++) {
-        const int32_t x = i * 37 % (WIDTH - 40);
-        const int32_t y = i * 23 % (HEIGHT - 32);
-        const lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + 39, .y2 = y + 31};
-        const lv_draw_rect_dsc_t item = make_item(i);
-        lv_draw_rect(layer, &item, &area);
+        const int32_t x = i * 37 % (WIDTH - ITEM_WIDTH);
+        const int32_t y = i * 23 % (HEIGHT - ITEM_HEIGHT);
+        const lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + ITEM_WIDTH - 1, .y2 = y + ITEM_HEIGHT - 1};
+        draw_functions[i % (int32_t)(sizeof(draw_functions) / sizeof(draw_functions[0]))](layer, &area, i);
     }
 }
 
 int main(void)
 {
-    emp_check(emp_test_start(&(emp_test_desc_t){.width = WIDTH, .height = HEIGHT}) == EMP_OK, "the test app starts");
-    lv_obj_t *canvas = lv_obj_create(emp_test_screen());
-    lv_obj_remove_style_all(canvas);
-    lv_obj_set_size(canvas, WIDTH, HEIGHT);
-    lv_obj_set_style_bg_color(canvas, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(canvas, LV_OPA_COVER, 0);
-    emp_check(lv_obj_add_event_cb(canvas, draw_items, LV_EVENT_DRAW_MAIN_END, NULL) != NULL, "the test draws the items");
+    start_test(WIDTH, HEIGHT);
+    (void)start_drawing(draw_items, NULL);
     emp_check_image("order");
-    emp_check(emp_test_stop() == EMP_OK, "the test app stops");
-    return emp_check_exit_code();
+    return stop_test();
 }
