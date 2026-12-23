@@ -73,7 +73,9 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_real_windows` | `EMP_WINDOWS_MAX` windows show their own UI, get only their own events and close in different orders. |
 | `platform_real_clipboard` | The app exchanges text with a different program. Invalid text and an image do not damage the app. |
 | `platform_event_loop` | An animation draws more than 40 frames in one second. An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |
-| `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. |
+| `platform_messages_window` | A message of a different thread wakes an idle app. An endless chain of messages does not stop the frames, `emp_quit` or `emp_stop`. A message runs when SDL3 reports a new size during a drag, and its handler can wait for a thread that sends a message. |
+| `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
+| `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 
@@ -82,7 +84,7 @@ What each system proves:
 | System | Proves | Does not prove |
 | --- | --- | --- |
 | Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. | Wayland, a window manager, monitors with different scales |
-| Windows CI jobs | All tests except `platform_x11_window` with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, the change of the size with the mouse, a change of the scale or the monitor |
+| Windows CI jobs | All tests except `platform_x11_window` with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
@@ -110,13 +112,14 @@ The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R "platform_messages|platform_wrong_thread|theme_file_threads"
+ctest --preset linux-clang-tsan -R "platform_messages|platform_stop|platform_wrong_thread|theme_file_threads"
 ```
 
 | Test | What it proves |
 | --- | --- |
 | `platform_messages` | Several threads send messages at the same time. Each accepted message runs one time, in the order of its thread. Threads that send during `emp_start` and `emp_stop` lose no accepted message. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
+| `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
 | `theme_file_threads` | Two threads read theme files at the same time, before `emp_start`. |
 
