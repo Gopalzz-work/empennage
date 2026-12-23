@@ -2,6 +2,7 @@
 #include "window_private.h"
 
 #include <emp_internal/core.h>
+#include <emp_internal/input.h>
 #include <emp_internal/log.h>
 #include <emp_internal/platform.h>
 
@@ -58,6 +59,7 @@ void emp_platform_close_windows(void)
 void emp_platform_stop(void)
 {
     render_driver = NULL;
+    emp_platform_set_input_filter(NULL);
     window_system->stop();
     window_system = NULL;
 }
