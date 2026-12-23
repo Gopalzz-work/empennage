@@ -10,3 +10,6 @@ emp_add_test(component_checkbox MODULE component SOURCES test_checkbox.c toggle_
 emp_add_test(component_checkbox_images MODULE component SOURCES test_checkbox_images.c state_table.c)
 emp_add_test(component_switch MODULE component SOURCES test_switch.c toggle_checks.c toggle_input_checks.c)
 emp_add_test(component_switch_images MODULE component SOURCES test_switch_images.c state_table.c)
+emp_add_test(component_tabs MODULE component SOURCES test_tabs.c)
+emp_add_test(component_tabs_input MODULE component SOURCES test_tabs_input.c)
+emp_add_test(component_tabs_images MODULE component SOURCES test_tabs_images.c state_table.c)

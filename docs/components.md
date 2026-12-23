@@ -114,6 +114,7 @@ If the component has more than one widget:
 - LVGL gives the hover state and the pressed state only to the top clickable widget at the mouse. Call `lv_obj_set_clickable(child, false)` for each child, if the component itself reacts. A label is not clickable already.
 - To show the states of the component also in its children, for example in the box of a checkbox, call `lv_obj_set_state_trickle(widget, true)`. The children then have the same states, and their own styles can use them. This reaches only the direct children: call it also for a child that has children with states.
 - Call `lv_obj_remove_style_all(child)` before you apply a style.
+- If only a child must get the focus, set `.focusable = false` and call `emp_component_join_focus(child)` in `set_up`. The Tab key then stops there. `emp_tabs.c` shows this for a list: only the list is in the focus group, and one item copies its focus states.
 - An app can delete children with `lv_obj_clean`. If the data keeps a pointer to a child, set it to NULL in an `LV_EVENT_DELETE` callback of the child. `emp_component_text.c` shows how.
 
 ## 4. Call the app
