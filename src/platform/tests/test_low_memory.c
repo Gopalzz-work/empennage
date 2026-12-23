@@ -1,5 +1,5 @@
-/* The software renderer has no memory for the image of a window. The app gets an error, and the window works again after the next
- * size that fits. */
+/* The software renderer has no memory for the new size of a window. The app gets an error, and the window keeps its last size
+ * until it gets a size that fits. */
 
 #include <emp_internal/memory.h>
 #include <emp_internal/render_driver.h>
@@ -40,7 +40,9 @@ int main(void)
     emp_memory_simulate_failure(is_large);
     emp_check(emp_test_resize(1000, 800) == EMP_OK, "the window gets a large size");
     emp_check(emp_test_run(0) == EMP_ERROR_OUT_OF_MEMORY, "the event loop returns the error");
+    lv_obj_set_style_bg_color(emp_test_screen(), lv_color_hex(0x669933), 0);
     emp_check(emp_test_run(100) == EMP_OK, "it returns the error one time");
+    emp_check(shows_color(WIDTH, HEIGHT, 0x669933), "the window works with its last size");
     emp_memory_simulate_failure(NULL);
 
     emp_check(emp_test_resize(WIDTH, HEIGHT - 8) == EMP_OK, "the window gets a size that fits");
@@ -50,6 +52,6 @@ int main(void)
     emp_memory_simulate_failure(is_large);
     emp_check(emp_test_resize(1000, 800) == EMP_OK, "the memory is full again");
     emp_memory_simulate_failure(NULL);
-    emp_check(emp_test_stop() == EMP_OK, "the app stops while the window has no image");
+    emp_check(emp_test_stop() == EMP_OK, "the app stops before the next frame");
     return emp_check_exit_code();
 }

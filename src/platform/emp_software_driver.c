@@ -20,7 +20,7 @@ typedef struct display_image {
 } display_image_t;
 
 static display_image_t images[EMP_WINDOWS_MAX];
-static emp_result_t frame_error; /* A window has no image. emp_run returns the error one time. */
+static emp_result_t frame_error; /* A window has no memory for its new size. emp_run returns the error one time. */
 
 static emp_result_t start(const emp_config_t *config)
 {
@@ -44,35 +44,40 @@ static display_image_t *find_image(const lv_display_t *display)
     return NULL;
 }
 
-/* Replaces the pixels with pixels for the size of the display. */
+/* Replaces the pixels with pixels for the size of the display. After an error, the old pixels stay. */
 static emp_result_t make_pixels(display_image_t *image)
 {
-    static lv_draw_buf_t no_pixels;
     lv_display_t *display = image->display;
-    emp_free(image->pixels);
-    image->width = (uint32_t)lv_display_get_horizontal_resolution(display);
-    image->height = (uint32_t)lv_display_get_vertical_resolution(display);
-    const uint32_t row_size = image->width * 4U;
-    image->pixels = emp_alloc_zeroed(image->height, row_size);
-    if (image->pixels == NULL) {
-        emp_log(EMP_LOG_ERROR, "There is no memory for an image of %u x %u pixels.", (unsigned int)image->width,
-                (unsigned int)image->height);
-        lv_display_set_draw_buffers(display, &no_pixels, NULL); /* LVGL does not draw a display without pixels. */
+    const uint32_t width = (uint32_t)lv_display_get_horizontal_resolution(display);
+    const uint32_t height = (uint32_t)lv_display_get_vertical_resolution(display);
+    const uint32_t row_size = width * 4U;
+    uint8_t *pixels = emp_alloc_zeroed(height, row_size);
+    if (pixels == NULL) {
+        emp_log(EMP_LOG_ERROR, "There is no memory for an image of %u x %u pixels.", (unsigned int)width,
+                (unsigned int)height);
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    lv_display_set_buffers_with_stride(display, image->pixels, NULL, row_size * image->height, row_size,
+    lv_display_set_buffers_with_stride(display, pixels, NULL, row_size * height, row_size,
                                        LV_DISPLAY_RENDER_MODE_DIRECT);
+    emp_free(image->pixels);
+    image->pixels = pixels;
+    image->width = width;
+    image->height = height;
     return EMP_OK;
 }
 
-/* LVGL sends the event also for a new scale. A correct image then stays. */
+/* LVGL sends the event also for a new scale. The image then stays. Without memory for the new size, the display keeps the
+ * size of its image, because LVGL has no public function that stops the drawing of a display and starts it again. */
 static void change_size(lv_event_t *event)
 {
     display_image_t *image = lv_event_get_user_data(event);
-    if (image->pixels == NULL || image->width != (uint32_t)lv_display_get_horizontal_resolution(image->display) ||
+    if (image->width != (uint32_t)lv_display_get_horizontal_resolution(image->display) ||
         image->height != (uint32_t)lv_display_get_vertical_resolution(image->display)) {
         const emp_result_t result = make_pixels(image);
-        frame_error = result != EMP_OK ? result : frame_error;
+        if (result != EMP_OK) {
+            frame_error = result;
+            lv_display_set_resolution(image->display, (int32_t)image->width, (int32_t)image->height);
+        }
     }
 }
 
@@ -133,9 +138,6 @@ static emp_result_t read_frame(lv_display_t *display, uint8_t *pixels, size_t si
     const display_image_t *image = display != NULL ? find_image(display) : NULL;
     if (image == NULL || size != (size_t)image->width * image->height * 4U) {
         return EMP_ERROR_INVALID_ARGUMENT;
-    }
-    if (image->pixels == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
     }
     for (size_t i = 0; i < size; i += 4U) {
         /* XRGB8888 of LVGL has the byte order blue, green, red, unused. */
