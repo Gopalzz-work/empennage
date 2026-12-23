@@ -12,6 +12,12 @@ static const emp_style_t grid_style = {.flow = EMP_GRID, .col_tracks = {10, 10, 
                                        .row_tracks = {5, 5, 5, 5, 5}, .w = 30, .h = 50};
 static const emp_style_t cell_style = {.w = 10, .h = 5, .bg = EMP_BLUE_500};
 
+static void count_event(lv_event_t *event)
+{
+    uint32_t *count = lv_event_get_user_data(event);
+    (*count)++;
+}
+
 static void run_frame(void)
 {
     emp_check(emp_test_run(0) == EMP_OK, "the app draws a frame");
@@ -107,6 +113,21 @@ static void check_later_style(void)
     lv_obj_delete(grid);
 }
 
+/* A new theme calculates the LVGL styles again, also the tracks. */
+static void check_theme(void)
+{
+    lv_obj_t *grid = add_grid(5);
+    run_frame();
+    uint32_t changes = 0;
+    emp_check(lv_obj_add_event_cb(lv_obj_get_child(grid, 4), count_event, LV_EVENT_STYLE_CHANGED, &changes) != NULL,
+              "the test counts the style changes");
+    emp_check(emp_theme_set(&emp_theme_dark) == EMP_OK, "the app changes the theme");
+    run_frame();
+    emp_check(changes > 0U && is_in_order(grid), "the children keep their cells in a new theme");
+    emp_check(emp_theme_set(&emp_theme_light) == EMP_OK, "the app changes the theme back");
+    lv_obj_delete(grid);
+}
+
 static bool has_cell(const lv_obj_t *child)
 {
     return lv_obj_get_style_grid_cell_column_pos(child, LV_PART_MAIN) != 0 ||
@@ -162,12 +183,6 @@ static void check_app_cells(void)
 }
 
 /* --- Frames --- */
-
-static void count_event(lv_event_t *event)
-{
-    uint32_t *count = lv_event_get_user_data(event);
-    (*count)++;
-}
 
 /* Remembers a child that LVGL draws at a wrong place. */
 typedef struct drawing {
@@ -278,6 +293,7 @@ static void check_all(void)
     check_app_properties();
     check_children();
     check_later_style();
+    check_theme();
     check_other_layout();
     check_app_cells();
     check_first_frame();
