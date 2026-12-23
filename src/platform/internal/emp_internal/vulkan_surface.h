@@ -20,6 +20,11 @@ typedef void (*emp_vulkan_fn_t)(void);
  * mode. The library stays loaded until emp_stop. Returns EMP_ERROR_NO_VULKAN if the system has no Vulkan library. */
 emp_result_t emp_vulkan_load(emp_vulkan_fn_t *get_instance_proc_addr);
 
+/* For tests: EMP_RENDERER_VULKAN also accepts a Vulkan driver that draws with the CPU, because the computers of CI have no GPU.
+ * EMP_RENDERER_AUTO never accepts one. The value stays until the next call. The testkit calls it. */
+void emp_vulkan_accept_cpu(bool accept);
+bool emp_vulkan_accepts_cpu(void);
+
 /* Writes the names of the instance extensions that a window needs. They stay valid until emp_stop. In windowless mode, count
  * is 0. Returns EMP_ERROR_NO_VULKAN if the window system cannot show Vulkan images. The log contains the reason. */
 emp_result_t emp_vulkan_window_extensions(const char *const **names, uint32_t *count);

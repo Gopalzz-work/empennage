@@ -100,7 +100,7 @@ Both versions use the event loop, the fonts and the Vulkan renderer of Empennage
 
 ## CI
 
-CI builds the program and runs its tests, but it does not measure. A computer of CI has no GPU, and the program refuses a Vulkan driver that uses the CPU. The tests have the label `benchmark`:
+CI builds the program and runs its tests, but it does not measure. A computer of CI has no GPU, and `EMP_RENDERER_VULKAN` refuses a Vulkan driver that draws with the CPU. The tests have the label `benchmark`:
 
 | Test | What it proves |
 | --- | --- |

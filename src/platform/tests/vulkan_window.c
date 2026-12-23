@@ -3,6 +3,7 @@
 #include "system_user.h"
 
 #include <emp_internal/render_driver.h>
+#include <emp_internal/vulkan_surface.h>
 #include <empennage/display.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
@@ -62,6 +63,7 @@ vulkan_spy_t *emp_test_start_vulkan_app(void)
     if (emp_test_load_vulkan_spy() == NULL) {
         return NULL;
     }
+    emp_vulkan_accept_cpu(true); /* The computers of CI have no GPU. */
     const emp_result_t result =
         emp_start(&(emp_config_t){.renderer = EMP_RENDERER_VULKAN, .vulkan_validation = true});
     emp_check(result == EMP_OK, "the app starts with Vulkan");
@@ -72,6 +74,7 @@ void emp_test_stop_vulkan_app(void)
 {
     system_user_stop();
     emp_check(emp_stop() == EMP_OK, "the app stops");
+    emp_vulkan_accept_cpu(false);
     emp_check(SDL_WasInit(0) == 0U, "SDL3 does not run after the stop");
     emp_check(spy->open_swapchains == 0U, "no swapchain is left");
     emp_log_set(NULL, NULL);

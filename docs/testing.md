@@ -53,7 +53,7 @@ cmake --build --preset linux-gcc-debug
 ctest --preset linux-gcc-debug -L vulkan
 ```
 
-The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers. If one of them is missing, the tests fail. They are not skipped. On Ubuntu, install `mesa-vulkan-drivers` and `vulkan-validationlayers`. On Windows, install the driver of the GPU and the Vulkan SDK.
+The Vulkan tests need a driver with Vulkan 1.3 and the Vulkan validation layers. If one of them is missing, the tests fail. They are not skipped. The testkit and the tests for Vulkan windows also accept a driver that draws with the CPU, with `emp_vulkan_accept_cpu` of `vulkan_surface.h`. An app cannot do this. On Ubuntu, install `mesa-vulkan-drivers` and `vulkan-validationlayers`. On Windows, install the driver of the GPU and the Vulkan SDK.
 
 With the address sanitizer, the leak check also sees the drivers. The `vulkan` job in `.github/workflows/ci.yml` has two environment variables that prevent false alarms.
 
@@ -69,7 +69,7 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 
 | Test | What it proves |
 | --- | --- |
-| `start_fallback` | `EMP_RENDERER_AUTO` and `EMP_RENDERER_VULKAN` without a Vulkan library, with an old one, without a suitable GPU, with a CPU driver and after a failed start |
+| `start_fallback` | `EMP_RENDERER_AUTO` and `EMP_RENDERER_VULKAN` without a Vulkan library, with an old one, without a suitable GPU, with a driver that draws with the CPU and after a failed start. With `EMP_RENDERER_AUTO` the log contains one warning and no error. |
 | `draw_reset` | `emp_test_reset_gpu` changes no pixel and no value of an app with two windows. Many resets do not increase the memory that Empennage uses. The test does not see the memory of the driver. |
 | `draw_failures` | A Vulkan function returns an error in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
 | `draw_failed_restarts` | After a reset, each Vulkan function returns an error, one after the other. The next try repairs the renderer. |

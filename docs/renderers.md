@@ -8,8 +8,8 @@ The app selects the renderer with `renderer` of `emp_config_t`.
 
 | `emp_renderer_t` | Renderer | If Vulkan is not available |
 | --- | --- | --- |
-| `EMP_RENDERER_AUTO`, the default | Vulkan on a GPU, or the software renderer of LVGL | The software renderer draws the UI. The log contains one warning with the reason. |
-| `EMP_RENDERER_VULKAN` | Vulkan | `emp_start` or `emp_window_open` returns an error. The log contains the reason. |
+| `EMP_RENDERER_AUTO`, the default | Vulkan on a GPU, or the software renderer of LVGL | The software renderer draws the UI. The log contains one warning with the reason, and the details are messages of the level `EMP_LOG_INFO`. |
+| `EMP_RENDERER_VULKAN` | Vulkan on a GPU | `emp_start` or `emp_window_open` returns an error. The log contains the reason. |
 | `EMP_RENDERER_SOFTWARE` | The software renderer of LVGL | The app does not use Vulkan. |
 
 `emp_renderer_info` gives the active renderer, for example to show the user that the slower one is active.
@@ -17,7 +17,7 @@ The app selects the renderer with `renderer` of `emp_config_t`.
 - **Vulkan is not available** if the computer has no Vulkan library, no Vulkan 1.3, or no GPU with the necessary functions, or if the start of the GPU fails.
 - **First window:** Vulkan can start and then not show images in a window. With `EMP_RENDERER_AUTO`, the first `emp_window_open` stops Vulkan and starts the software renderer, and the window opens. The theme, the fonts and the settings of the app stay. Thus call `emp_renderer_info` after the first window opened. While a window is open, the renderer does not change, and `emp_window_open` returns the error.
 - **More GPUs:** Empennage selects a discrete GPU, then an integrated GPU, then a virtual GPU, then a device of an unknown type.
-- **Drivers that draw with the CPU:** `EMP_RENDERER_AUTO` does not use them, because the software renderer of LVGL is faster and needs less memory. `EMP_RENDERER_VULKAN` accepts such a driver if the computer has no GPU, for example for tests.
+- **Drivers that draw with the CPU:** Empennage does not use them, because the software renderer of LVGL is faster and needs less memory. With `EMP_RENDERER_VULKAN`, `emp_start` returns `EMP_ERROR_NO_VULKAN` if the computer has only such a driver. Only the testkit accepts it, because the computers of CI have no GPU.
 
 This table compares the software renderer with lavapipe, the CPU driver of Mesa. An app without a GPU would get one of them.
 

@@ -2,6 +2,7 @@
 
 #include "theme_private.h"
 
+#include <emp_internal/style.h>
 #include <emp_internal/theme.h>
 #include <empennage/tokens.h>
 
@@ -40,9 +41,9 @@ emp_result_t emp_theme_screen_set(const emp_color_tokens_t *colors)
 {
     lv_color32_t background = {0};
     lv_color32_t text = {0};
-    emp_result_t result = emp_color_resolve(colors->background, &background);
+    emp_result_t result = emp_color_value(colors->background, &background);
     if (result == EMP_OK) {
-        result = emp_color_resolve(colors->foreground, &text);
+        result = emp_color_value(colors->foreground, &text);
     }
     if (result == EMP_OK) {
         lv_style_set_bg_color(&screen_style, lv_color_make(background.red, background.green, background.blue));

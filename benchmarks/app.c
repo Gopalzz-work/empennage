@@ -94,11 +94,6 @@ static bool ignore_input(emp_window_t *window, const emp_input_t *input)
     return true;
 }
 
-static bool uses_cpu_driver(const emp_renderer_info_t *info)
-{
-    return SDL_strstr(info->device, "llvmpipe") != NULL || SDL_strstr(info->device, "SwiftShader") != NULL;
-}
-
 static emp_result_t start(benchmark_app_t *app)
 {
     /* The window must not take the keyboard focus from the user. */
@@ -111,10 +106,6 @@ static emp_result_t start(benchmark_app_t *app)
     }
     if (result != EMP_OK) {
         return result;
-    }
-    if (uses_cpu_driver(&info)) {
-        (void)fprintf(stderr, "The Vulkan driver uses the CPU. The benchmark needs a GPU.\n");
-        return EMP_ERROR_NOT_SUPPORTED;
     }
     (void)printf("info gpu %s\ninfo driver %s\ninfo text grayscale\n", info.device, info.driver);
     emp_platform_set_input_filter(ignore_input);

@@ -3,6 +3,7 @@
 #ifndef EMP_INTERNAL_MEMORY_H
 #define EMP_INTERNAL_MEMORY_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -25,5 +26,9 @@ uint64_t emp_allocation_count(void);
 /* As emp_allocation_count, but without the blocks that LVGL allocates. A block that LVGL allocates because Empennage
  * calls an lv_ function is a block of LVGL. */
 uint64_t emp_own_allocation_count(void);
+
+/* For tests: each allocation of the calling thread asks failure, also those of LVGL. If it returns true, the allocation
+ * returns NULL. NULL ends the simulation. */
+void emp_memory_simulate_failure(bool (*failure)(size_t size));
 
 #endif

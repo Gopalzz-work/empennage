@@ -19,6 +19,18 @@ static const char default_library[] = "libvulkan.so.1";
 /* The program does not unload the library. The next emp_start uses it again. */
 static SDL_SharedObject *vulkan_library;
 
+static bool accepts_cpu;
+
+void emp_vulkan_accept_cpu(bool accept)
+{
+    accepts_cpu = accept;
+}
+
+bool emp_vulkan_accepts_cpu(void)
+{
+    return accepts_cpu;
+}
+
 emp_result_t emp_vulkan_load(emp_vulkan_fn_t *get_instance_proc_addr)
 {
     *get_instance_proc_addr = NULL;
@@ -29,13 +41,13 @@ emp_result_t emp_vulkan_load(emp_vulkan_fn_t *get_instance_proc_addr)
         const char *name = hint != NULL ? hint : default_library;
         vulkan_library = SDL_LoadObject(name);
         if (vulkan_library == NULL) {
-            emp_log(EMP_LOG_ERROR, "The system cannot load the Vulkan library %s: %s", name, SDL_GetError());
+            emp_log(emp_log_failure_level(), "The system cannot load the Vulkan library %s: %s", name, SDL_GetError());
             return EMP_ERROR_NO_VULKAN;
         }
     }
     *get_instance_proc_addr = SDL_LoadFunction(vulkan_library, "vkGetInstanceProcAddr");
     if (*get_instance_proc_addr == NULL) {
-        emp_log(EMP_LOG_ERROR, "The Vulkan library is damaged: %s", SDL_GetError());
+        emp_log(emp_log_failure_level(), "The Vulkan library is damaged: %s", SDL_GetError());
         return EMP_ERROR_NO_VULKAN;
     }
     return EMP_OK;
@@ -56,7 +68,7 @@ emp_result_t emp_vulkan_window_extensions(const char *const **names, uint32_t *c
     }
     /* SDL3 needs its own reference to the library for all Vulkan functions. It releases the library at its stop. */
     if (!SDL_Vulkan_LoadLibrary(NULL)) {
-        emp_log(EMP_LOG_ERROR, "The windows of this system cannot show Vulkan images: %s", SDL_GetError());
+        emp_log(emp_log_failure_level(), "The windows of this system cannot show Vulkan images: %s", SDL_GetError());
         return EMP_ERROR_NO_VULKAN;
     }
     *names = SDL_Vulkan_GetInstanceExtensions(count);
@@ -73,7 +85,7 @@ emp_result_t emp_window_create_surface(emp_window_t *window, struct VkInstance_T
 {
     *surface = NULL;
     if (!SDL_Vulkan_CreateSurface(window->system_window, instance, NULL, surface)) {
-        emp_log(EMP_LOG_ERROR, "SDL3 could not connect Vulkan to a window: %s", SDL_GetError());
+        emp_log(emp_log_failure_level(), "SDL3 could not connect Vulkan to a window: %s", SDL_GetError());
         return EMP_ERROR_SYSTEM;
     }
     return EMP_OK;

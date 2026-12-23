@@ -26,6 +26,8 @@ static void *log_user_data;
 static emp_log_fn_t watch_fn;
 static void *watch_user_data;
 
+static bool failure_has_fallback;
+
 void emp_log_set(emp_log_fn_t fn, void *user_data)
 {
     log_fn = fn != NULL ? fn : print_message;
@@ -36,6 +38,16 @@ void emp_log_watch(emp_log_fn_t fn, void *user_data)
 {
     watch_fn = fn;
     watch_user_data = user_data;
+}
+
+void emp_log_set_fallback(bool has_fallback)
+{
+    failure_has_fallback = has_fallback;
+}
+
+emp_log_level_t emp_log_failure_level(void)
+{
+    return failure_has_fallback ? EMP_LOG_INFO : EMP_LOG_ERROR;
 }
 
 void emp_log(emp_log_level_t level, const char *format, ...)

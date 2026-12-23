@@ -43,10 +43,19 @@ static emp_result_t replace_vulkan(emp_result_t reason)
     return start_driver(&emp_software_driver, &(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
 }
 
+/* With EMP_RENDERER_AUTO, the reasons of a failure are not errors, because the software renderer replaces Vulkan. */
+static emp_result_t start_vulkan(const emp_config_t *config)
+{
+    emp_log_set_fallback(config->renderer == EMP_RENDERER_AUTO);
+    const emp_result_t result = start_driver(&emp_vulkan_driver, config);
+    emp_log_set_fallback(false);
+    return result;
+}
+
 static emp_result_t start_renderer(const emp_config_t *config)
 {
     if (config->renderer != EMP_RENDERER_SOFTWARE) {
-        const emp_result_t result = start_driver(&emp_vulkan_driver, config);
+        const emp_result_t result = start_vulkan(config);
         if (result == EMP_OK && config->renderer == EMP_RENDERER_AUTO) {
             emp_platform_set_renderer_fallback(replace_vulkan);
         }
@@ -112,6 +121,7 @@ emp_result_t emp_start(const emp_config_t *config)
             return result;
         }
     }
+    emp_core_accept_calls(true);
     emp_platform_accept_messages();
     return EMP_OK;
 }
@@ -120,6 +130,7 @@ static void stop_app(void)
 {
     stops = true;
     emp_platform_close_windows();
+    emp_core_accept_calls(false);
     stop_modules(MODULE_COUNT);
     stops = false;
 }

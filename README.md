@@ -102,7 +102,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 | Windows with MinGW-w64 | GCC, Clang | Not tested in CI |
 | macOS and others | | Not supported |
 
-The Vulkan renderer needs Vulkan 1.3. Without it, an app uses the software renderer, if it does not ask for Vulkan only. [docs/renderers.md](docs/renderers.md) describes the selection and the differences. [docs/platforms.md](docs/platforms.md) lists what is not tested, and the known limits.
+The Vulkan renderer needs a GPU with Vulkan 1.3. A Vulkan driver that draws with the CPU is not sufficient. Without a GPU, an app uses the software renderer, if it does not ask for Vulkan only. [docs/renderers.md](docs/renderers.md) describes the selection and the differences. [docs/platforms.md](docs/platforms.md) lists what is not tested, and the known limits.
 
 ## Dependencies
 

@@ -125,10 +125,7 @@ void emp_window_set_frame_period(emp_window_t *window, uint32_t milliseconds)
         return;
     }
     window->frame_period = milliseconds;
-    lv_timer_t *refresh = lv_display_get_refr_timer(window->display);
-    if (refresh != NULL) { /* The software renderer deletes the timer if it has no memory. */
-        lv_timer_set_period(refresh, milliseconds);
-    }
+    lv_timer_set_period(lv_display_get_refr_timer(window->display), milliseconds);
     /* LVGL also moves a list below a finger with this timer. */
     lv_timer_set_period(lv_indev_get_read_timer(window->pointer.device), milliseconds);
     update_animation_period();
@@ -197,15 +194,23 @@ static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *d
     return result;
 }
 
-/* Returns true if a different renderer runs now. All windows use the same renderer, thus it can change only if none is open. */
-static bool replace_renderer(emp_result_t error)
+/* If the renderer cannot show the window, a different renderer replaces it and opens the window again. All windows use the
+ * same renderer, thus it can change only if none is open. */
+static emp_result_t open_with_fallback(emp_window_t *window, const emp_window_desc_t *desc)
 {
-    const emp_renderer_fallback_fn_t fallback = renderer_fallback;
-    if (fallback == NULL || emp_windows_any_open() || (error != EMP_ERROR_NOT_SUPPORTED && error != EMP_ERROR_GPU)) {
-        return false;
+    const emp_renderer_fallback_fn_t fallback = emp_windows_any_open() ? NULL : renderer_fallback;
+    emp_log_set_fallback(fallback != NULL);
+    const emp_result_t result = open_window(window, desc);
+    emp_log_set_fallback(false);
+    if (result == EMP_OK || fallback == NULL) {
+        return result;
     }
-    renderer_fallback = NULL;
-    return fallback(error) == EMP_OK;
+    if (result == EMP_ERROR_NOT_SUPPORTED || result == EMP_ERROR_GPU) {
+        renderer_fallback = NULL;
+        return fallback(result) == EMP_OK ? open_window(window, desc) : result;
+    }
+    emp_log(EMP_LOG_ERROR, "The window did not open: %s.", emp_result_text(result));
+    return result;
 }
 
 emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **window)
@@ -241,10 +246,7 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
         .on_close = used.on_close,
         .user_data = used.user_data,
     };
-    emp_result_t result = open_window(place, &used);
-    if (result != EMP_OK && replace_renderer(result)) {
-        result = open_window(place, &used);
-    }
+    const emp_result_t result = open_with_fallback(place, &used);
     if (result != EMP_OK) {
         *place = (emp_window_t){0};
         return result;

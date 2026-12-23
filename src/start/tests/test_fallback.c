@@ -5,6 +5,7 @@
 
 #include <emp_internal/platform.h>
 #include <emp_internal/render_driver.h>
+#include <emp_internal/vulkan_surface.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <lvgl.h>
@@ -14,6 +15,7 @@
 #include <stdlib.h>
 
 typedef struct messages {
+    unsigned int errors;
     unsigned int warnings;
     bool has_reason; /* A warning contains the reason of the test. */
     const char *reason;
@@ -24,6 +26,7 @@ static messages_t messages;
 static void check_message(emp_log_level_t level, const char *message, void *user_data)
 {
     (void)user_data;
+    messages.errors += level == EMP_LOG_ERROR ? 1U : 0U;
     if (level == EMP_LOG_WARNING) {
         messages.warnings++;
         messages.has_reason = messages.reason != NULL && SDL_strstr(message, messages.reason) != NULL;
@@ -60,13 +63,15 @@ static void check_no_vulkan(const vulkan_spy_t *spy, const char *reason, const c
     emp_check(start(EMP_RENDERER_AUTO) == EMP_OK, description);
     emp_check(active_renderer() == EMP_RENDERER_SOFTWARE, "the software renderer replaces Vulkan");
     emp_check(messages.warnings == 1U && messages.has_reason, "the log contains one warning with the reason");
+    emp_check(messages.errors == 0U, "the app continues, thus the log contains no error");
     emp_check(spy == NULL || (spy->open_instances == 0U && spy->open_devices == 0U), "no Vulkan object is left");
     emp_window_t *window = NULL;
     emp_check(emp_window_open(NULL, &window) == EMP_OK, "a window opens");
     emp_check(emp_stop() == EMP_OK, "the app stops");
 
     emp_check(start(EMP_RENDERER_VULKAN) != EMP_OK, "an app can select an error instead of the software renderer");
-    emp_check(messages.warnings == 0U && !lv_is_initialized(), "nothing runs after the error");
+    emp_check(messages.warnings == 0U && messages.errors > 0U, "the log contains the reason as an error");
+    emp_check(!lv_is_initialized(), "nothing runs after the error");
 }
 
 static void check_vulkan(const vulkan_spy_t *spy, emp_renderer_t renderer, const char *description)
@@ -138,12 +143,14 @@ static void check_device_types(vulkan_spy_t *spy)
     spy->cpu_device_first = false;
 
     spy->device_type = &cpu;
-    check_vulkan(spy, EMP_RENDERER_VULKAN, "EMP_RENDERER_VULKAN accepts a device that draws with the CPU");
-    messages.reason = "no GPU with Vulkan 1.3";
+    check_no_vulkan(spy, "no GPU with Vulkan 1.3", "a device that draws with the CPU is not a GPU");
+    emp_check(start(EMP_RENDERER_VULKAN) == EMP_ERROR_NO_VULKAN, "EMP_RENDERER_VULKAN does not hide a slow device");
+    emp_vulkan_accept_cpu(true);
+    check_vulkan(spy, EMP_RENDERER_VULKAN, "a test can use a device that draws with the CPU");
     emp_check(start(EMP_RENDERER_AUTO) == EMP_OK && active_renderer() == EMP_RENDERER_SOFTWARE,
-              "EMP_RENDERER_AUTO does not use a device that draws with the CPU");
-    emp_check(messages.warnings == 1U && messages.has_reason, "the log contains one warning with the reason");
+              "EMP_RENDERER_AUTO does not use it in a test either");
     emp_check(emp_stop() == EMP_OK, "the app stops");
+    emp_vulkan_accept_cpu(false);
     spy->device_type = NULL;
 }
 

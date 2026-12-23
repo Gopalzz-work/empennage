@@ -1,12 +1,14 @@
 /* A change of the theme file changes the theme of the running app. */
 
 #include <emp_internal/assert.h>
+#include <emp_internal/memory.h>
 #include <empennage/devtools.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
 #include <empennage/theme_file.h>
 
 #include <SDL3/SDL_thread.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -221,6 +223,57 @@ static void check_second_watch(void)
     emp_check(has_spacing(15), "the theme stays active after the watch");
 }
 
+static unsigned int allocations_before_failure;
+
+static bool fails_one_time(size_t size)
+{
+    (void)size;
+    allocations_before_failure--; /* After the failure, the number is very large. */
+    return allocations_before_failure == UINT_MAX;
+}
+
+/* Each allocation of the start fails one time. */
+static void check_failed_start(void)
+{
+    enum { ALLOCATIONS_MAX = 1000 };
+    emp_check(emp_theme_set(&emp_theme_light) == EMP_OK && has_spacing(4), "the light theme is active");
+    emp_result_t result = EMP_OK;
+    bool is_simulated = true;
+    unsigned int failures = 0;
+    for (unsigned int i = 0; i < ALLOCATIONS_MAX && is_simulated; i++) {
+        allocations_before_failure = i;
+        emp_memory_simulate_failure(fails_one_time);
+        result = emp_theme_watch(path);
+        emp_memory_simulate_failure(NULL);
+        is_simulated = allocations_before_failure > ALLOCATIONS_MAX;
+        failures += result != EMP_OK ? 1U : 0U;
+        if (result != EMP_OK) {
+            emp_check(result == EMP_ERROR_OUT_OF_MEMORY && has_spacing(4), "after an error, the theme does not change");
+        }
+        emp_check(emp_theme_unwatch() == EMP_OK && emp_theme_set(&emp_theme_light) == EMP_OK, "the test starts again");
+    }
+    emp_check(result == EMP_OK && failures >= 2U, "the watch works without a failure");
+}
+
+static bool fails_for_file(size_t size)
+{
+    return size >= EMP_THEME_FILE_MAX;
+}
+
+static void check_change_without_memory(void)
+{
+    emp_check(emp_theme_watch(path) == EMP_OK, "the watch starts");
+    message_count = 0;
+    emp_memory_simulate_failure(fails_for_file);
+    write_theme(path, 7);
+    run(5000);
+    emp_check(!has_spacing(7) && message_count == 1U, "the log has one message if there is no memory for the file");
+    emp_memory_simulate_failure(NULL);
+    run(RELOAD_TIME);
+    emp_check(has_spacing(7), "the watch does not lose the change");
+    emp_check(emp_theme_unwatch() == EMP_OK, "the watch stops");
+}
+
 static void check_new_start(void)
 {
     emp_check(emp_theme_watch(path) == EMP_OK, "the watch starts again");
@@ -247,6 +300,8 @@ int main(void)
     check_wrong_calls();
     check_wrong_thread();
     check_second_watch();
+    check_failed_start();
+    check_change_without_memory();
     check_new_start();
     emp_check(emp_theme_watch(EMP_EXAMPLE_THEME) == EMP_OK, "the example theme file is correct");
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

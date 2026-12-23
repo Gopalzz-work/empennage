@@ -18,6 +18,7 @@ typedef enum emp_log_level {
 typedef void (*emp_log_fn_t)(emp_log_level_t level, const char *message, void *user_data);
 
 /* Replaces the log function. The app can call it before emp_start, and emp_stop does not change it.
+ * emp_start and emp_stop also write messages. The other functions of Empennage then return EMP_ERROR_NOT_STARTED.
  * Empennage calls the function on the UI thread. NULL selects the default function, which prints warnings and errors
  * to stderr. */
 void emp_log_set(emp_log_fn_t fn, void *user_data);

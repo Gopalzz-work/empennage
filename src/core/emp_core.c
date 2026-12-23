@@ -5,7 +5,7 @@
 #include <lvgl.h>
 
 /* LVGL has one global state, thus Empennage has one also. */
-static bool started;
+static bool accepts_calls;
 static emp_result_t last_error;
 
 /* Each thread has its own copy. Only the thread that started Empennage has the value true. */
@@ -22,7 +22,6 @@ emp_result_t emp_core_start(const emp_config_t *config)
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     lv_init();
-    started = true;
     is_ui_thread = true;
     last_error = EMP_OK;
     return EMP_OK;
@@ -33,13 +32,18 @@ void emp_core_stop(void)
     lv_deinit();
     emp_system_set_reduced_motion(false);
     emp_system_set_frame_period(0);
-    started = false;
+    accepts_calls = false;
     is_ui_thread = false;
+}
+
+void emp_core_accept_calls(bool accepts)
+{
+    accepts_calls = accepts;
 }
 
 emp_result_t emp_check_ui_call(void)
 {
-    if (!started) {
+    if (!accepts_calls) {
         return EMP_ERROR_NOT_STARTED;
     }
     emp_assert(is_ui_thread, "Only the UI thread can call this function. Use emp_post on other threads.");

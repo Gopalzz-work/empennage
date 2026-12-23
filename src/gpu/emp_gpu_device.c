@@ -90,7 +90,7 @@ static emp_result_t make_instance(bool validation, const char *const *window_ext
     };
     const VkResult result = emp_vk.CreateInstance(&info, NULL, &gpu.instance);
     if (result == VK_ERROR_INCOMPATIBLE_DRIVER) {
-        emp_log(EMP_LOG_ERROR, "The system has no Vulkan driver.");
+        emp_log(emp_log_failure_level(), "The system has no Vulkan driver.");
         return EMP_ERROR_NO_VULKAN;
     }
     return emp_gpu_check(result, "vkCreateInstance");
@@ -114,7 +114,7 @@ static emp_result_t start_instance(bool validation)
         return result;
     }
     if (version < VK_API_VERSION_1_3) {
-        emp_log(EMP_LOG_ERROR, "The Vulkan library supports only Vulkan %u.%u. Empennage needs Vulkan 1.3.",
+        emp_log(emp_log_failure_level(), "The Vulkan library supports only Vulkan %u.%u. Empennage needs Vulkan 1.3.",
                 VK_API_VERSION_MAJOR(version), VK_API_VERSION_MINOR(version));
         return EMP_ERROR_NO_VULKAN;
     }
@@ -202,14 +202,14 @@ static void log_unusable_device(VkPhysicalDevice device)
     VkPhysicalDeviceProperties properties;
     emp_vk.GetPhysicalDeviceProperties(device, &properties);
     if (properties.apiVersion < VK_API_VERSION_1_3) {
-        emp_log(EMP_LOG_ERROR, "The GPU \"%s\" supports only Vulkan %u.%u. Empennage needs Vulkan 1.3.",
+        emp_log(emp_log_failure_level(), "The GPU \"%s\" supports only Vulkan %u.%u. Empennage needs Vulkan 1.3.",
                 properties.deviceName, VK_API_VERSION_MAJOR(properties.apiVersion),
                 VK_API_VERSION_MINOR(properties.apiVersion));
     } else if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU) {
-        emp_log(EMP_LOG_INFO, "The Vulkan driver \"%s\" draws with the CPU. Only EMP_RENDERER_VULKAN uses it.",
+        emp_log(emp_log_failure_level(), "The Vulkan driver \"%s\" draws with the CPU. Empennage needs a GPU.",
                 properties.deviceName);
     } else {
-        emp_log(EMP_LOG_ERROR, "The GPU \"%s\" cannot %s.", properties.deviceName,
+        emp_log(emp_log_failure_level(), "The GPU \"%s\" cannot %s.", properties.deviceName,
                 has_windows ? "show images in a window" : "draw");
     }
 }
@@ -236,7 +236,7 @@ static emp_result_t select_device(bool accepts_cpu)
         return EMP_OK;
     }
     if (count == 0U) {
-        emp_log(EMP_LOG_ERROR, "The system has no Vulkan driver.");
+        emp_log(emp_log_failure_level(), "The system has no Vulkan driver.");
     }
     for (uint32_t i = 0; i < count; i++) {
         log_unusable_device(devices[i]);
@@ -319,7 +319,7 @@ static void read_info(void)
 static emp_result_t start_device(void)
 {
     emp_gpu_set_lost(false);
-    emp_result_t result = select_device(start_config.renderer != EMP_RENDERER_AUTO);
+    emp_result_t result = select_device(start_config.renderer == EMP_RENDERER_VULKAN && emp_vulkan_accepts_cpu());
     if (result == EMP_OK) {
         result = make_device();
     }

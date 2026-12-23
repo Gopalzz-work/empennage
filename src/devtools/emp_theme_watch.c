@@ -28,7 +28,7 @@ typedef struct theme_watch {
     emp_theme_t base; /* the theme that was active before the watch */
     emp_file_state_t state;
     bool has_change;  /* The app does not use the last version of the file yet. */
-    bool is_reported; /* The log contains the reason why the system cannot read the file. */
+    bool is_reported; /* The log contains the reason why the watch cannot read the file. */
 } theme_watch_t;
 
 static theme_watch_t watch;
@@ -110,12 +110,31 @@ static void look(lv_timer_t *timer)
     if (!is_stable) {
         return;
     }
-    /* A program that writes the file can lock it. Thus the next look tries again. */
-    watch.has_change = result == EMP_ERROR_FILE;
+    /* A program that writes the file can lock it, and the memory can be full for a short time. The next look tries again. */
+    watch.has_change = result == EMP_ERROR_FILE || result == EMP_ERROR_OUT_OF_MEMORY;
     if (watch.has_change && !watch.is_reported) {
-        emp_log(EMP_LOG_WARNING, "The system cannot read the theme file %s. The watch tries again.", watch.path);
+        emp_log(EMP_LOG_WARNING, "The watch cannot use the theme file %s: %s. It tries again.", watch.path,
+                emp_result_text(result));
         watch.is_reported = true;
     }
+}
+
+/* Fills next and sets the theme of the file. After an error, the theme does not change. */
+static emp_result_t read_first(const char *path, theme_watch_t *next)
+{
+    *next = (theme_watch_t){.base = {.name = "the theme before the watch", .tokens = *emp_theme_tokens()}};
+    (void)memcpy(next->path, path, strlen(path) + 1U);
+    next->state = emp_file_state(path);
+    emp_result_t result = EMP_ERROR_FILE;
+    bool is_stable = false;
+    for (size_t i = 0; i < FIRST_READS_MAX && next->state.exists && !is_stable; i++) {
+        result = use_file(next->path, &next->base, &next->state, &is_stable);
+    }
+    result = is_stable ? result : EMP_ERROR_FILE;
+    if (result == EMP_ERROR_FILE) {
+        emp_log(EMP_LOG_ERROR, "The system cannot read the theme file %s.", path);
+    }
+    return result;
 }
 
 emp_result_t emp_theme_watch(const char *path)
@@ -128,27 +147,20 @@ emp_result_t emp_theme_watch(const char *path)
         emp_log(EMP_LOG_ERROR, "emp_theme_watch needs a path with 1 to %d bytes.", (int)FILE_PATH_MAX - 1);
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    /* The new watch replaces the old one only if the file is correct. */
-    theme_watch_t next = {.base = {.name = "the theme before the watch", .tokens = *emp_theme_tokens()}};
-    (void)memcpy(next.path, path, strlen(path) + 1U);
-    next.state = emp_file_state(path);
-    bool is_stable = false;
-    for (size_t i = 0; i < FIRST_READS_MAX && next.state.exists && !is_stable; i++) {
-        result = use_file(next.path, &next.base, &next.state, &is_stable);
-    }
-    if (!is_stable || result == EMP_ERROR_FILE) {
-        emp_log(EMP_LOG_ERROR, "The system cannot read the theme file %s.", path);
-        return EMP_ERROR_FILE;
-    }
-    if (result != EMP_OK) {
-        return result;
-    }
-    lv_timer_t *timer = find_timer();
-    if (timer == NULL && lv_timer_create(look, LOOK_PERIOD, &watch) == NULL) {
+    /* The timer is the first step, because the new theme must be the last one. */
+    lv_timer_t *old_timer = find_timer();
+    lv_timer_t *timer = old_timer != NULL ? old_timer : lv_timer_create(look, LOOK_PERIOD, &watch);
+    if (timer == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
-    watch = next;
-    return EMP_OK;
+    theme_watch_t next;
+    result = read_first(path, &next);
+    if (result == EMP_OK) {
+        watch = next; /* The new watch replaces the old one only if the file is correct. */
+    } else if (old_timer == NULL) {
+        lv_timer_delete(timer);
+    }
+    return result;
 }
 
 emp_result_t emp_theme_unwatch(void)

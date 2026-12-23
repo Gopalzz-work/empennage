@@ -35,6 +35,7 @@ static vulkan_spy_t *start(emp_renderer_t renderer)
 static void check_software_window(const vulkan_spy_t *spy)
 {
     const unsigned int warnings = emp_test_log_count(EMP_LOG_WARNING);
+    const unsigned int errors = emp_test_log_count(EMP_LOG_ERROR);
     test_window_t window;
     emp_test_open_window(&window, "Empennage software", EMP_PRESENT_VSYNC);
     if (window.window == NULL) {
@@ -42,6 +43,7 @@ static void check_software_window(const vulkan_spy_t *spy)
     }
     emp_check(active_renderer() == EMP_RENDERER_SOFTWARE, "the software renderer replaces Vulkan");
     emp_check(emp_test_log_count(EMP_LOG_WARNING) == warnings + 1U, "the log contains one warning");
+    emp_check(emp_test_log_count(EMP_LOG_ERROR) == errors, "the app continues, thus the log contains no new error");
     emp_check(spy->open_instances == 0U && spy->open_devices == 0U, "Vulkan does not run now");
     emp_check((SDL_GetWindowFlags(window.system_window) & SDL_WINDOW_VULKAN) == 0U,
               "the window of the system does not use Vulkan");
@@ -100,6 +102,7 @@ static void check_failed_surface(void)
         emp_window_t *window = NULL;
         emp_check(emp_window_open(NULL, &window) == EMP_ERROR_OUT_OF_MEMORY && active_renderer() == EMP_RENDERER_VULKAN,
                   "a different renderer does not help if the memory is full");
+        emp_check(emp_test_log_count(EMP_LOG_ERROR) == 1U, "the log contains the error");
         spy->failure.result = VK_ERROR_SURFACE_LOST_KHR;
         check_software_window(spy);
         emp_test_stop_vulkan_app();
@@ -115,6 +118,7 @@ static void check_selected_vulkan(void)
         emp_check(emp_window_open(NULL, &window) == EMP_ERROR_NOT_SUPPORTED && window == NULL,
                   "an app that selects Vulkan gets the error");
         emp_check(active_renderer() == EMP_RENDERER_VULKAN, "the renderer stays");
+        emp_check(emp_test_log_count(EMP_LOG_ERROR) > 0U, "the log contains the reason as an error");
         emp_test_stop_vulkan_app();
     }
 }

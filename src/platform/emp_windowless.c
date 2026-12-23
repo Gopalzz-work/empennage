@@ -86,8 +86,7 @@ static emp_result_t read_clipboard(char *buffer, size_t size, size_t *length)
 static void draw_changes(void)
 {
     for (lv_display_t *display = lv_display_get_next(NULL); display != NULL; display = lv_display_get_next(display)) {
-        lv_timer_t *refresh = lv_display_get_refr_timer(display);
-        if (refresh != NULL && !lv_timer_get_paused(refresh)) { /* LVGL pauses the timer if nothing changed. */
+        if (!lv_timer_get_paused(lv_display_get_refr_timer(display))) { /* LVGL pauses the timer if nothing changed. */
             lv_refr_now(display);
         }
     }

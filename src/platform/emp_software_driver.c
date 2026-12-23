@@ -8,16 +8,6 @@
 #include <emp_internal/render_driver.h>
 #include <empennage/limits.h>
 
-static emp_result_t start(const emp_config_t *config)
-{
-    (void)config;
-    return EMP_OK;
-}
-
-static void stop(void)
-{
-}
-
 /* The image of one display. LVGL has its own description of the image, but later versions of LVGL hide it. */
 typedef struct display_image {
     lv_display_t *display; /* NULL: this place is free. */
@@ -30,6 +20,18 @@ typedef struct display_image {
 } display_image_t;
 
 static display_image_t images[EMP_WINDOWS_MAX];
+static emp_result_t frame_error; /* A window has no image. emp_run returns the error one time. */
+
+static emp_result_t start(const emp_config_t *config)
+{
+    (void)config;
+    return EMP_OK;
+}
+
+static void stop(void)
+{
+    frame_error = EMP_OK;
+}
 
 /* For NULL, it returns a free place. */
 static display_image_t *find_image(const lv_display_t *display)
@@ -45,6 +47,7 @@ static display_image_t *find_image(const lv_display_t *display)
 /* Replaces the pixels with pixels for the size of the display. */
 static emp_result_t make_pixels(display_image_t *image)
 {
+    static lv_draw_buf_t no_pixels;
     lv_display_t *display = image->display;
     emp_free(image->pixels);
     image->width = (uint32_t)lv_display_get_horizontal_resolution(display);
@@ -54,7 +57,7 @@ static emp_result_t make_pixels(display_image_t *image)
     if (image->pixels == NULL) {
         emp_log(EMP_LOG_ERROR, "There is no memory for an image of %u x %u pixels.", (unsigned int)image->width,
                 (unsigned int)image->height);
-        lv_display_delete_refr_timer(display); /* LVGL does not draw a display without this timer. */
+        lv_display_set_draw_buffers(display, &no_pixels, NULL); /* LVGL does not draw a display without pixels. */
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     lv_display_set_buffers_with_stride(display, image->pixels, NULL, row_size * image->height, row_size,
@@ -62,13 +65,14 @@ static emp_result_t make_pixels(display_image_t *image)
     return EMP_OK;
 }
 
-/* LVGL sends the event also for a new scale. The image then stays. */
+/* LVGL sends the event also for a new scale. A correct image then stays. */
 static void change_size(lv_event_t *event)
 {
     display_image_t *image = lv_event_get_user_data(event);
-    if (image->width != (uint32_t)lv_display_get_horizontal_resolution(image->display) ||
+    if (image->pixels == NULL || image->width != (uint32_t)lv_display_get_horizontal_resolution(image->display) ||
         image->height != (uint32_t)lv_display_get_vertical_resolution(image->display)) {
-        (void)make_pixels(image); /* The log contains the error, and read_frame returns one. */
+        const emp_result_t result = make_pixels(image);
+        frame_error = result != EMP_OK ? result : frame_error;
     }
 }
 
@@ -150,7 +154,9 @@ static emp_result_t simulate_reset(void)
 
 static emp_result_t check(void)
 {
-    return EMP_OK;
+    const emp_result_t error = frame_error;
+    frame_error = EMP_OK;
+    return error;
 }
 
 static void get_info(emp_renderer_info_t *info)

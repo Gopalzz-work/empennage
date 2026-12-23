@@ -22,7 +22,7 @@ if (button == NULL) {
 | --- | --- | --- |
 | `EMP_OK` | No error | |
 | `EMP_ERROR_ALREADY_STARTED` | Empennage or LVGL runs already | Call `emp_start` one time, and do not call `lv_init` |
-| `EMP_ERROR_NOT_STARTED` | `emp_start` did not run, or the app stops | |
+| `EMP_ERROR_NOT_STARTED` | `emp_start` did not run or did not end yet, or the app stops | |
 | `EMP_ERROR_OUT_OF_MEMORY` | The system or the GPU has no more memory | Stop the app |
 | `EMP_ERROR_NOT_SUPPORTED` | This version or this system does not have the function | |
 | `EMP_ERROR_INVALID_ARGUMENT` | A mistake in the app, for example a wrong value in a style | Read the log and correct the code |
@@ -32,7 +32,7 @@ if (button == NULL) {
 | `EMP_ERROR_FILE` | The file does not exist, or the system cannot read it | Tell the user |
 | `EMP_ERROR_BAD_FORMAT` | The content of a file is damaged or has the wrong format | Tell the user |
 | `EMP_ERROR_SYSTEM` | The operating system or SDL3 returned an error | Read its text in the log |
-| `EMP_ERROR_NO_VULKAN` | No GPU with Vulkan 1.3 is available | Use `EMP_RENDERER_AUTO` |
+| `EMP_ERROR_NO_VULKAN` | No GPU with Vulkan 1.3 is available. A Vulkan driver that draws with the CPU is not a GPU. | Use `EMP_RENDERER_AUTO` |
 | `EMP_ERROR_GPU` | A Vulkan function returned an error | Read its name in the log |
 | `EMP_ERROR_GPU_LOST` | The GPU driver reset, and the renderer could not continue | See below |
 
@@ -59,7 +59,7 @@ static void write_log(emp_log_level_t level, const char *message, void *user_dat
 }
 ```
 
-Call `emp_log_set(write_log, file)` before `emp_start`, because the most important messages come from the start. A message has 511 bytes or fewer, and it is valid only during the call.
+Call `emp_log_set(write_log, file)` before `emp_start`, because the most important messages come from the start. During `emp_start` and `emp_stop`, the log function cannot use other functions of Empennage: they return `EMP_ERROR_NOT_STARTED`. A message has 511 bytes or fewer, and it is valid only during the call.
 
 ## Debug and release builds
 

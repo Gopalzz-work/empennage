@@ -21,6 +21,9 @@ void emp_style_stop(void);
  * values. Each value must be set. Only the theme module calls it. */
 emp_result_t emp_style_set_tokens(const emp_tokens_t *tokens);
 
+/* As emp_color_resolve, but it also works while Empennage starts. value is not NULL. */
+emp_result_t emp_color_value(emp_color_t color, lv_color32_t *value);
+
 /* Applies the styles in this order. The final styles, their order and the result are the same as with one call of
  * emp_style_apply for each style, but the widget changes only one time. A component uses it for its own styles.
  * - If the widget already has a style of the list, or if the list has it two times, the last place counts.

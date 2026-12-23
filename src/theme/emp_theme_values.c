@@ -3,6 +3,7 @@
 #include "theme_private.h"
 
 #include <emp_internal/log.h>
+#include <emp_internal/style.h>
 #include <empennage/style.h>
 #include <empennage/tokens.h>
 
@@ -152,7 +153,7 @@ static bool is_valid_color(emp_color_t color)
     lv_color32_t value;
     return !is_theme_color(color) && color.opacity <= 100U && color.mix == 0U &&
            color.rgb <= (color.color == EMP_COLOR_ID_RGB ? 0xFFFFFFU : 0U) &&
-           emp_color_resolve(color, &value) == EMP_OK;
+           emp_color_value(color, &value) == EMP_OK;
 }
 
 static emp_result_t check_colors(const emp_theme_t *theme)

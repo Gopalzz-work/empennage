@@ -154,7 +154,7 @@ emp_result_t emp_renderer_info(emp_renderer_info_t *info)
     if (info == NULL) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    if (render_driver == NULL) { /* The log function of the app can call this function during emp_start. */
+    if (render_driver == NULL) { /* The log function of the app can call this function while the renderer changes. */
         return EMP_ERROR_NOT_STARTED;
     }
     render_driver->get_info(info);

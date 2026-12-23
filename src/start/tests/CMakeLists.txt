@@ -1,4 +1,5 @@
 emp_add_test(start_config MODULE start SOURCES test_config.c)
+emp_add_test(start_log_calls MODULE start SOURCES test_log_calls.c LIBRARIES SDL3::SDL3)
 emp_add_test(start_stop MODULE start SOURCES test_start_stop.c)
 
 if(TARGET vulkan_spy)

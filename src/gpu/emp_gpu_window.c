@@ -106,7 +106,7 @@ static emp_result_t select_format(emp_gpu_window_t *window)
             return EMP_OK;
         }
     }
-    emp_log(EMP_LOG_ERROR, "The GPU cannot show the image in a window: the window has no format with 8 bits for each "
+    emp_log(emp_log_failure_level(), "The GPU cannot show the image in a window: the window has no format with 8 bits for each "
                            "color and without a conversion of the colors.");
     return EMP_ERROR_NOT_SUPPORTED;
 }
@@ -121,7 +121,7 @@ static emp_result_t check_copy(emp_gpu_window_t *window)
                                                                      window->surface, &capabilities),
                       "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
     if (result == EMP_OK && (capabilities.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) == 0U) {
-        emp_log(EMP_LOG_ERROR, "The GPU cannot show the image in a window: it cannot copy to the images of a swapchain.");
+        emp_log(emp_log_failure_level(), "The GPU cannot show the image in a window: it cannot copy to the images of a swapchain.");
         return EMP_ERROR_NOT_SUPPORTED;
     }
     return result;
@@ -317,7 +317,7 @@ static emp_result_t make_surface(emp_gpu_window_t *window)
                                "vkGetPhysicalDeviceSurfaceSupportKHR");
     }
     if (result == EMP_OK && supported != VK_TRUE) {
-        emp_log(EMP_LOG_ERROR, "The GPU cannot show images in this window.");
+        emp_log(emp_log_failure_level(), "The GPU cannot show images in this window.");
         result = EMP_ERROR_NOT_SUPPORTED;
     }
     if (result == EMP_OK) {

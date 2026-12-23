@@ -8,6 +8,7 @@ emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 
 emp_add_test(platform_scale MODULE platform SOURCES test_scale.c)
+emp_add_test(platform_low_memory MODULE platform SOURCES test_low_memory.c INTERNALS core platform)
 
 # These tests, platform_messages_window and platform_stop_window also run with the thread sanitizer in CI.
 emp_add_test(platform_messages

@@ -93,7 +93,7 @@ A file above a limit returns `EMP_ERROR_LIMIT_REACHED`. A length must also have 
 - An LVGL timer compares the size and the times of the file each 200 ms. It does not open the file. Between two looks, the event loop waits.
 - After a change, the watch waits until the file is the same in two looks. It then reads the file and compares the state again. Thus an editor can write the file in several steps, or replace it with a new file. The app shows a change after 200 to 400 ms.
 - If an editor stops for longer than 200 ms in the middle of a file, the watch reads the incomplete file. The missing end is an error, and the old theme stays active.
-- If the file is missing or locked, the log has one warning, and the watch tries again.
+- If the file is missing or locked, or if there is no memory for it, the log has one warning, and the watch tries again.
 - **CPU time:** one look needs approximately 60 µs on Windows and 1 µs on Linux, thus the watch uses 0.3 ms or less of CPU time in one second (0.03 %). The app draws no frame. The test `devtools_theme_watch_idle` proves that an idle app with a watch stays below the limit of an app without a watch.
 
 ## A release build

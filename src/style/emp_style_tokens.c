@@ -175,16 +175,8 @@ static uint32_t mix_rgb(uint32_t rgb, uint8_t percent)
     return result;
 }
 
-emp_result_t emp_color_resolve(emp_color_t color, lv_color32_t *value)
+emp_result_t emp_color_value(emp_color_t color, lv_color32_t *value)
 {
-    const emp_result_t result = emp_check_ui_call();
-    if (result != EMP_OK) {
-        return result;
-    }
-    if (value == NULL) {
-        emp_log(EMP_LOG_ERROR, "emp_color_resolve needs a place for the value.");
-        return EMP_ERROR_INVALID_ARGUMENT;
-    }
     const emp_color_t *token = find_theme_color(color.color);
     const emp_color_t fixed = token != NULL ? *token : color;
     uint32_t rgb = 0;
@@ -205,9 +197,22 @@ emp_result_t emp_color_resolve(emp_color_t color, lv_color32_t *value)
     return EMP_OK;
 }
 
+emp_result_t emp_color_resolve(emp_color_t color, lv_color32_t *value)
+{
+    const emp_result_t result = emp_check_ui_call();
+    if (result != EMP_OK) {
+        return result;
+    }
+    if (value == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_color_resolve needs a place for the value.");
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return emp_color_value(color, value);
+}
+
 lv_color32_t emp_token_color(emp_color_t color)
 {
     lv_color32_t value = {0};
-    (void)emp_color_resolve(color, &value); /* After an error, the value is transparent black. */
+    (void)emp_color_value(color, &value); /* After an error, the value is transparent black. */
     return value;
 }

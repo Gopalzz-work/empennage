@@ -7,6 +7,7 @@
 #include <emp_internal/platform.h>
 #include <emp_internal/render_driver.h>
 #include <emp_internal/system.h>
+#include <emp_internal/vulkan_surface.h>
 #include <empennage/display.h>
 #include <empennage/testkit.h>
 
@@ -118,9 +119,11 @@ emp_result_t emp_test_start(const emp_test_desc_t *desc)
     emp_log_watch(check_renderer, NULL);
     emp_system_set_reduced_motion(used.reduced_motion);
     emp_platform_set_windowless(true);
+    emp_vulkan_accept_cpu(true); /* The computers of CI have no GPU. */
     result = emp_start(&config);
     if (result != EMP_OK) {
         emp_platform_set_windowless(false);
+        emp_vulkan_accept_cpu(false);
         emp_system_set_reduced_motion(false);
         emp_log_watch(NULL, NULL);
         return result;
@@ -142,6 +145,7 @@ emp_result_t emp_test_stop(void)
     if (result != EMP_OK && result != EMP_ERROR_NOT_STARTED) { /* The test can call emp_stop itself. */
         return result;
     }
+    emp_vulkan_accept_cpu(false);
     emp_log_watch(NULL, NULL);
     started = false;
     first_window = NULL;

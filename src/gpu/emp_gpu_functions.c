@@ -140,7 +140,7 @@ static emp_result_t load(const function_entry_t *entries, size_t count, VkInstan
         const PFN_vkVoidFunction function = device != NULL ? emp_vk.GetDeviceProcAddr(device, entries[i].name)
                                                            : get_instance_function(instance, entries[i].name);
         if (function == NULL) {
-            emp_log(EMP_LOG_ERROR, "The Vulkan library has no function %s. Empennage needs Vulkan 1.3.",
+            emp_log(emp_log_failure_level(), "The Vulkan library has no function %s. Empennage needs Vulkan 1.3.",
                     entries[i].name);
             return EMP_ERROR_NO_VULKAN;
         }
@@ -210,7 +210,7 @@ emp_result_t emp_gpu_check(VkResult result, const char *function)
     }
     error_count++;
     if (result != VK_ERROR_DEVICE_LOST || !is_lost) { /* The other functions of a lost device return the same error. */
-        emp_log(EMP_LOG_ERROR, "The Vulkan function %s returned the error %d.", function, (int)result);
+        emp_log(emp_log_failure_level(), "The Vulkan function %s returned the error %d.", function, (int)result);
     }
     is_lost = is_lost || result == VK_ERROR_DEVICE_LOST;
     switch (result) {
