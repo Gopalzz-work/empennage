@@ -8,7 +8,7 @@ enum {
     WIDTH = 320,
     HEIGHT = 240,
     ITEM_COUNT = 1000, /* The renderer needs several batches for them. */
-    TYPE_COUNT = 5
+    TYPE_COUNT = 6
 };
 
 static lv_color_t color_of(int32_t index)
@@ -17,7 +17,7 @@ static lv_color_t color_of(int32_t index)
     return lv_color_hex(colors[index % (int32_t)(sizeof(colors) / sizeof(colors[0]))]);
 }
 
-/* The item becomes one or more draw tasks. */
+/* The box item becomes one or more draw tasks. */
 static lv_draw_rect_dsc_t make_item(int32_t index)
 {
     lv_draw_rect_dsc_t item;
@@ -58,6 +58,15 @@ static lv_draw_rect_dsc_t make_item(int32_t index)
     return item;
 }
 
+static void draw_text(lv_layer_t *layer, int32_t index, const lv_area_t *area)
+{
+    lv_draw_label_dsc_t text;
+    lv_draw_label_dsc_init(&text);
+    text.text = "Order";
+    text.color = color_of(index);
+    lv_draw_label(layer, &text, area);
+}
+
 static void draw_items(lv_event_t *event)
 {
     lv_layer_t *layer = lv_event_get_layer(event);
@@ -65,6 +74,10 @@ static void draw_items(lv_event_t *event)
         const int32_t x = i * 37 % (WIDTH - 40);
         const int32_t y = i * 23 % (HEIGHT - 32);
         const lv_area_t area = {.x1 = x, .y1 = y, .x2 = x + 39, .y2 = y + 31};
+        if (i % TYPE_COUNT == TYPE_COUNT - 1) {
+            draw_text(layer, i, &area);
+            continue;
+        }
         const lv_draw_rect_dsc_t item = make_item(i);
         lv_draw_rect(layer, &item, &area);
     }

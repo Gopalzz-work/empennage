@@ -15,6 +15,7 @@ typedef struct display_scale {
 
 static display_scale_t scales[DISPLAYS_MAX];
 static bool reduced_motion;
+static uint32_t frame_period;
 
 /* Returns the place of the display. For NULL, it returns a free place. Returns NULL if there is none. */
 static display_scale_t *find_place(const lv_display_t *display)
@@ -76,4 +77,14 @@ void emp_system_set_reduced_motion(bool reduced)
 bool emp_system_reduced_motion(void)
 {
     return reduced_motion;
+}
+
+void emp_system_set_frame_period(uint32_t milliseconds)
+{
+    frame_period = milliseconds;
+}
+
+uint32_t emp_system_frame_period(void)
+{
+    return frame_period;
 }

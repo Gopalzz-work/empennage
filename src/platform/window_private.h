@@ -184,6 +184,9 @@ bool emp_windows_stop_later(void (*stop)(void));
 /* Returns true if a closed window or a stop waits for emp_windows_end_callbacks. */
 bool emp_windows_end_waits(void);
 
+/* Asks the system if the user wants less motion. Returns false if the system has no such setting. SDL3 must run. */
+bool emp_read_reduced_motion(void);
+
 /* Closes all windows immediately. */
 void emp_windows_close_all(void);
 
