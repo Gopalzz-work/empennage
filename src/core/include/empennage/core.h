@@ -38,11 +38,13 @@ typedef enum emp_renderer {
     EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL */
 } emp_renderer_t;
 
-/* The order of the red, green and blue parts of a pixel. Subpixel text needs it. */
+/* The order of the red, green and blue parts of a pixel. Subpixel text needs it. Turned text, text in a widget with an
+ * opacity, a rotation or a scale, and all text of the software renderer are always grayscale. */
 typedef enum emp_subpixel {
-    EMP_SUBPIXEL_AUTO = 0, /* The order that the system reports. If it is not known, the text is grayscale. */
+    EMP_SUBPIXEL_AUTO = 0, /* The order and the font settings that the system reports. If the system does not report them, for
+                            * example on Wayland, the text is grayscale. */
     EMP_SUBPIXEL_OFF,      /* All text is grayscale. */
-    EMP_SUBPIXEL_RGB,
+    EMP_SUBPIXEL_RGB,      /* The app knows the order, for example from its own settings. The system has no effect. */
     EMP_SUBPIXEL_BGR
 } emp_subpixel_t;
 

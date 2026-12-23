@@ -222,6 +222,7 @@ static emp_result_t make_subpixel_image(font_face_t *face, int32_t size, uint32_
         .top = slot->bitmap_top,
         .width = width,
         .height = height,
+        .is_subpixel = true,
         .stride = stride,
         .pixels = cache.subpixels,
     };

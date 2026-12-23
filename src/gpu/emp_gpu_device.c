@@ -22,7 +22,8 @@ static const char validation_layer[] = "VK_LAYER_KHRONOS_validation";
 static emp_gpu_device_t gpu;
 static emp_renderer_info_t gpu_info;
 static VkDebugUtilsMessengerEXT messenger;
-static bool has_windows; /* The app can open windows of the system. */
+static bool hides_dual_source; /* A test called emp_gpu_simulate_no_dual_source. */
+static bool has_windows;       /* The app can open windows of the system. */
 
 /* --- Instance --- */
 
@@ -246,7 +247,7 @@ static emp_result_t make_device(void)
 {
     VkPhysicalDeviceFeatures available;
     emp_vk.GetPhysicalDeviceFeatures(gpu.physical_device, &available);
-    gpu.dual_source_blending = available.dualSrcBlend == VK_TRUE;
+    gpu.dual_source_blending = available.dualSrcBlend == VK_TRUE && !hides_dual_source;
     gpu.queue_family = find_queue_family(gpu.physical_device);
 
     /* Each device with Vulkan 1.3 has these three features. */
@@ -260,7 +261,7 @@ static emp_result_t make_device(void)
         .pNext = &features_1_3,
         .timelineSemaphore = VK_TRUE,
     };
-    const VkPhysicalDeviceFeatures features = {.dualSrcBlend = available.dualSrcBlend};
+    const VkPhysicalDeviceFeatures features = {.dualSrcBlend = gpu.dual_source_blending ? VK_TRUE : VK_FALSE};
     static const char *const extensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     const float priority = 1.0f;
     const VkDeviceQueueCreateInfo queue = {
@@ -326,6 +327,7 @@ emp_result_t emp_gpu_start(const emp_config_t *config)
     if (result == EMP_OK) {
         result = make_device();
     }
+    hides_dual_source = false;
     if (result == EMP_OK) {
         emp_gpu_memory_start();
         result = emp_gpu_queue_start();
@@ -389,4 +391,9 @@ void emp_gpu_get_info(emp_renderer_info_t *info)
 
 void emp_gpu_simulate_reset(void)
 {
+}
+
+void emp_gpu_simulate_no_dual_source(void)
+{
+    hides_dual_source = true;
 }

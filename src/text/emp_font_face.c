@@ -60,8 +60,9 @@ emp_result_t emp_font_faces_start(void)
     }
     /* FT_Set_Default_Properties is not used, because the environment of the user must not change the text. */
     FT_Add_Default_Modules(library);
-    /* A FreeType of the app can have the ClearType filters. Without them, FreeType returns an error and needs none. */
-    (void)FT_Library_SetLcdFilter(library, FT_LCD_FILTER_LIGHT);
+    /* The filter gives a part of each value to the parts beside it, thus a black letter has no color. The FreeType of an app
+     * can be built without the filters. It then returns an error, and its other method needs no filter. */
+    (void)FT_Library_SetLcdFilter(library, FT_LCD_FILTER_DEFAULT);
 
     const font_file_t inter = {
         .family = "Inter",

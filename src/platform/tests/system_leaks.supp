@@ -5,5 +5,9 @@
 leak:X11_InitIM
 leak:X11_GetGlobalContentScale
 
+# libX11 loses a small block for each connection if it reads X resources from a file. The mouse cursors are the first ones
+# that ask for a resource.
+leak:X11_CreateSystemCursor
+
 # Mesa keeps data for each OpenGL context. SDL3 shows the image of a Wayland window with OpenGL.
 leak:GL_RunCommandQueue

@@ -25,6 +25,7 @@ typedef struct emp_draw_frame {
     emp_gpu_frame_t gpu;
     emp_draw_surface_t surface; /* the image of the active pass, or of the last pass */
     bool in_pass;
+    emp_subpixel_t pixel_order; /* for the text of the display. EMP_SUBPIXEL_OFF: grayscale text */
 } emp_draw_frame_t;
 
 /* Returns the frame of the display. Its active pass draws into the layer: into the image of the display, or into the
@@ -255,6 +256,9 @@ bool emp_draw_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph, cons
 /* Makes the image if it is missing. This can end the pass, and the caller must then resume it. Thus make all images of a
  * text before you resume the pass. A full glyph texture can lose other images. */
 void emp_draw_make_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph);
+
+/* Releases the subpixel images of an order that no display uses now. Call it before a frame begins. */
+void emp_draw_text_forget_order(emp_subpixel_t order);
 
 /* Call it at the end of each frame. If images of the frame are missing, it writes one error. */
 void emp_draw_text_end(void);

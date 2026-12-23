@@ -22,3 +22,7 @@ emp_add_test(draw_large_frame MODULE draw SOURCES test_large_frame.c VULKAN
 emp_add_test(draw_text MODULE draw SOURCES test_text.c VULKAN)
 emp_add_test(draw_text_many_glyphs MODULE draw SOURCES test_text_many_glyphs.c app_font.c VULKAN)
 emp_add_test(draw_text_deleted_font MODULE draw SOURCES test_text_deleted_font.c app_font.c VULKAN)
+emp_add_test(draw_subpixel_text MODULE draw SOURCES test_subpixel_text.c VULKAN_ONLY
+  INTERNALS gpu text
+  LIBRARIES Vulkan::Headers)
+emp_add_test(draw_subpixel_windows MODULE draw SOURCES test_subpixel_windows.c VULKAN INTERNALS platform text)
