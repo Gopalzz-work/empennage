@@ -29,3 +29,8 @@ emp_add_test(component_dialog_callbacks MODULE component SOURCES test_dialog_cal
 emp_add_test(component_dialog_images MODULE component SOURCES test_dialog_images.c dialog_tools.c)
 emp_add_test(component_dialog_input MODULE component SOURCES test_dialog_input.c dialog_tools.c)
 emp_add_test(component_focus_join MODULE component SOURCES test_focus_join.c dialog_tools.c)
+emp_add_test(component_select MODULE component SOURCES test_select.c select_app.c)
+emp_add_test(component_select_input MODULE component SOURCES test_select_input.c select_app.c dialog_tools.c)
+emp_add_test(component_select_place MODULE component SOURCES test_select_place.c select_app.c)
+emp_add_test(component_select_callbacks MODULE component SOURCES test_select_callbacks.c select_app.c)
+emp_add_test(component_select_images MODULE component SOURCES test_select_images.c select_app.c state_table.c)
