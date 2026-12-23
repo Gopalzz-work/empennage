@@ -23,8 +23,12 @@ void emp_platform_set_renderer(const emp_render_driver_t *driver);
 /* Returns the active renderer, or NULL before emp_start. The testkit reads the frames through it. */
 const emp_render_driver_t *emp_platform_renderer(void);
 
-/* Handles the waiting messages, then closes all windows. It also deletes the displays that the app made with LVGL.
- * After this call no widget exists. emp_stop calls it before it stops the other modules. */
+/* Opens the queue of emp_post. emp_start calls it last, because a failed start does not handle messages.
+ * emp_platform_close_windows closes the queue. */
+void emp_platform_accept_messages(void);
+
+/* Closes the queue of emp_post, handles all accepted messages, then closes all windows. It also deletes the displays
+ * that the app made with LVGL. After this call no widget exists. emp_stop calls it before it stops the other modules. */
 void emp_platform_close_windows(void);
 
 /* Stops SDL3. */

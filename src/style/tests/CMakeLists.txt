@@ -4,9 +4,16 @@ emp_add_test(style_images MODULE style SOURCES test_images.c image_test.c VULKAN
 # docs/modules.md names the tickets that add VULKAN to these two tests.
 emp_add_test(style_layer_images MODULE style SOURCES test_layer_images.c image_test.c)
 emp_add_test(style_text_image MODULE style SOURCES test_text_image.c image_test.c)
+emp_add_test(style_grid_changes MODULE style SOURCES test_grid_changes.c layout_check.c)
+emp_add_test(style_layout_flex MODULE style SOURCES test_layout_flex.c layout_check.c)
+emp_add_test(style_layout_grid MODULE style SOURCES test_layout_grid.c layout_check.c)
+emp_add_test(style_layout_images MODULE style SOURCES test_layout_images.c layout_check.c)
+emp_add_test(style_layout_size MODULE style SOURCES test_layout_size.c layout_check.c)
 emp_add_test(style_memory MODULE style SOURCES test_memory.c)
 emp_add_test(style_tailwind_values MODULE style SOURCES test_tailwind_values.c)
 emp_add_test(style_wrong_values MODULE style SOURCES test_wrong_values.c)
+emp_add_test(style_states MODULE style SOURCES test_states.c)
+emp_add_test(style_widths MODULE style SOURCES test_widths.c)
 
 foreach(name IN ITEMS color_in_number color_in_keyword color_in_radius radius_in_color unknown_field)
   emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)

@@ -36,8 +36,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
+- After the last start function, `emp_start` opens the message queue with `emp_platform_accept_messages`. A failed start handles no messages, thus `emp_post` must not accept one before this point.
 - If a start function returns an error, `emp_start` stops the modules that run already and returns the error. A start function that fails releases its own objects.
-- `emp_stop` first handles the waiting messages and closes all windows. No widget then exists, and the modules stop in the opposite order.
+- `emp_stop` first closes the message queue, then handles the accepted messages, then closes all windows. No widget then exists, and the modules stop in the opposite order.
 - A module changes only its own start and stop function. The table changes only for a new module.
 - The devtools and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
 
@@ -48,6 +49,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 **Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit gets the driver from `emp_platform_renderer` and reads the frames through the same interface. Thus a test does not know its renderer.
 
 **Input.** SDL3 events and testkit events become `emp_input_t` and go to `emp_window_input`. This function has the rules for keys, touch, the mouse wheel and the focus group. Thus a test uses the same path as a user. A typed character is a number with the UTF-8 bytes of the character, because `lv_textarea` of LVGL reads the key in that form.
+
+**Messages.** `emp_post.c` has the queue, and its first comment gives the reason for the lock. `emp_platform_step` handles only the messages that wait after `handle_events`. Messages that arrive later stay for the next step, thus a chain of messages cannot stop the frames or `emp_quit`. Only a message for an empty queue calls `wake` of `emp_window_system_t`, and `handle_events` does not wait if a message waits already. `wake` is the only way to wake the event loop from a different thread, and `emp_stop` waits until no thread is in it. While the user moves the edge of a window on Windows, SDL3 does not return to `emp_platform_step`, thus the messages wait until the user releases the mouse button.
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
 
@@ -75,17 +78,29 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 The module joins the fields itself, because one LVGL property can need several fields. For example, `hover = {.weight = EMP_WEIGHT_BOLD}` needs the text size of the base block to find the font.
 
+**Cells of a grid.** LVGL reads the cell from the style of each child, and a sheet does not know the position of a child. Thus `emp_grid_place.c` finds the cells after each layout:
+
+1. `emp_layout_watch` adds one event and the list of rows to a widget that can be a grid. This is the only allocation.
+2. LVGL sends `LV_EVENT_LAYOUT_CHANGED` after it calculated a grid. The event finds a cell for each child with the rules of CSS, and it writes only the cells that are different, as local LVGL styles. LVGL then repeats the layout before it draws the frame.
+3. The second layout finds the same cells and writes nothing, thus it is the last one.
+
+LVGL 10 has no event after a layout. With this version, the placement runs at the start of each frame. If an app calls `lv_obj_update_layout` before the first frame, the children have no cells yet.
+
+A local LVGL style is stronger than a sheet. For this reason, the sheet writes `col_start` and `row_start` also into an LVGL property of Empennage, and the placement reads that one. A second property remembers the cell that the placement wrote. If the cell of a child is different, the app wrote it, and the placement does not change it. If the container is not a grid after a style change, the event removes the cells.
+
 Each of these tickets has its own file and one connection point:
 
 | Ticket | Connection point |
 | --- | --- |
-| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus add them as members to `emp_sheet_block_t`. The check of the values, the rule for `gap` and the rule for tracks are complete. |
+| #7 Layout | `emp_write_layout` receives the joined values and writes them into `block->style`. LVGL does not copy the arrays of a grid, thus they are members of `emp_sheet_block_t`. |
 | #8 States and widths | Replace the bodies of the three functions in `emp_style_blocks.c`. `emp_style_width_blocks` returns the number of width blocks for a display. `emp_style_state_list` returns the combinations of states that need a sheet block. `emp_style_join` joins the blocks for one combination in the order of the spec. After a new window size, `emp_style.c` calls these functions again for each widget. |
 | #9 Themes | `emp_style_set_tokens` copies the values and calls `emp_sheet_fill` for each sheet. Then it calls `lv_obj_report_style_change(NULL)` one time. |
 | #10 Transitions | Add a writer and call it in `emp_sheet_fill`. |
 | #35 Inspector | The key of a sheet has the list of styles, and the table in `emp_style_fields.c` has the names of the fields. |
 
 LVGL has its own order for states: the combination with the highest number is stronger. In LVGL, hover (64) is stronger than the keyboard focus (16), but the spec has the opposite order. A sheet does not have this problem if the list contains each combination of the states that the styles use, because each sheet block has the final values.
+
+After a state change, LVGL refreshes only the draw size of a widget that has a shadow or an outline, but no padding, size or border width. `emp_style_refresh.c` finds the states that then need a new layout. `emp_sheet_fill` keeps them in the sheet, and `emp_style.c` refreshes the widget for these states only.
 
 ## Who changes which file
 
@@ -95,14 +110,14 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 | --- | --- |
 | #5 Test app | `testkit`, and in `platform`: `emp_platform.c`, `emp_window.c` and `emp_input.c` for windowless mode, `emp_software_driver.c` for displays without a window |
 | #6 Basic styles | `style`, without the files of the next four tickets. See "Inside the style module". |
-| #7 Layout styles | `style/emp_style_layout.c` |
+| #7 Layout styles | `style/emp_style_layout.c`, `emp_grid_place.c` |
 | #8 States and window widths | `style/emp_style_blocks.c` |
 | #9 Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | #10 Transitions | `style/emp_motion.c` and a new file |
 | #11 to #18 Components | `component/emp_<component>.c` and its header. #11 also has `emp_accessibility.c`. |
 | #19 First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
 | #20 More windows | `platform/emp_clipboard.c`, `emp_window.c`, `emp_input.c` |
-| #21 Messages | `platform/emp_post.c` |
+| #21 Messages | `platform/emp_post.c`, `post_private.h` |
 | #22 First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
 | #23 GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_texture.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | #24, #25 Drawing | `draw/emp_draw_unit.c`, `emp_draw_box.c`, `draw/shaders`, and new files |
@@ -116,13 +131,10 @@ A function without an implementation returns `EMP_ERROR_NOT_SUPPORTED`. The star
 Notes for these tickets:
 
 - **Text on Vulkan (#27, #28):** the key of the glyph texture is font, glyph and format. A symbol of LVGL has a font that the text module did not make. Use `lv_font_get_glyph_bitmap` for it.
-- **Grid (#7):** LVGL puts a child without a position into the first cell. CSS uses the next free cell. The ticket must decide how a child without `col_start` gets its cell.
-- **Reverse rows (#7):** LVGL starts a reverse row at the left, and CSS starts it at the right. Exchange `EMP_START` and `EMP_END`.
 - **Keys (#14):** a plain `lv_textarea` moves its cursor by one for a key of `emp_key_t`. The text input must handle these keys before the class of LVGL does: add its event function with `LV_EVENT_KEY | LV_EVENT_PREPROCESS`, and call `lv_event_stop_processing`.
 - **First letter (#16):** a select finds an item by the first letter that the user types. It must decode the UTF-8 bytes of the key first.
 - **Window system (#19):** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
 - **Display scale and touch (#20):** a new window gets the scale of its monitor, but `emp_sdl_window.c` ignores `SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED`. SDL3 changes touch events into mouse events now. After the ticket sends touch events, it must ignore the mouse events of `SDL_TOUCH_MOUSEID`.
-- **Messages (#21):** `wake` of `emp_window_system_t` is the only way to wake the event loop from a different thread. `emp_platform_step` must handle the messages after `handle_events` and before the LVGL timers.
 - **Vulkan window (#29):** `system_window` in `emp_window_t` is the `SDL_Window`. `emp_sdl_window.c` must add `SDL_WINDOW_VULKAN` for the Vulkan renderer. After `SDL_EVENT_WINDOW_EXPOSED`, the full display is marked as changed. `emp_gpu_target_create` accepts no window yet. `make_instance` and `rate_device` in `gpu/emp_gpu_device.c` do not call `emp_vulkan_window_extensions` and `emp_vulkan_can_present` yet.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period is `LV_DEF_REFR_PERIOD`, 33 ms by default.
 - **GPU memory (#23):** all Vulkan memory comes from `emp_gpu_memory.c`, which divides blocks of 64 MB with `gpu_heap.h`. The heap in `emp_gpu_heap.c` is simple: it takes the first free range that is large enough. `emp_gpu_image_t` in `gpu_private.h` is an image with its memory and its last use. A target uses it, and a texture can use it also. No pipeline layout has a descriptor set for a texture yet.
