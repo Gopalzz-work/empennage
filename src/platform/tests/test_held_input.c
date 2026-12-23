@@ -35,6 +35,7 @@ static void check_button(emp_window_t *window)
     unsigned int clicks[2] = {0};
     lv_obj_t *first = make_button(window, 0, &clicks[0]);
     lv_obj_t *second = make_button(window, 200, &clicks[1]);
+    lv_group_focus_obj(first);
     send_key(window, LV_KEY_ENTER, true);
     send_key(window, LV_KEY_ENTER, true);
     send_key(window, LV_KEY_ENTER, true);
@@ -49,6 +50,13 @@ static void check_button(emp_window_t *window)
     emp_check(!lv_obj_has_state(first, LV_STATE_PRESSED), "the pressed state of the first button ends");
     send_key(window, LV_KEY_ENTER, false);
     emp_check(clicks[0] == 1U && clicks[1] == 0U, "the release of Enter then clicks no button");
+
+    lv_group_focus_obj(first);
+    send_key(window, LV_KEY_ENTER, true);
+    lv_obj_set_hidden(first, true);
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(clicks[0] == 1U && clicks[1] == 0U && !lv_obj_has_state(first, LV_STATE_PRESSED),
+              "the app hides the pressed button");
     lv_obj_delete(first);
     lv_obj_delete(second);
 }
@@ -58,6 +66,7 @@ static void check_fast_text(emp_window_t *window)
     lv_obj_t *screen = emp_window_screen(window);
     lv_obj_t *text_area = lv_textarea_create(screen);
     lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(screen)), text_area);
+    lv_group_focus_obj(text_area);
     send_key(window, LV_KEY_ENTER, true);
     emp_check(emp_test_text("a") == EMP_OK, "the user types before the release of Enter");
     send_key(window, LV_KEY_ENTER, false);
@@ -75,13 +84,15 @@ static void check_dialog_group(emp_window_t *window)
     lv_display_t *display = lv_obj_get_display(emp_window_screen(window));
     lv_obj_t *behind = make_button(window, 0, &clicks[0]);
     lv_group_t *old_group = emp_display_focus_group(display);
-    lv_group_t *group = lv_group_create();
+    lv_group_focus_obj(behind);
+    lv_group_t *group = emp_focus_group_create(display);
     emp_check(emp_display_set_focus_group(display, group) == EMP_OK, "a dialog replaces the focus group");
     lv_obj_t *button = make_button(window, 200, &clicks[1]);
+    lv_group_focus_obj(button);
     emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && clicks[0] == 0U && clicks[1] == 1U,
               "only the dialog receives the keys");
     emp_check(emp_display_set_focus_group(display, old_group) == EMP_OK, "the dialog sets the old group again");
-    lv_group_delete(group);
+    emp_focus_group_delete(group);
     emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && clicks[0] == 1U, "the old group receives the keys again");
     emp_check(emp_display_set_focus_group(NULL, old_group) == EMP_ERROR_INVALID_ARGUMENT, "a missing display is an error");
     lv_obj_delete(button);

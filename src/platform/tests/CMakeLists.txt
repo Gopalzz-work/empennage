@@ -1,5 +1,7 @@
 emp_add_test(platform_clipboard MODULE platform SOURCES test_clipboard.c)
 emp_add_test(platform_keyboard MODULE platform SOURCES test_keyboard.c)
+emp_add_test(platform_focus MODULE platform SOURCES test_focus.c)
+emp_add_test(platform_focus_group MODULE platform SOURCES test_focus_group.c INTERNALS platform)
 emp_add_test(platform_mouse MODULE platform SOURCES test_mouse.c)
 emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 
@@ -24,8 +26,8 @@ emp_add_test(platform_window_order MODULE platform SOURCES test_window_order.c I
 
 # These tests open a window on the monitor. They call SDL3 to act as the user. docs/testing.md describes them.
 set(window_tests
-  platform_real_window platform_event_loop platform_real_input platform_real_windows platform_messages_window
-  platform_stop_window)
+  platform_real_window platform_event_loop platform_real_input platform_real_focus platform_real_windows
+  platform_messages_window platform_stop_window)
 emp_add_test(platform_real_window
   WINDOW
   MODULE platform
@@ -41,6 +43,11 @@ emp_add_test(platform_real_input
   WINDOW
   MODULE platform
   SOURCES test_real_input.c real_window.c
+  LIBRARIES SDL3::SDL3)
+emp_add_test(platform_real_focus
+  WINDOW
+  MODULE platform
+  SOURCES test_real_focus.c real_window.c
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_messages_window
   WINDOW

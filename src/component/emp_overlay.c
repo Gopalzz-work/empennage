@@ -23,26 +23,6 @@ typedef struct overlay {
  * Thus this list, and not the widget tree, tells which overlays exist. */
 static overlay_t *newest;
 
-/* TODO(#43): replace these two functions with emp_focus_group_create and emp_focus_group_delete. */
-static lv_group_t *emp_focus_group_create(lv_display_t *display)
-{
-    (void)display;
-    return lv_group_create();
-}
-
-static void delete_later(lv_timer_t *timer)
-{
-    lv_group_delete(lv_timer_get_user_data(timer));
-}
-
-static void emp_focus_group_delete(lv_group_t *group)
-{
-    if (group != NULL) {
-        lv_group_remove_all_objs(group);
-        lv_timer_set_repeat_count(lv_timer_create(delete_later, 0, group), 1);
-    }
-}
-
 /* --- Find --- */
 
 static overlay_t *newest_of(const lv_display_t *display)

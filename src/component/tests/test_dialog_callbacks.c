@@ -280,7 +280,8 @@ static void check_stop(input_t input, bool result)
     (void)open_dialog(button, "First", NULL, &app);
     lv_obj_t *second = open_dialog(emp_test_screen(), "Second", stop_app, &app);
     select_with(second, input);
-    emp_check(app.calls == 1U && emp_test_stop() == EMP_OK, "the app stops after the callback");
+    emp_check(app.calls == 1U, "the callback runs one time");
+    emp_check(emp_test_stop() == EMP_ERROR_NOT_STARTED, "the app stopped after the callback");
 }
 
 int main(void)

@@ -45,7 +45,21 @@ emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input);
  * adds its widget to the group of its display. Returns NULL if the display does not belong to a window. */
 lv_group_t *emp_display_focus_group(const lv_display_t *display);
 
-/* Replaces the group, for example while a dialog is open. The caller keeps the old group and sets it again later. */
+/* Makes a group that can replace the group of the display, for example for a dialog. No widget has the focus until the user
+ * presses Tab, clicks a widget, or the app calls lv_group_focus_obj. lv_group_get_focused then returns a hidden object of
+ * Empennage. Returns NULL if there is no memory. */
+lv_group_t *emp_focus_group_create(lv_display_t *display);
+
+/* The widgets of the group lose the focus and get no more keys. LVGL can still read the group, thus Empennage releases it
+ * after the current event, or in emp_stop. The widgets then have no group. If the window uses the group, it uses its own
+ * group again, as after emp_display_set_focus_group. If the group is NULL or deleted already, the function has no
+ * effect. */
+void emp_focus_group_delete(lv_group_t *group);
+
+/* Replaces the group. The caller keeps the old group and sets it again later. The widget with the focus in the old group
+ * loses its focus state and its focus ring, and gets them back when the old group returns. If this widget is deleted or
+ * hidden at that time, no widget has the focus, and Tab continues at its place.
+ * Returns EMP_ERROR_INVALID_ARGUMENT if emp_focus_group_create did not make the group, or if the group is deleted. */
 emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *group);
 
 /* After each new press of Escape, this widget gets LV_EVENT_CANCEL, also if no widget has the focus. The widget with the

@@ -108,7 +108,7 @@ lv_obj_t *emp_chip_create(lv_obj_t *parent, const emp_chip_desc_t *desc)
 
 1. Check the full descriptor before you make a widget. An app sees no change after an error.
 2. `set_up` stops at the first error and returns it. `emp_component_finish` then deletes the widget and sets `emp_last_error`.
-3. `emp_component_finish` is always the last step, because the focus can go to the new widget there.
+3. `emp_component_finish` is always the last step. After an error it deletes the widget. The new widget does not get the focus.
 
 If the component has more than one widget:
 
@@ -164,6 +164,8 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 - **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
 - **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.
 - The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
+
+A component does not handle the start of the focus. In a new window or a new dialog, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
 
 ## 6. Write the set and get functions
 
