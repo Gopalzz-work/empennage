@@ -15,6 +15,7 @@ typedef struct overlay {
     lv_obj_t *widget;
     lv_obj_t *owner;          /* NULL: LVGL deleted it before the overlay had a callback for this event. */
     lv_anim_t *mark;          /* It tells if LVGL deletes the owner before that time. See mark_owner. */
+    bool has_reported;        /* The log has the message of watch_owner. */
     lv_group_t *group;        /* NULL: the display has no keyboard of Empennage. */
     lv_group_t *window_group; /* the group of the UI below all overlays of the window */
     void (*on_dismiss)(lv_obj_t *overlay, void *data);
@@ -118,7 +119,8 @@ static bool mark_owner(overlay_t *overlay)
     lv_anim_t mark;
     lv_anim_init(&mark);
     lv_anim_set_var(&mark, overlay->owner);
-    lv_anim_set_duration(&mark, 60000); /* It does not end before end_callbacks. */
+    lv_anim_set_duration(&mark, 60000);
+    lv_anim_set_repeat_count(&mark, LV_ANIM_REPEAT_INFINITE); /* Without memory, end_callbacks needs it again. */
     lv_anim_set_deleted_cb(&mark, lose_owner);
     lv_anim_set_user_data(&mark, overlay);
     overlay->mark = lv_anim_start(&mark);
@@ -137,12 +139,15 @@ static void remove_mark(overlay_t *overlay)
     }
 }
 
+/* If there is no memory, the overlay keeps its mark, and the next call of end_callbacks tries again. */
 static void watch_owner(overlay_t *overlay)
 {
     const lv_event_code_t first = (lv_event_code_t)((unsigned int)LV_EVENT_DELETE | (unsigned int)LV_EVENT_PREPROCESS);
-    remove_mark(overlay);
-    if (lv_obj_add_event_cb(overlay->owner, delete_with_owner, first, overlay) == NULL) {
-        emp_log(EMP_LOG_ERROR, "There is no memory to close a dialog or a list together with its parent.");
+    if (lv_obj_add_event_cb(overlay->owner, delete_with_owner, first, overlay) != NULL) {
+        remove_mark(overlay);
+    } else if (!overlay->has_reported) {
+        overlay->has_reported = true;
+        emp_log(EMP_LOG_ERROR, "There is no memory for a callback of a dialog or a list. Empennage tries again.");
     }
 }
 

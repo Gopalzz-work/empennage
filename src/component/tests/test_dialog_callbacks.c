@@ -2,6 +2,8 @@
 
 #include "dialog_tools.h"
 
+#include <emp_internal/memory.h>
+
 #include <stddef.h>
 
 typedef enum action {
@@ -149,6 +151,52 @@ static void open_and_delete(lv_obj_t *button, void *user_data)
         lv_obj_delete(button);
         app->parent = emp_button_create(emp_test_screen(), &(emp_button_desc_t){.text = "New"});
     }
+}
+
+static size_t callback_size; /* the memory that LVGL needs for one callback */
+
+static bool read_size(size_t size)
+{
+    callback_size = callback_size == 0U ? size : callback_size;
+    return false;
+}
+
+static bool fails_for_callback(size_t size)
+{
+    return size == callback_size;
+}
+
+static void ignore_event(lv_event_t *event)
+{
+    (void)event;
+}
+
+/* LVGL 9.6.1 does not survive each failed allocation, thus only the memory for a new callback is missing. */
+static void find_callback_size(void)
+{
+    lv_obj_t *widget = lv_obj_create(emp_test_screen());
+    emp_check(lv_obj_add_event_cb(widget, ignore_event, LV_EVENT_REFRESH, NULL) != NULL, "the widget has a callback");
+    emp_memory_simulate_failure(read_size);
+    emp_check(lv_obj_add_event_cb(widget, ignore_event, LV_EVENT_READY, NULL) != NULL, "and one more");
+    emp_memory_simulate_failure(NULL);
+    lv_obj_delete(widget);
+}
+
+/* There is no memory for the callback that Empennage adds to the parent after the event. */
+static void check_parent_without_memory(bool deletes_later)
+{
+    lv_obj_t *button = emp_button_create(emp_test_screen(), &(emp_button_desc_t){.text = "Open"});
+    emp_check(emp_dialog_create(button, &(emp_dialog_desc_t){.title = "Orphan"}) != NULL, "a dialog opens");
+    emp_memory_simulate_failure(fails_for_callback);
+    for (int i = 0; i < 3; i++) {
+        emp_check(emp_test_mouse_move(1, 1) == EMP_OK, "an event ends without memory");
+    }
+    emp_memory_simulate_failure(NULL);
+    if (deletes_later) {
+        emp_check(emp_test_run(20) == EMP_OK && open_dialogs() == 1U, "the dialog stays open with memory");
+    }
+    lv_obj_delete(button);
+    emp_check(emp_test_run(20) == EMP_OK && open_dialogs() == 0U, "the dialog closes with its parent");
 }
 
 static lv_obj_t *add_opener(app_t *app)
@@ -335,6 +383,9 @@ int main(void)
     }
     check_parent();
     check_parent_in_event();
+    find_callback_size();
+    check_parent_without_memory(false);
+    check_parent_without_memory(true);
     check_focus_callback();
     check_nested();
     check_replace();
