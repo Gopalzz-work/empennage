@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [feat/empennage-1.0, "ticket/**"]
+    branches: [main, feat/empennage-1.0, "ticket/**"]
   pull_request:
     branches: [main]
 
