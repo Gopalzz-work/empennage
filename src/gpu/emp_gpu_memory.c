@@ -7,8 +7,10 @@
 
 enum {
     BLOCKS_MAX = 32,
-    BLOCK_SIZE_MIN = 4 * 1024 * 1024,  /* bytes. The first block of a memory type. Each next one has twice the size. */
-    BLOCK_SIZE_MAX = 64 * 1024 * 1024  /* bytes. A larger object gets its own block. */
+    /* bytes. The first block of a memory type. Each next one has twice the size. A slow GPU uses more upload buffers at the same
+     * time, and a steady frame must find space for them. With 4 MB, a steady frame sometimes needed a new block. */
+    BLOCK_SIZE_MIN = 16 * 1024 * 1024,
+    BLOCK_SIZE_MAX = 64 * 1024 * 1024 /* bytes. A larger object gets its own block. */
 };
 
 /* Images and buffers share a block if they use the same memory type. The heap keeps the necessary distance. */

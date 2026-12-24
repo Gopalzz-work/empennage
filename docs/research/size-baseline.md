@@ -48,7 +48,7 @@ The same program, 4 seconds after its window opened:
 | CPU time to start | 188 ms to 547 ms | 47 ms to 63 ms |
 | CPU time in 5 s to 10 s without input | 0 ms (the clock has steps of approximately 16 ms) | 0 ms |
 
-**Cause of the Vulkan value:** Empennage reserved two memory blocks of 64 MB for this window. With blocks that start with 4 MB, the same window uses 84 MB, and 16 MB of them are blocks of Empennage. `docs/benchmark.md` has the values of each step.
+**Cause of the Vulkan value:** Empennage reserved two memory blocks of 64 MB for this window. With blocks that start with 16 MB, the same window uses 100 MB, and 32 MB of them are blocks of Empennage. `docs/benchmark.md` has the values of each step.
 
 ## Speed
 

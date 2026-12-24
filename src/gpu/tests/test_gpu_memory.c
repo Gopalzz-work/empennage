@@ -94,13 +94,12 @@ static void check_steady_app(void)
     emp_check(emp_gpu_allocation_count() == allocations, "a steady frame of an app allocates no Vulkan memory");
 }
 
-/* Each frame uses its own large textures and destroys them. All textures together have 800 MB. */
+/* Each frame uses its own large textures and destroys them. All textures together have 800 MB. The number of textures that the
+ * GPU still uses depends on its speed, thus the test has a limit and not an exact number. */
 static void check_reuse(void)
 {
-    uint32_t allocations = 0;
     bool passed = true;
     for (unsigned int i = 0; i < 100U && passed; i++) {
-        allocations = i == 10U ? emp_gpu_allocation_count() : allocations;
         emp_gpu_texture_t *source = NULL;
         emp_gpu_texture_t *destination = NULL;
         emp_gpu_frame_t frame;
@@ -112,7 +111,8 @@ static void check_reuse(void)
         passed = passed && emp_gpu_frame_end(&frame, NULL, 0) == EMP_OK;
     }
     emp_check(passed, "each frame can use new textures");
-    emp_check(emp_gpu_allocation_count() == allocations, "the textures use the memory of the destroyed textures again");
+    emp_check(emp_gpu_reserved_memory() <= 128U * 1024U * 1024U,
+              "the textures use the memory of the destroyed textures again");
 }
 
 /* Each large upload needs a new buffer in the active frame, while the GPU still uses the buffers of the last frames. */

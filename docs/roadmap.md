@@ -37,7 +37,7 @@ CI checks the program size and the memory of the software renderer. A pull reque
 | `hello.exe`, Windows x64, Release | 2.69 MB (before phase 1: 4.47 MB) | 2.8 MB | 2.2 MB |
 | The same, software renderer only, no font | not measured | measured | 1.8 MB |
 | Private memory, software renderer | 8.4 MB | 8.5 MB | 7 MB |
-| Private memory, Vulkan renderer | 84 MB, 16 MB of them from Empennage (before: 196 MB) | 84 MB | set after 1.0 |
+| Private memory, Vulkan renderer | 100 MB, 32 MB of them from Empennage (before: 196 MB) | 100 MB | set after 1.0 |
 | CPU for each frame, 1,153 widgets | 3.3 ms to 5.4 ms, with much noise | 4 ms on the reference computer | 3.5 ms |
 | CPU for one theme change, 1,729 widgets | 119 ms to 132 ms | measured on the reference computer | 50 ms |
 | CPU time of an idle app | 0 ms | 0 ms | 0 ms |
@@ -164,6 +164,6 @@ Sizes: S is one module and one ticket. M is several modules or a new test method
 ## Open decisions for the maintainer
 
 1. **The claim.** Recommended: "the lightest complete desktop UI framework", after 2.1 confirms it.
-2. **The default renderer.** Today, `EMP_RENDERER_AUTO` selects Vulkan, and a window with one button uses 84 MB, not 8 MB. Recommended: keep Vulkan as the default in 1.0. `docs/benchmark.md` shows the difference to an app developer.
+2. **The default renderer.** Today, `EMP_RENDERER_AUTO` selects Vulkan, and a window with one button uses 100 MB, not 8 MB. Recommended: keep Vulkan as the default in 1.0. `docs/benchmark.md` shows the difference to an app developer.
 3. **The scope of #1.** The spec excludes text shaping, IME, screen readers, charts, gauges and web. Phases 3 to 5 add them after 1.0. Recommended: keep the 1.0 scope, and write a new spec for each later phase.
 4. **SDL3 without its jump table.** SDL3 recommends to keep it. Phase 1 removes it. If you do not agree, delete one line in `cmake/EmpDependencies.cmake`. The program is then approximately 0.5 MB larger.

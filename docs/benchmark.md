@@ -118,12 +118,12 @@ Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 
 | --- | --- | --- | --- |
 | Start of the program | | 2.2 | 2.2 |
 | Vulkan device or `emp_start` | 20.3 to 29.5 | 24.2 | 4.9 |
-| Window | | 29.8 | 6.0 |
-| First images with a button | | 83.9 | 8.4 |
-| Part that Empennage reserved | | 16.0 | 0 |
+| Window | | 41.8 | 5.9 |
+| First images with a button | | 99.7 | 8.4 |
+| Part that Empennage reserved | | 32.0 | 0 |
 
 - With Vulkan, the driver thus needs most of the memory. Other drivers can have very different values.
-- Before this measurement, the first block of each memory type had 64 MB, and the same window used 196 MB. Now the first block has 4 MB, and each next one has twice the size, up to 64 MB.
+- Before this measurement, the first block of each memory type had 64 MB, and the same window used 196 MB. Now the first block has 16 MB, and each next one has twice the size, up to 64 MB. With a first block of 4 MB, the window used 84 MB, but a steady frame on a slow GPU sometimes reserved a new block.
 - For a small app, `EMP_RENDERER_SOFTWARE` uses one tenth of the memory.
 
 ## CI
