@@ -17,12 +17,27 @@ function(emp_target_defaults target)
     # The Windows libraries call standard C functions such as fopen "deprecated", for each compiler.
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)
   endif()
+  emp_separate_sections(${target})
   if(EMP_WARNINGS_AS_ERRORS)
     set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
   endif()
   if(EMP_SANITIZE MATCHES "undefined")
     target_compile_options(${target} PRIVATE -fsanitize=undefined -fno-sanitize-recover=all)
   endif()
+endfunction()
+
+# Puts each function and each variable into its own section, thus the linker can remove an unused one.
+function(emp_separate_sections target)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /Gy /Gw)
+  else()
+    target_compile_options(${target} PRIVATE -ffunction-sections -fdata-sections)
+  endif()
+endfunction()
+
+# Optimizes a dependency for size in a release build. Use it only for code that does not run for each widget in each frame.
+function(emp_prefer_size target)
+  target_compile_options(${target} PRIVATE "$<$<CONFIG:Release>:$<IF:$<C_COMPILER_ID:MSVC>,/O1,-Os>>")
 endfunction()
 
 # Applies EMP_SANITIZE to this folder and all folders below it.
@@ -40,5 +55,9 @@ macro(emp_enable_sanitizers)
       add_compile_options(-fsanitize=${sanitizer})
     endforeach()
     add_compile_options(-fno-omit-frame-pointer)
+    if(EMP_BUILD_FUZZERS)
+      # libFuzzer sees which code an input reaches, also in FreeType.
+      add_compile_options(-fsanitize=fuzzer-no-link)
+    endif()
   endif()
 endmacro()

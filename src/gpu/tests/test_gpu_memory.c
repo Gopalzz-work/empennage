@@ -70,6 +70,16 @@ static void check_steady_frames(void)
     emp_gpu_texture_destroy(destination);
 }
 
+/* The window of the test is small, thus the largest object is a page of the glyph texture with 4 MB. */
+static void check_small_app(void)
+{
+    lv_obj_t *label = lv_label_create(emp_test_screen());
+    emp_check(emp_test_run(10) == EMP_OK, "the app draws text");
+    const uint64_t bytes = emp_gpu_reserved_memory();
+    emp_check(bytes > 0U && bytes <= 32U * 1024U * 1024U, "a small app reserves 32 MB of GPU memory or less");
+    lv_obj_delete(label);
+}
+
 /* The same rule for the frames of an app */
 static void check_steady_app(void)
 {
@@ -84,13 +94,12 @@ static void check_steady_app(void)
     emp_check(emp_gpu_allocation_count() == allocations, "a steady frame of an app allocates no Vulkan memory");
 }
 
-/* Each frame uses its own large textures and destroys them. All textures together have 800 MB. */
+/* Each frame uses its own large textures and destroys them. All textures together have 800 MB. The number of textures that the
+ * GPU still uses depends on its speed, thus the test has a limit and not an exact number. */
 static void check_reuse(void)
 {
-    uint32_t allocations = 0;
     bool passed = true;
     for (unsigned int i = 0; i < 100U && passed; i++) {
-        allocations = i == 10U ? emp_gpu_allocation_count() : allocations;
         emp_gpu_texture_t *source = NULL;
         emp_gpu_texture_t *destination = NULL;
         emp_gpu_frame_t frame;
@@ -102,7 +111,8 @@ static void check_reuse(void)
         passed = passed && emp_gpu_frame_end(&frame, NULL, 0) == EMP_OK;
     }
     emp_check(passed, "each frame can use new textures");
-    emp_check(emp_gpu_allocation_count() == allocations, "the textures use the memory of the destroyed textures again");
+    emp_check(emp_gpu_reserved_memory() <= 128U * 1024U * 1024U,
+              "the textures use the memory of the destroyed textures again");
 }
 
 /* Each large upload needs a new buffer in the active frame, while the GPU still uses the buffers of the last frames. */
@@ -165,6 +175,7 @@ int main(void)
     }
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     emp_check(emp_gpu_target_create(NULL, &target) == EMP_OK, "the target exists");
+    check_small_app();
     check_steady_frames();
     check_steady_app();
     check_reuse();

@@ -6,7 +6,7 @@ This document describes the interfaces between the modules and the reasons for t
 
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
-| core | none | `core.h`, `log.h`, `limits.h`, `display.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
+| core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |

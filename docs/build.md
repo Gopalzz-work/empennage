@@ -21,6 +21,7 @@ The result is in `build/<configure preset>`.
 | `linux-gcc-debug`, `linux-clang-debug`, `linux-gcc-release` | Ninja |
 | `linux-gcc-asan`, `linux-clang-asan` | Address and undefined behavior sanitizers |
 | `linux-clang-tsan` | Thread sanitizer |
+| `linux-clang-fuzz` | Fuzz tests. See `docs/testing.md`. |
 
 - To run the tests of one module, use `ctest --preset <preset> -L <module>`.
 - To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
@@ -65,12 +66,27 @@ cmake -P tools/shaders/compile.cmake
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
+| `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
 | `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
 
 The first five options are on in this repo and off when an app adds Empennage.
 
 The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
+
+## The size of a program
+
+CI builds `examples/fetch_content` and compares its size with `tools/size/limits.cmake`. To do the same on Windows:
+
+```sh
+cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
+cmake --build build/hello --config Release
+cmake -D NAME=windows-msvc -D PROGRAM=build/hello/Release/hello.exe -P tools/size/check.cmake
+```
+
+- If the program is too large, find the cause first. With MSVC, add `-D CMAKE_EXE_LINKER_FLAGS_RELEASE=/MAP` to the first command. The file `hello.map` then names each function.
+- Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that makes the program smaller.
+- ADR-0007 names the parts of the dependencies that Empennage removes.
 
 ## Dependencies
 
@@ -193,4 +209,4 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main`, `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.
+`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.

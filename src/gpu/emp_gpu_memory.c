@@ -7,7 +7,10 @@
 
 enum {
     BLOCKS_MAX = 32,
-    BLOCK_SIZE = 64 * 1024 * 1024 /* bytes. A larger object gets its own block. */
+    /* bytes. The first block of a memory type. Each next one has twice the size. A slow GPU uses more upload buffers at the same
+     * time, and a steady frame must find space for them. With 4 MB, a steady frame sometimes needed a new block. */
+    BLOCK_SIZE_MIN = 16 * 1024 * 1024,
+    BLOCK_SIZE_MAX = 64 * 1024 * 1024 /* bytes. A larger object gets its own block. */
 };
 
 /* Images and buffers share a block if they use the same memory type. The heap keeps the necessary distance. */
@@ -30,6 +33,15 @@ static VkDeviceSize atom_size;
 uint32_t emp_gpu_allocation_count(void)
 {
     return allocation_count;
+}
+
+uint64_t emp_gpu_reserved_memory(void)
+{
+    uint64_t bytes = 0;
+    for (size_t i = 0; i < BLOCKS_MAX; i++) {
+        bytes += blocks[i].size;
+    }
+    return bytes;
 }
 
 void emp_gpu_memory_start(void)
@@ -93,6 +105,23 @@ static size_t find_place(void)
     return place;
 }
 
+/* A small app needs little memory, and an app with many images gets a small number of blocks. */
+static VkDeviceSize next_block_size(uint32_t type, VkDeviceSize object_size)
+{
+    if (object_size > BLOCK_SIZE_MAX) {
+        return object_size;
+    }
+    VkDeviceSize size = BLOCK_SIZE_MIN;
+    for (size_t i = 0; i < BLOCKS_MAX; i++) {
+        const bool counts = blocks[i].memory != VK_NULL_HANDLE && blocks[i].type == type;
+        size = counts && size < BLOCK_SIZE_MAX ? size * 2U : size;
+    }
+    while (size < object_size) {
+        size *= 2U;
+    }
+    return size;
+}
+
 /* Makes a block for a minimum of size bytes and writes its index. */
 static emp_result_t make_block(uint32_t type, VkDeviceSize size, size_t *index)
 {
@@ -101,7 +130,7 @@ static emp_result_t make_block(uint32_t type, VkDeviceSize size, size_t *index)
         emp_log(EMP_LOG_ERROR, "The GPU memory is full: all %d blocks are in use.", (int)BLOCKS_MAX);
         return EMP_ERROR_LIMIT_REACHED;
     }
-    blocks[place] = (block_t){.type = type, .size = size > BLOCK_SIZE ? size : BLOCK_SIZE};
+    blocks[place] = (block_t){.type = type, .size = next_block_size(type, size)};
     const emp_result_t result = fill_block(&blocks[place]);
     if (result != EMP_OK) {
         destroy_block(&blocks[place]);
@@ -191,7 +220,7 @@ void emp_gpu_memory_release(emp_gpu_memory_t *memory)
         const emp_result_t result = emp_gpu_heap_release(block->heap, memory->range);
         emp_assert(result == EMP_OK, "The GPU memory is reserved until this call.");
         /* The next large object usually has a different size, for example the image of a window that changes its size. */
-        if (block->size > BLOCK_SIZE && emp_gpu_heap_used(block->heap) == 0U) {
+        if (block->size > BLOCK_SIZE_MAX && emp_gpu_heap_used(block->heap) == 0U) {
             destroy_block(block);
         }
     }

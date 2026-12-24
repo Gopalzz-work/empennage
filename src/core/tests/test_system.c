@@ -76,6 +76,8 @@ int main(void)
     check_first_scale();
     check_many_displays();
 
+    emp_check(emp_version() == EMP_VERSION && EMP_VERSION >= EMP_VERSION_NUMBER(0, 1, 0),
+              "the library and the headers have the same version");
     /* The platform module wrote the setting of this computer. */
     emp_system_set_reduced_motion(false);
     emp_check(!emp_system_reduced_motion(), "the motion setting can change");

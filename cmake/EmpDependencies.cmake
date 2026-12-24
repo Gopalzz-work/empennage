@@ -64,6 +64,7 @@ function(emp_add_lvgl)
     if(MSVC)
       target_compile_options(lvgl PRIVATE /wd5287) # LVGL combines values of two enum types.
     endif()
+    emp_separate_sections(lvgl)
   endif()
   if(NOT TARGET lvgl::lvgl)
     add_library(lvgl::lvgl ALIAS lvgl)
@@ -85,7 +86,21 @@ function(emp_add_sdl3)
   set(SDL_HIDAPI OFF)
   set(SDL_JOYSTICK OFF)
   set(SDL_SENSOR OFF)
+  if(WIN32)
+    # The software renderer uses SDL_GetWindowSurface. On Windows and X11, SDL3 shows its image without the render module.
+    # On Wayland, SDL3 has only the render module for it. A Linux app selects X11 or Wayland when it starts.
+    set(SDL_RENDER OFF)
+  endif()
   emp_fetch(sdl3 libsdl-org/SDL)
+  # SDL3 has a table with the address of each public function, thus the linker cannot remove an unused one. SDL3 gives an
+  # error if the build defines SDL_DYNAMIC_API. This macro is for a check of Clang, and it also turns off the table.
+  # ADR-0007 has the reasons.
+  target_compile_definitions(SDL3-static PRIVATE SDL_THREAD_SAFETY_ANALYSIS)
+  # Removes the YUV formats and the fast functions that change the format of an image. SDL3 then uses its slow function.
+  # Empennage writes the pixels of a window itself.
+  target_compile_definitions(SDL3-static PRIVATE SDL_LEAN_AND_MEAN)
+  emp_separate_sections(SDL3-static)
+  emp_prefer_size(SDL3-static)
 endfunction()
 
 function(emp_add_freetype)
@@ -102,6 +117,10 @@ function(emp_add_freetype)
     emp_fetch(freetype freetype/freetype)
     # The default method of FreeType makes some letters of a variable font colored. docs/fonts.md compares the two methods.
     target_compile_definitions(freetype PRIVATE FT_CONFIG_OPTION_SUBPIXEL_RENDERING)
+    target_compile_definitions(freetype PRIVATE "FT_CONFIG_MODULES_H=<emp_freetype_modules.h>")
+    target_include_directories(freetype PRIVATE "${PROJECT_SOURCE_DIR}/config")
+    emp_separate_sections(freetype)
+    emp_prefer_size(freetype)
   endif()
   add_library(Freetype::Freetype ALIAS freetype)
 endfunction()
@@ -123,6 +142,7 @@ function(emp_add_mimalloc)
     set(MI_DEBUG_TSAN ON)
   endif()
   emp_fetch(mimalloc microsoft/mimalloc)
+  emp_separate_sections(mimalloc-static)
 endfunction()
 
 function(emp_add_vulkan_headers)

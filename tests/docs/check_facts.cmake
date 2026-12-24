@@ -3,6 +3,8 @@
 # - docs/errors.md has one row for each error code.
 # - The README has the versions of the dependencies.
 # - Each link to a file leads to a file.
+# - THIRD_PARTY.md has one row for each dependency.
+# - docs/versioning.md has one row for each public header, and each public name starts with emp_ or EMP_.
 #   cmake -P tests/docs/check_facts.cmake
 
 cmake_minimum_required(VERSION 3.28)
@@ -93,6 +95,52 @@ foreach(line IN LISTS lines)
     report("README.md does not name the version ${tag}.")
   endif()
 endforeach()
+
+# --- Licenses
+file(STRINGS "${root}/THIRD_PARTY.md" rows REGEX "^\\| ")
+foreach(line IN LISTS lines)
+  string(REGEX REPLACE ".*# *([^ ]+) *$" "\\1" tag "${line}")
+  if(NOT rows MATCHES "`${tag}`")
+    report("THIRD_PARTY.md does not name the version ${tag}.")
+  endif()
+endforeach()
+
+# --- The public API
+file(GLOB headers RELATIVE "${root}" "${root}/src/*/include/empennage/*.h")
+set(header_names "")
+foreach(header IN LISTS headers)
+  cmake_path(GET header FILENAME name)
+  list(APPEND header_names "${name}")
+endforeach()
+read_rows(rows docs/versioning.md "[a-z_]+\\.h")
+compare_rows(docs/versioning.md "${rows}" "${header_names}" 25)
+
+set(name_count 0)
+foreach(header IN LISTS headers)
+  file(READ "${root}/${header}" text)
+  # A list of CMake has a special use for these characters.
+  string(REGEX REPLACE "[][]" " " text "${text}")
+  string(REPLACE ";" "@" text "${text}")
+  string(REGEX REPLACE "/\\*([^*]|\\*+[^*/])*\\*+/" "" text "${text}")
+  # Macros, functions, types, tags and enum constants
+  string(REGEX MATCHALL "\n# *define +[A-Za-z0-9_]+" macros "${text}")
+  string(REGEX MATCHALL "\n[a-z][A-Za-z0-9_ ]*[ *][A-Za-z0-9_]+\\(" functions "${text}")
+  string(REGEX MATCHALL "\n(} *|typedef [^@({]*[ *])[A-Za-z0-9_]+@" types "${text}")
+  string(REGEX MATCHALL "\ntypedef [^@{]*\\(\\*[A-Za-z0-9_]+\\)" callbacks "${text}")
+  string(REGEX MATCHALL "(enum|struct|union) +[A-Za-z0-9_]+ *{" tags "${text}")
+  string(REGEX MATCHALL "\n    [A-Z][A-Z0-9_]+ *[,=\n]" constants "${text}")
+  foreach(found IN LISTS macros functions types callbacks tags constants)
+    string(REGEX REPLACE "[^A-Za-z0-9_]+$" "" found "${found}")
+    string(REGEX REPLACE "^.*[^A-Za-z0-9_]" "" name "${found}")
+    math(EXPR name_count "${name_count} + 1")
+    if(NOT name MATCHES "^(emp_|EMP_|EMPENNAGE_)")
+      report("${header} has the public name ${name}. It must start with emp_ or EMP_.")
+    endif()
+  endforeach()
+endforeach()
+if(name_count LESS 500)
+  report("The check found only ${name_count} public names. It does not understand the headers.")
+endif()
 
 # --- Links
 file(GLOB documents RELATIVE "${root}" "${root}/docs/*.md")
