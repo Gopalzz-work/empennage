@@ -12,6 +12,7 @@ emp_add_module(style
     emp_palette.c
     emp_style.c
     emp_style_blocks.c
+    emp_style_callback.c
     emp_style_fields.c
     emp_style_layout.c
     emp_style_look.c

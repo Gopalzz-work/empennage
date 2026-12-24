@@ -1,5 +1,6 @@
 emp_add_test(style_values MODULE style SOURCES test_style_values.c)
 emp_add_test(style_apply MODULE style SOURCES test_apply.c)
+emp_add_test(style_apply_in_event MODULE style SOURCES test_apply_in_event.c INTERNALS core)
 emp_add_test(style_apply_list MODULE style SOURCES test_apply_list.c INTERNALS style)
 emp_add_test(style_images MODULE style SOURCES test_images.c image_test.c VULKAN)
 emp_add_test(style_layer_images MODULE style SOURCES test_layer_images.c image_test.c VULKAN)

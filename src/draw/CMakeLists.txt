@@ -16,5 +16,6 @@ emp_add_module(draw
     emp_draw_unsupported.c
     emp_glyph_texture.c
     emp_vulkan_driver.c
+    emp_widget_use.c
   DEPENDS core platform gpu text
   LIBRARIES lvgl::lvgl Vulkan::Headers)

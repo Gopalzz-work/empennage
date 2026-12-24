@@ -411,6 +411,14 @@ static bool is_after_layout(lv_event_code_t code)
 }
 #endif
 
+static void release_grid(lv_obj_t *container, void *data)
+{
+    grid_t *grid = data;
+    (void)container;
+    stop_watch(grid);
+    emp_free(grid);
+}
+
 static void watch_container(lv_event_t *event)
 {
     lv_obj_t *container = lv_event_get_current_target_obj(event);
@@ -430,8 +438,7 @@ static void watch_container(lv_event_t *event)
         }
     } else if (code == LV_EVENT_DELETE) {
         (void)lv_obj_remove_event_cb_with_user_data(container, watch_container, grid);
-        stop_watch(grid);
-        emp_free(grid);
+        release_grid(container, grid);
     }
 }
 
@@ -447,23 +454,17 @@ static bool has_grid(const emp_sheet_t *sheet)
 
 emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet)
 {
-    if (!has_grid(sheet)) {
+    if (!has_grid(sheet) || emp_style_callback_exists(widget, watch_container)) {
         return EMP_OK;
-    }
-    const uint32_t event_count = lv_obj_get_event_count(widget);
-    for (uint32_t i = 0; i < event_count; i++) {
-        if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(widget, i)) == watch_container) {
-            return EMP_OK;
-        }
     }
     grid_t *grid = emp_alloc_zeroed(1, sizeof(*grid));
     if (grid == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     grid->container = widget;
-    if (!watch_layout(grid) || lv_obj_add_event_cb(widget, watch_container, LV_EVENT_ALL, grid) == NULL) {
-        stop_watch(grid);
-        emp_free(grid);
+    const emp_style_callback_t callback = {watch_container, LV_EVENT_ALL, grid, release_grid};
+    if (!watch_layout(grid) || emp_style_callback_add(widget, &callback) != EMP_OK) {
+        release_grid(widget, grid);
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     return EMP_OK;

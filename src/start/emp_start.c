@@ -8,6 +8,7 @@
 #include <emp_internal/text.h>
 #include <emp_internal/theme.h>
 #include <emp_internal/vulkan_driver.h>
+#include <emp_internal/widget_use.h>
 
 #include <stdbool.h>
 #include <stddef.h>
@@ -68,6 +69,14 @@ static emp_result_t start_renderer(const emp_config_t *config)
     return start_driver(&emp_software_driver, config);
 }
 
+static emp_result_t start_style(const emp_config_t *config)
+{
+    static const emp_widget_facts_t facts = {emp_widget_runs_callback, emp_widget_is_deleting,
+                                             emp_callback_is_removed};
+    emp_style_set_widget_facts(&facts);
+    return emp_style_start(config);
+}
+
 static emp_result_t start_theme(const emp_config_t *config)
 {
     const emp_result_t result = emp_theme_start(config);
@@ -95,7 +104,7 @@ static const module_t modules[] = {
     {"platform", emp_platform_start, emp_platform_stop},
     {"text", emp_text_start, emp_text_stop},
     {"renderer", start_renderer, stop_renderer},
-    {"style", emp_style_start, emp_style_stop},
+    {"style", start_style, emp_style_stop},
     {"theme", start_theme, stop_theme},
 };
 

@@ -14,6 +14,15 @@
 /* Prepares the module. The tokens have no values until emp_style_set_tokens. Only emp_start calls it. */
 emp_result_t emp_style_start(const emp_config_t *config);
 
+/* Facts of LVGL that only the draw module can read. widget_use.h describes them. Only emp_start calls the function, before
+ * emp_style_start. */
+typedef struct emp_widget_facts {
+    bool (*runs_callback)(const lv_obj_t *widget);
+    bool (*is_deleting)(const lv_obj_t *widget);
+    bool (*is_removed)(const lv_event_dsc_t *callback);
+} emp_widget_facts_t;
+void emp_style_set_widget_facts(const emp_widget_facts_t *facts);
+
 /* Releases all shared styles. The windows are closed, but widgets on a display that the app made with LVGL can still
  * exist. They lose their styles. */
 void emp_style_stop(void);

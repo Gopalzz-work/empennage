@@ -25,16 +25,11 @@ static void round_corners(lv_event_t *event)
 
 emp_result_t emp_backdrop_watch(lv_obj_t *widget, const emp_sheet_t *sheet)
 {
-    if (!has_backdrop(sheet)) {
+    if (!has_backdrop(sheet) || emp_style_callback_exists(widget, round_corners)) {
         return EMP_OK;
     }
-    const uint32_t event_count = lv_obj_get_event_count(widget);
-    for (uint32_t i = 0; i < event_count; i++) {
-        if (lv_event_dsc_get_cb(lv_obj_get_event_dsc(widget, i)) == round_corners) {
-            return EMP_OK;
-        }
-    }
-    if (lv_obj_add_event_cb(widget, round_corners, LV_EVENT_DRAW_TASK_ADDED, NULL) == NULL) {
+    const emp_style_callback_t callback = {round_corners, LV_EVENT_DRAW_TASK_ADDED, NULL, NULL};
+    if (emp_style_callback_add(widget, &callback) != EMP_OK) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     lv_obj_set_send_draw_task_events(widget, true);

@@ -20,23 +20,23 @@ typedef struct styled_part {
 static uint32_t frame_count;
 
 static void delete_widget(lv_event_t *event);
+static void release_part(lv_obj_t *widget, void *data);
 static void change_state(lv_event_t *event);
 static void change_display(lv_event_t *event);
 static void count_frame(lv_event_t *event);
 
 /* --- Parts of a widget --- */
 
-/* Returns NULL if the event at this index is not from this file. */
+/* Returns NULL if the callback at this index is not from this file. */
 static styled_part_t *get_part_at(lv_obj_t *widget, uint32_t index)
 {
-    lv_event_dsc_t *event = lv_obj_get_event_dsc(widget, index);
-    return lv_event_dsc_get_cb(event) == delete_widget ? lv_event_dsc_get_user_data(event) : NULL;
+    return emp_style_callback_data(widget, index, delete_widget);
 }
 
 static styled_part_t *find_part(lv_obj_t *widget, lv_part_t part)
 {
-    const uint32_t event_count = lv_obj_get_event_count(widget);
-    for (uint32_t i = 0; i < event_count; i++) {
+    const uint32_t callback_count = emp_style_callback_count(widget);
+    for (uint32_t i = 0; i < callback_count; i++) {
         styled_part_t *styled = get_part_at(widget, i);
         if (styled != NULL && styled->part == part) {
             return styled;
@@ -80,13 +80,15 @@ static styled_part_t *add_part(lv_obj_t *widget, lv_part_t part)
         return NULL;
     }
     styled->part = part;
-    if (lv_obj_add_event_cb(widget, delete_widget, LV_EVENT_DELETE, styled) == NULL) {
+    const emp_style_callback_t for_delete = {delete_widget, LV_EVENT_DELETE, styled, release_part};
+    if (emp_style_callback_add(widget, &for_delete) != EMP_OK) {
         emp_free(styled);
         return NULL;
     }
-    /* This event is after the first one. A loop that goes backward can then remove both. */
-    if (lv_obj_add_event_cb(widget, change_state, LV_EVENT_STATE_CHANGED, styled) == NULL) {
-        (void)lv_obj_remove_event_cb_with_user_data(widget, delete_widget, styled);
+    /* This callback is after the first one. A loop that goes backward can then remove both. */
+    const emp_style_callback_t for_state = {change_state, LV_EVENT_STATE_CHANGED, styled, NULL};
+    if (emp_style_callback_add(widget, &for_state) != EMP_OK) {
+        emp_style_callback_remove(widget, delete_widget, styled);
         emp_free(styled);
         return NULL;
     }
@@ -214,7 +216,7 @@ static emp_result_t use_key(lv_obj_t *widget, styled_part_t *styled, const emp_s
 static void remove_part(lv_obj_t *widget, styled_part_t *styled)
 {
     /* LVGL can change the state of a widget while it deletes the widget. */
-    (void)lv_obj_remove_event_cb_with_user_data(widget, change_state, styled);
+    emp_style_callback_remove(widget, change_state, styled);
     emp_transition_stop(widget, styled->part);
     if (styled->sheet != NULL) {
         lv_obj_enable_style_refresh(false);
@@ -223,6 +225,11 @@ static void remove_part(lv_obj_t *widget, styled_part_t *styled)
         emp_sheet_release(styled->sheet);
     }
     emp_free(styled);
+}
+
+static void release_part(lv_obj_t *widget, void *data)
+{
+    remove_part(widget, data);
 }
 
 static void update_part(lv_obj_t *widget, styled_part_t *styled)
@@ -245,8 +252,8 @@ static lv_obj_tree_walk_res_t update_widget(lv_obj_t *widget, void *user_data)
     if (main_part != NULL) {
         update_part(widget, main_part);
     }
-    const uint32_t event_count = lv_obj_get_event_count(widget);
-    for (uint32_t i = 0; i < event_count; i++) {
+    const uint32_t callback_count = emp_style_callback_count(widget);
+    for (uint32_t i = 0; i < callback_count; i++) {
         styled_part_t *styled = get_part_at(widget, i);
         if (styled != NULL && styled != main_part) {
             update_part(widget, styled);
@@ -295,7 +302,7 @@ static void delete_widget(lv_event_t *event)
 static void clear_part(lv_obj_t *widget, styled_part_t *styled)
 {
     const lv_part_t part = styled->part;
-    (void)lv_obj_remove_event_cb_with_user_data(widget, delete_widget, styled);
+    emp_style_callback_remove(widget, delete_widget, styled);
     remove_part(widget, styled);
     lv_obj_refresh_style(widget, part, LV_STYLE_PROP_ANY);
 }
@@ -489,7 +496,7 @@ emp_result_t emp_style_remove(lv_obj_t *widget, const emp_style_t *style)
     const emp_text_values_t old_text = find_text(widget);
     result = EMP_ERROR_INVALID_ARGUMENT;
     /* The removal of the last style also removes its event, thus the loop goes backward. */
-    for (uint32_t i = lv_obj_get_event_count(widget); i > 0U; i--) {
+    for (uint32_t i = emp_style_callback_count(widget); i > 0U; i--) {
         styled_part_t *styled = get_part_at(widget, i - 1U);
         const emp_result_t part_result =
             styled != NULL ? remove_from_part(widget, styled, &copy) : EMP_ERROR_INVALID_ARGUMENT;
@@ -518,7 +525,7 @@ emp_result_t emp_style_start(const emp_config_t *config)
 static lv_obj_tree_walk_res_t release_widget(lv_obj_t *widget, void *user_data)
 {
     (void)user_data;
-    for (uint32_t i = lv_obj_get_event_count(widget); i > 0U; i--) {
+    for (uint32_t i = emp_style_callback_count(widget); i > 0U; i--) {
         styled_part_t *styled = get_part_at(widget, i - 1U);
         if (styled != NULL) {
             clear_part(widget, styled);
@@ -535,6 +542,7 @@ void emp_style_stop(void)
         (void)lv_display_remove_event_cb_with_user_data(display, change_display, NULL);
         (void)lv_display_remove_event_cb_with_user_data(display, count_frame, NULL);
     }
+    emp_style_callbacks_stop();
     emp_transitions_end();
     (void)emp_motion_set(EMP_MOTION_SYSTEM); /* It cannot fail on the UI thread. */
 }

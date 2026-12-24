@@ -136,6 +136,34 @@ void emp_sheet_fill(emp_sheet_t *sheet);
 /* Returns the first sheet. The member next of each sheet gives the others. */
 emp_sheet_t *emp_sheet_first(void);
 
+/* --- emp_style_callback.c: the callbacks of this module on the widgets --- */
+
+/* A callback that a widget gets */
+typedef struct emp_style_callback {
+    lv_event_cb_t function;
+    lv_event_code_t code;
+    void *data;
+    void (*release)(lv_obj_t *widget, void *data); /* Runs if LVGL deletes the widget before it has the callback, because
+                                                    * the callback then gets no LV_EVENT_DELETE. NULL: nothing to do */
+} emp_style_callback_t;
+
+/* Adds the callback to the widget. If a callback of the widget runs now, LVGL gets the new one before the next frame.
+ * Until then, the functions below already find it. The styles of the widget then change one more time, and the callback
+ * thus sees LV_EVENT_STYLE_CHANGED and a layout. */
+emp_result_t emp_style_callback_add(lv_obj_t *widget, const emp_style_callback_t *callback);
+void emp_style_callback_remove(lv_obj_t *widget, lv_event_cb_t function, void *data);
+
+/* Returns the number of callbacks, with those that wait. */
+uint32_t emp_style_callback_count(lv_obj_t *widget);
+
+/* Returns the data of the callback at this index, or NULL if it has a different function. */
+void *emp_style_callback_data(lv_obj_t *widget, uint32_t index, lv_event_cb_t function);
+
+bool emp_style_callback_exists(lv_obj_t *widget, lv_event_cb_t function);
+
+/* No callback waits any more. The widgets that still wait get none. */
+void emp_style_callbacks_stop(void);
+
 /* --- emp_style.c --- */
 
 /* Returns the sheet of a part of a widget, or NULL if the part has no styles. */
