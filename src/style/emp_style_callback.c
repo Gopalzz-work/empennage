@@ -233,6 +233,18 @@ bool emp_style_callback_exists(lv_obj_t *widget, lv_event_cb_t function)
     return found;
 }
 
+bool emp_style_callback_waits_for_style(lv_obj_t *widget)
+{
+    bool found = false;
+    const uint32_t event_count = lv_obj_get_event_count(widget);
+    for (uint32_t i = 0; i < event_count && !found; i++) {
+        lv_event_dsc_t *event = lv_obj_get_event_dsc(widget, i);
+        found = widget_facts.gets_event(event, LV_EVENT_STYLE_CHANGED) &&
+                !emp_layout_is_watch(lv_event_dsc_get_cb(event));
+    }
+    return found;
+}
+
 void emp_style_callbacks_stop(void)
 {
     while (first != NULL) {

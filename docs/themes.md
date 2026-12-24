@@ -36,6 +36,8 @@ static const emp_theme_t brand = {
 - Lengths are logical pixels. A value of 0 is not set, and `EMP_ZERO` forces 0.
 - A color is a palette color or `EMP_RGB(0x0F766E)`, but not a different token.
 - `emp_theme_set` copies the values, thus the theme can be a local variable.
+- **Cost:** if only colors are different, for example between the light and the dark theme, Empennage draws the windows again and calculates no layout. A theme with a different spacing, radius, text size, shadow or font also measures each text. With LVGL 9.6.1, this took more than 100 ms for 1,729 widgets on a desktop computer.
+- **Your own LVGL styles:** `emp_theme_set` does not refresh widgets for a change in an `lv_style_t` of the app. Call `lv_obj_report_style_change` for it.
 - **Contrast:** components make their hover and pressed colors from the token. Read "Hover and pressed colors" in [styles.md](styles.md#hover-and-pressed-colors) before you select a color.
 - **Fonts:** call `emp_font_add` before a theme uses the family. See [fonts.md](fonts.md).
 

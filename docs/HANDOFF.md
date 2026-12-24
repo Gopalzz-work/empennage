@@ -6,6 +6,8 @@
 
 - `docs/roadmap.md` has the plan from release 1.0 to 2.0, and `docs/research` has its sources. The maintainer accepted the claim and the order of the phases.
 - Phase 1, all tasks that need no person: #48 to #54 are merged (#56). All CI jobs passed, except "Newest LVGL code".
+- The workflow "Release" made correct files in a run by hand. The draft release and the build provenance need a tag, thus nobody has tested them.
+- A theme change with only new colors needs 4 ms to 7 ms of CPU time, not 109 ms to 126 ms (#55). Nobody has measured it on the reference computer of #37.
 - Private vulnerability reports are on in the settings of the repo.
 - The first example has 2.69 MB, not 4.47 MB (MSVC). A window with one button uses 100 MB of private memory with Vulkan, not 196 MB.
 
@@ -15,10 +17,9 @@
 
 ## Next
 
-1. Look at the test run of the workflow "Release". Without a tag, it makes the files and no release.
-2. Try the gallery by hand on Windows, with mouse, keyboard and F12.
-3. Work on the tickets for a person: #37 (reference computer), #39 (Raspberry Pi), #40 (pilot app), then #41 (release 1.0).
-4. After 1.0, start phase 2 with #55 (faster theme change).
+1. Try the gallery by hand on Windows, with mouse, keyboard and F12.
+2. Work on the tickets for a person: #37 (reference computer), #39 (Raspberry Pi), #40 (pilot app), then #41 (release 1.0).
+3. After 1.0, start phase 2 of the road map. Its task 2.5 (#55, faster theme change) is complete.
 
 ## Gotchas
 

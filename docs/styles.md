@@ -165,4 +165,6 @@ A callback of a widget can apply and remove styles of this widget, and it can th
 - In one event, the app applies the first style of the widget, calls `lv_anim_delete(widget, NULL)` and deletes the widget.
 - In one event, the app itself adds a callback to the widget with `lv_obj_add_event_cb` and deletes the widget.
 
+A callback for `LV_EVENT_STYLE_CHANGED` must not delete its widget during `emp_theme_set` if the new theme has a different size, for example a different spacing. LVGL then reads the deleted widget. With new colors only, it is safe.
+
 If you call `lv_obj_update_layout` in the event in which a widget becomes a grid, its children have no cells yet. They have them in the next frame.

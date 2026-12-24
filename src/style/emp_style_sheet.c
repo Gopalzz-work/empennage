@@ -40,23 +40,34 @@ static bool are_keys_equal(const emp_sheet_key_t *first, const emp_sheet_key_t *
     return true;
 }
 
-void emp_sheet_fill(emp_sheet_t *sheet)
+/* The LVGL style of the block has no values. */
+static void fill_block(emp_sheet_t *sheet, emp_sheet_block_t *block)
 {
+    emp_style_values_t values;
+    emp_style_join(&sheet->key, block->states, &values);
+    emp_write_space(&sheet->key, &values, &block->style);
+    emp_write_look(&sheet->key, &values, &block->style);
+    emp_write_text(&sheet->key, &values, &block->style);
+    emp_write_layout(&sheet->key, &values, block);
+    emp_write_motion(&values, block);
+    if (block->states == LV_STATE_DEFAULT) {
+        sheet->text = emp_text_join(sheet->key.inherited, &values);
+    }
+}
+
+bool emp_sheet_refill(emp_sheet_t *sheet)
+{
+    bool has_equal_shape = true;
     for (size_t i = 0; i < sheet->block_count; i++) {
         emp_sheet_block_t *block = &sheet->blocks[i];
-        emp_style_values_t values;
-        emp_style_join(&sheet->key, block->states, &values);
-        lv_style_reset(&block->style);
-        emp_write_space(&sheet->key, &values, &block->style);
-        emp_write_look(&sheet->key, &values, &block->style);
-        emp_write_text(&sheet->key, &values, &block->style);
-        emp_write_layout(&sheet->key, &values, block);
-        emp_write_motion(&values, block);
-        if (block->states == LV_STATE_DEFAULT) {
-            sheet->text = emp_text_join(sheet->key.inherited, &values);
-        }
+        lv_style_t old = block->style; /* It takes the memory of the values. The widgets keep the address of the style. */
+        lv_style_init(&block->style);
+        fill_block(sheet, block);
+        has_equal_shape = emp_style_has_equal_shape(&old, &block->style) && has_equal_shape;
+        lv_style_reset(&old);
     }
     sheet->refresh_states = emp_sheet_refresh_states(sheet);
+    return has_equal_shape;
 }
 
 emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key)
@@ -91,7 +102,10 @@ emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key)
         lv_style_init(&sheet->blocks[i].style);
     }
     first_sheet = sheet;
-    emp_sheet_fill(sheet);
+    for (size_t i = 0; i < block_count; i++) {
+        fill_block(sheet, &sheet->blocks[i]);
+    }
+    sheet->refresh_states = emp_sheet_refresh_states(sheet);
     return sheet;
 }
 

@@ -89,6 +89,12 @@ int main(void)
     emp_check_image("theme_dark");
     emp_check(emp_theme_set(&emp_theme_light) == EMP_OK, "the app changes back to the light theme");
     emp_check_image("theme_light");
+
+    /* Without its color, the ring needs no space around the widget. It must have the space again after the change. */
+    static const emp_theme_t clear_ring = {.tokens.color.ring = EMP_TRANSPARENT};
+    emp_check(emp_theme_set(&clear_ring) == EMP_OK && emp_test_run(20) == EMP_OK, "the app shows no ring");
+    emp_check(emp_theme_set(&emp_theme_light) == EMP_OK, "the app shows the ring again");
+    emp_check_image("theme_light");
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }

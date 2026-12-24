@@ -72,7 +72,7 @@ static emp_result_t start_renderer(const emp_config_t *config)
 static emp_result_t start_style(const emp_config_t *config)
 {
     static const emp_widget_facts_t facts = {emp_widget_runs_callback, emp_widget_is_deleting,
-                                             emp_callback_is_removed};
+                                             emp_callback_is_removed, emp_callback_gets};
     emp_style_set_widget_facts(&facts);
     return emp_style_start(config);
 }

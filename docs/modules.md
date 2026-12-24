@@ -117,6 +117,8 @@ A lost surface (`VK_ERROR_SURFACE_LOST_KHR`) is no error of the device. `emp_gpu
 
 `emp_style_apply_list` does steps 1 and 2 for each style of a list, and the other steps one time. The components use it for their own styles. While `emp_style.c` changes the LVGL styles of a widget, it turns off the refresh of LVGL, and then it refreshes the widget one time. Without these two rules, LVGL refreshes a new button approximately 40 times.
 
+**A new theme.** `emp_style_set_tokens` calculates all sheets again. If all tokens except the colors are equal, and if each sheet still sets the same properties with the same sizes, `emp_style_draw_all` only draws the windows again. Otherwise `lv_obj_report_style_change` refreshes all widgets. That function is slow in LVGL 9.6.1: each label adds a callback to the display, and each layout mark goes through all of them. After the fast way, a widget gets `LV_EVENT_STYLE_CHANGED` only if a callback of the app waits for it. Only a private header of LVGL has the event of a callback, thus `emp_widget_use.c` reads it.
+
 The module joins the fields itself, because one LVGL property can need several fields. For example, `hover = {.weight = EMP_WEIGHT_BOLD}` needs the text size of the base block to find the font.
 
 **Cells of a grid.** LVGL reads the cell from the style of each child, and a sheet does not know the position of a child. Thus `emp_grid_place.c` finds the cells after each layout:

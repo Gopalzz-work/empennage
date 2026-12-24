@@ -150,6 +150,81 @@ static void check_geometry(void)
     set_theme(&emp_theme_light);
 }
 
+/* --- A theme with new colors only --- */
+
+typedef struct counts {
+    unsigned int layouts;
+    unsigned int styles;
+} counts_t;
+
+static void count_event(lv_event_t *event)
+{
+    counts_t *counts = lv_event_get_user_data(event);
+    const lv_event_code_t code = lv_event_get_code(event);
+    counts->layouts += code == LV_EVENT_LAYOUT_CHANGED ? 1U : 0U;
+    counts->styles += code == LV_EVENT_STYLE_CHANGED ? 1U : 0U;
+}
+
+/* Sets the theme, draws a frame, and returns the events since the last call. */
+static counts_t change_and_count(const emp_theme_t *theme, counts_t *counts)
+{
+    const uint32_t frames = emp_test_frame_count();
+    set_theme(theme);
+    emp_check(emp_test_run(20) == EMP_OK && emp_test_frame_count() > frames, "the app draws the new theme");
+    const counts_t result = *counts;
+    *counts = (counts_t){0};
+    return result;
+}
+
+static void check_only_colors(void)
+{
+    static const emp_style_t row = {.flow = EMP_ROW, .gap = 2, .pad = 2, .bg = EMP_CARD, .text_color = EMP_CARD_FOREGROUND};
+    static const emp_theme_t clear_borders = {.base = &emp_theme_dark, .tokens.color.border = EMP_TRANSPARENT};
+    static const emp_theme_t large_text = {.base = &emp_theme_dark, .tokens.text.sm = {.size = 25, .line_height = 30}};
+    counts_t row_counts = {0};
+    counts_t listener_counts = {0};
+    lv_obj_t *box = add_widget(emp_test_screen(), &row);
+    lv_obj_t *label = emp_label_create(box, &(emp_label_desc_t){.text = "Text"});
+    lv_obj_t *listener = add_widget(emp_test_screen(), &panel);
+    emp_check(label != NULL && lv_obj_add_event_cb(box, count_event, LV_EVENT_LAYOUT_CHANGED, &row_counts) != NULL &&
+                  lv_obj_add_event_cb(listener, count_event, LV_EVENT_STYLE_CHANGED, &listener_counts) != NULL,
+              "the widgets exist");
+    (void)change_and_count(&emp_theme_light, &row_counts);
+    listener_counts = (counts_t){0};
+    const uint32_t light_card = background(box);
+    const uint32_t light_text = rgb_of(lv_obj_get_style_text_color(label, LV_PART_MAIN));
+    const int32_t width = lv_obj_get_width(label);
+
+    emp_check(change_and_count(&emp_theme_dark, &row_counts).layouts == 0U, "new colors need no layout");
+    emp_check(background(box) != light_card && rgb_of(lv_obj_get_style_text_color(label, LV_PART_MAIN)) != light_text,
+              "the widget and its text have the new colors");
+    emp_check(listener_counts.styles > 0U, "an app that waits for a style change still gets the event");
+    emp_check(change_and_count(&clear_borders, &row_counts).layouts == 0U, "a transparent color needs no layout");
+    emp_check(change_and_count(&large_text, &row_counts).layouts > 0U && lv_obj_get_width(label) > width,
+              "a larger text needs a layout");
+    emp_check(change_and_count(&forest, &row_counts).layouts > 0U, "a new spacing needs a layout");
+    set_theme(&emp_theme_light);
+}
+
+/* The callback deletes its own widget. The theme change must continue with the other widgets. */
+static void delete_target(lv_event_t *event)
+{
+    lv_obj_delete(lv_event_get_current_target_obj(event));
+}
+
+static void check_deletion_in_event(void)
+{
+    lv_obj_clean(emp_test_screen());
+    lv_obj_t *deleted = add_widget(emp_test_screen(), &panel);
+    lv_obj_t *kept = add_widget(emp_test_screen(), &panel);
+    emp_check(lv_obj_add_event_cb(deleted, delete_target, LV_EVENT_STYLE_CHANGED, NULL) != NULL, "the callback exists");
+    set_theme(&emp_theme_dark);
+    emp_check(emp_test_run(20) == EMP_OK && lv_obj_get_child_count(emp_test_screen()) == 1U &&
+                  lv_obj_get_child(emp_test_screen(), 0) == kept && background(kept) != 0xFFFFFF,
+              "a callback can delete its widget during a theme change");
+    set_theme(&emp_theme_light);
+}
+
 /* --- Base themes --- */
 
 static void check_base_themes(void)
@@ -223,6 +298,8 @@ int main(void)
     lv_obj_clean(emp_test_screen());
     check_other_values();
     check_geometry();
+    check_only_colors();
+    check_deletion_in_event();
     check_base_themes();
     check_copy();
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");

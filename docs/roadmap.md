@@ -39,7 +39,7 @@ CI checks the program size and the memory of the software renderer. A pull reque
 | Private memory, software renderer | 8.4 MB | 8.5 MB | 7 MB |
 | Private memory, Vulkan renderer | 100 MB, 32 MB of them from Empennage (before: 196 MB) | 100 MB | set after 1.0 |
 | CPU for each frame, 1,153 widgets | 3.3 ms to 5.4 ms, with much noise | 4 ms on the reference computer | 3.5 ms |
-| CPU for one theme change, 1,729 widgets | 119 ms to 132 ms | measured on the reference computer | 50 ms |
+| CPU for one theme change, only colors, 1,729 widgets | 4 ms to 7 ms (before: 109 ms to 126 ms) | 10 ms | 10 ms |
 | CPU time of an idle app | 0 ms | 0 ms | 0 ms |
 | Lines of the first example | 50 | 50 | 20 |
 
@@ -81,7 +81,7 @@ Do 1.2, 1.3 and 1.6 before the release. They change the build and the API, and a
 | 2.2 | Build options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` to leave out one renderer | M | CI builds and tests each combination |
 | 2.3 | Font options: Inter with Latin only (318 KB, not 880 KB), full Inter, system font, or no font | M | Image tests pass for each option |
 | 2.4 | Replace the 288 KB static image table with memory that grows | S | The table is not in `.bss`, and a steady frame allocates nothing |
-| 2.5 | Faster theme change: if only colors change, draw the window again and do not measure the text. [size-baseline.md](research/size-baseline.md#why-a-theme-change-is-slow) has the cause. | L | 50 ms or less for 1,729 widgets |
+| 2.5 | Complete (#55): a theme change with only new colors draws the window again and does not measure the text. [size-baseline.md](research/size-baseline.md#why-a-theme-change-is-slow) has the cause. | M | 50 ms or less for 1,729 widgets |
 | 2.6 | Faster start: load Vulkan pipelines and glyphs only when the app needs them, and keep a pipeline cache | M | The time until the first image is not more than that of plain LVGL plus 10 percent |
 | 2.7 | Renderer selection for small apps, see decision 2 | M | A small app uses less than 20 MB of private memory by default |
 

@@ -19,3 +19,9 @@ bool emp_callback_is_removed(const lv_event_dsc_t *callback)
 {
     return ((unsigned int)callback->filter & (unsigned int)LV_EVENT_MARKED_DELETING) != 0U;
 }
+
+bool emp_callback_gets(const lv_event_dsc_t *callback, lv_event_code_t code)
+{
+    const unsigned int filter = (unsigned int)callback->filter & ~(unsigned int)LV_EVENT_PREPROCESS;
+    return !emp_callback_is_removed(callback) && (filter == (unsigned int)LV_EVENT_ALL || filter == (unsigned int)code);
+}
