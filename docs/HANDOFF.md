@@ -1,25 +1,24 @@
 # Handoff
 
-2026-12-24, branch `ticket/small-baseline`, made from `main` at `4b81f14`
+2026-12-24, branch `main` after the merge of #56
 
 ## Done
 
 - `docs/roadmap.md` has the plan from release 1.0 to 2.0, and `docs/research` has its sources. The maintainer accepted the claim and the order of the phases.
-- Phase 1, all tasks that need no person: #48 to #54. The commits close them after the merge.
+- Phase 1, all tasks that need no person: #48 to #54 are merged (#56). All CI jobs passed, except "Newest LVGL code".
+- Private vulnerability reports are on in the settings of the repo.
 - The first example has 2.69 MB, not 4.47 MB (MSVC). A window with one button uses 84 MB of private memory with Vulkan, not 196 MB.
 
 ## In progress
 
-- The branch is not pushed and not merged. The maintainer selects the next step.
+- Nothing.
 
 ## Next
 
-1. Push the branch and look at CI. Visual Studio 2022, the new job "Fuzz tests" and the size check have not run on GitHub.
-2. Turn on private vulnerability reports in the settings of the repo. `SECURITY.md` uses them.
-3. Start the workflow "Release" by hand one time. Without a tag, it makes the files and no release.
-4. Try the gallery by hand on Windows, with mouse, keyboard and F12.
-5. Work on the tickets for a person: #37 (reference computer), #39 (Raspberry Pi), #40 (pilot app), then #41 (release 1.0).
-6. After 1.0, start phase 2 with #55 (faster theme change).
+1. Look at the test run of the workflow "Release". Without a tag, it makes the files and no release.
+2. Try the gallery by hand on Windows, with mouse, keyboard and F12.
+3. Work on the tickets for a person: #37 (reference computer), #39 (Raspberry Pi), #40 (pilot app), then #41 (release 1.0).
+4. After 1.0, start phase 2 with #55 (faster theme change).
 
 ## Gotchas
 
