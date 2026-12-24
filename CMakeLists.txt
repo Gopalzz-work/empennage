@@ -1,6 +1,12 @@
 cmake_minimum_required(VERSION 3.28)
 
-project(empennage VERSION 0.1.0 LANGUAGES C)
+# version.h is the only place that names the version.
+file(STRINGS src/core/include/empennage/version.h version_lines REGEX "^#define EMP_VERSION_(MAJOR|MINOR|PATCH) [0-9]+$")
+list(TRANSFORM version_lines REPLACE "^.* " "")
+list(JOIN version_lines "." version)
+
+project(empennage VERSION ${version} LANGUAGES C)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core/include/empennage/version.h)
 
 option(EMP_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
@@ -8,6 +14,7 @@ option(EMP_BUILD_BENCHMARKS "Build the benchmark" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_DEVTOOLS "Build the devtools module" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_TEST_VULKAN "Also run the tests on the Vulkan renderer. It needs a Vulkan 1.3 driver and the validation layers" OFF)
+option(EMP_BUILD_FUZZERS "Build the fuzz tests. It needs Clang and EMP_SANITIZE" OFF)
 set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
 
 include(cmake/EmpCompiler.cmake)
@@ -29,6 +36,9 @@ if(MSVC)
   # An incremental link keeps data of the old library in an .ilk file. After a change of the library, link.exe then
   # sometimes stops with LNK1235 or LNK1236, although the library is correct. An app has the same problem.
   target_link_options(empennage INTERFACE /INCREMENTAL:NO)
+else()
+  # The linker removes unused functions. With MSVC, a release build does this without an option.
+  target_link_options(empennage INTERFACE LINKER:--gc-sections)
 endif()
 
 # A module comes after the modules that it depends on.
@@ -50,6 +60,11 @@ if(EMP_BUILD_TESTS)
     add_subdirectory(src/${module}/tests)
   endforeach()
   add_subdirectory(tests)
+endif()
+
+if(EMP_BUILD_FUZZERS)
+  enable_testing()
+  add_subdirectory(tests/fuzz)
 endif()
 
 if(EMP_BUILD_EXAMPLES)

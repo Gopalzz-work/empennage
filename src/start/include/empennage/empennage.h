@@ -29,6 +29,7 @@
 #include <empennage/theme.h>
 #include <empennage/theme_file.h>
 #include <empennage/tokens.h>
+#include <empennage/version.h>
 #include <empennage/window.h>
 
 #endif

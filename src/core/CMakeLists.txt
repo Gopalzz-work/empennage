@@ -7,4 +7,5 @@ emp_add_module(core
     emp_memory.c
     emp_result.c
     emp_system.c
+    emp_version.c
   LIBRARIES lvgl::lvgl mimalloc-static)

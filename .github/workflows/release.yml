@@ -1,0 +1,53 @@
+# Makes a draft of a release from a tag. docs/versioning.md describes the steps before and after it.
+# A manual start makes the same files for a test, but no release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft of the release
+      id-token: write # the signature of the build provenance
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read the version
+        run: |
+          version=$(sed -nE 's/^#define EMP_VERSION_(MAJOR|MINOR|PATCH) ([0-9]+)$/\2/p' src/core/include/empennage/version.h | paste -sd.)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "The tag is $GITHUB_REF_NAME, but version.h has $version."; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Make the files
+        run: |
+          mkdir release
+          git archive --prefix="empennage-$VERSION/" -o "release/empennage-$VERSION.tar.gz" HEAD
+          cmake -D OUTPUT="release/empennage-$VERSION.cdx.json" -P tools/sbom/sbom.cmake
+          (cd release && sha256sum -- * > SHA256SUMS)
+          # The section of this version in the changelog
+          awk -v start="## $VERSION" 'index($0, start) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: release/
+      - if: github.ref_type == 'tag'
+        name: The changelog has this version
+        run: test -s notes.md
+      - if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/*
+      - if: github.ref_type == 'tag'
+        name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Empennage $VERSION" --notes-file notes.md release/*

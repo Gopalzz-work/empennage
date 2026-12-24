@@ -129,6 +129,8 @@ CMake downloads these versions, and CI tests only these:
 | Fonts | [docs/fonts.md](docs/fonts.md) |
 | Inspector | [docs/inspector.md](docs/inspector.md) |
 | Tests of an app | [docs/testing.md](docs/testing.md) |
+| Versions and the public API | [docs/versioning.md](docs/versioning.md) |
+| Plan for the next versions | [docs/roadmap.md](docs/roadmap.md) |
 
 To change Empennage itself, start with [docs/build.md](docs/build.md) and [docs/modules.md](docs/modules.md). [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
@@ -142,4 +144,6 @@ build/linux-gcc-release/examples/gallery/example_gallery
 
 ## License
 
-Empennage has the [MIT license](LICENSE). It contains the font Inter, which has the SIL Open Font License 1.1. Your app must give this license to its users: see [docs/fonts.md](docs/fonts.md#the-license-of-inter).
+Empennage has the [MIT license](LICENSE). It contains the font Inter, which has the SIL Open Font License 1.1. Your app must give this license to its users: see [docs/fonts.md](docs/fonts.md#the-license-of-inter). [THIRD_PARTY.md](THIRD_PARTY.md) lists the licenses of all dependencies.
+
+To report a vulnerability, read [SECURITY.md](SECURITY.md). To change Empennage, read [CONTRIBUTING.md](CONTRIBUTING.md).
