@@ -38,6 +38,10 @@ target_compile_definitions(empennage_benchmark PRIVATE
   BENCHMARK_VERSION="${PROJECT_VERSION}"
   BENCHMARK_BUILD="${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}, $<CONFIG>")
 
+add_executable(empennage_memory memory.c)
+emp_target_defaults(empennage_memory)
+target_link_libraries(empennage_memory PRIVATE benchmark_parts empennage::gpu_headers)
+
 if(EMP_BUILD_TESTS)
   add_subdirectory(tests)
 endif()

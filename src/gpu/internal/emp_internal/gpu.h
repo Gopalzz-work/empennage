@@ -100,6 +100,9 @@ emp_result_t emp_gpu_texture_read(emp_gpu_texture_t *texture, void *pixels, size
  * frame. */
 uint32_t emp_gpu_allocation_count(void);
 
+/* Returns the bytes of all memory blocks that Empennage has from Vulkan now. The memory of the driver is not included. */
+uint64_t emp_gpu_reserved_memory(void);
+
 /* --- Pipelines --- */
 
 typedef struct emp_gpu_shader {

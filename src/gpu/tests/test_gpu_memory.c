@@ -70,6 +70,16 @@ static void check_steady_frames(void)
     emp_gpu_texture_destroy(destination);
 }
 
+/* The window of the test is small, thus the largest object is a page of the glyph texture with 4 MB. */
+static void check_small_app(void)
+{
+    lv_obj_t *label = lv_label_create(emp_test_screen());
+    emp_check(emp_test_run(10) == EMP_OK, "the app draws text");
+    const uint64_t bytes = emp_gpu_reserved_memory();
+    emp_check(bytes > 0U && bytes <= 32U * 1024U * 1024U, "a small app reserves 32 MB of GPU memory or less");
+    lv_obj_delete(label);
+}
+
 /* The same rule for the frames of an app */
 static void check_steady_app(void)
 {
@@ -165,6 +175,7 @@ int main(void)
     }
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     emp_check(emp_gpu_target_create(NULL, &target) == EMP_OK, "the target exists");
+    check_small_app();
     check_steady_frames();
     check_steady_app();
     check_reuse();

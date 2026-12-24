@@ -98,6 +98,34 @@ Both versions use the event loop, the fonts and the Vulkan renderer of Empennage
 
 **Privacy:** the report and the stored result name the CPU, the GPU, the driver, the system and the versions. They do not contain the name of the computer or of the user, or a path.
 
+## Memory of the driver and of Empennage
+
+The program `empennage_memory` writes the private memory after each step of a start. One process can measure only one mode:
+
+```sh
+cmake --build --preset windows-msvc-release --target empennage_memory
+build/windows-msvc/benchmarks/Release/empennage_memory driver
+build/windows-msvc/benchmarks/Release/empennage_memory vulkan
+build/windows-msvc/benchmarks/Release/empennage_memory software
+```
+
+- `driver` uses Vulkan without Empennage. It stops after the device, thus the memory for a window is not included.
+- `vulkan` and `software` show a window with one button. The last line is the GPU memory that Empennage reserved with `vkAllocateMemory`.
+
+Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 26300, in MB:
+
+| Step | Only the driver | Vulkan renderer | Software renderer |
+| --- | --- | --- | --- |
+| Start of the program | | 2.2 | 2.2 |
+| Vulkan device or `emp_start` | 20.3 to 29.5 | 24.2 | 4.9 |
+| Window | | 29.8 | 6.0 |
+| First images with a button | | 83.9 | 8.4 |
+| Part that Empennage reserved | | 16.0 | 0 |
+
+- With Vulkan, the driver thus needs most of the memory. Other drivers can have very different values.
+- Before this measurement, the first block of each memory type had 64 MB, and the same window used 196 MB. Now the first block has 4 MB, and each next one has twice the size, up to 64 MB.
+- For a small app, `EMP_RENDERER_SOFTWARE` uses one tenth of the memory.
+
 ## CI
 
 CI builds the program and runs its tests, but it does not measure. A computer of CI has no GPU, and `EMP_RENDERER_VULKAN` refuses a Vulkan driver that draws with the CPU. The tests have the label `benchmark`:
