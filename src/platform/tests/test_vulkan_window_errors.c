@@ -10,7 +10,11 @@
 
 #include <SDL3/SDL.h>
 
-enum { SETTLE_TIME = 400 /* milliseconds. The window draws all changes, also after one more try. */ };
+enum {
+    SETTLE_TIME = 400, /* milliseconds. The window draws all changes, also after one more try. */
+    /* The app looks at a hidden window each 250 ms. The first try can only ask for an image, and the second one shows it. */
+    SHOW_AGAIN_TIME = 800 /* milliseconds */
+};
 
 static const uint32_t test_colors[] = {0xA855F7, 0x3B82F6, 0xF97316, 0x14B8A6, 0xEC4899};
 
@@ -133,7 +137,7 @@ static void check_blocked(vulkan_spy_t *spy, test_window_t *window)
     emp_check(spy->presents == presents, "a hidden window shows no image");
 
     spy->acquire.count = 0; /* The window is visible again. The app gets no event and changes nothing. */
-    emp_test_run_window(SETTLE_TIME);
+    emp_test_run_window(SHOW_AGAIN_TIME);
     emp_check(spy->presents == presents + 1U, "the window shows one image when it is visible again");
     emp_check(emp_test_shows_now(window), "the window shows the last change when it is visible again");
     run_changes(window, 1);

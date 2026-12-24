@@ -146,6 +146,10 @@ if(WIN32 OR X11_FOUND)
     # The test measures again if the load of the computer changes.
     set_tests_properties(platform_vulkan_slow_window_vulkan PROPERTIES TIMEOUT 180)
   endif()
+  if(TEST platform_vulkan_reset_vulkan)
+    # Alone it needs 30 s. Other tests that use the GPU at the same time make each restart slower.
+    set_tests_properties(platform_vulkan_reset_vulkan PROPERTIES TIMEOUT 180)
+  endif()
   foreach(name IN ITEMS vulkan_reset vulkan_reset_windows)
     if(TARGET test_platform_${name})
       target_sources(test_platform_${name} PRIVATE reset_app.c cpu_time.c)
