@@ -12,7 +12,7 @@ bool emp_widget_runs_callback(const lv_obj_t *widget)
 
 bool emp_widget_is_deleting(const lv_obj_t *widget)
 {
-    return widget->is_deleting;
+    return widget->is_deleting != 0U;
 }
 
 bool emp_callback_is_removed(const lv_event_dsc_t *callback)
