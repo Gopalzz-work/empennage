@@ -21,22 +21,29 @@ static bool app_reads(const char *expected)
            emp_clipboard_text(buffer, length + 1U, &length) == EMP_OK && strcmp(buffer, expected) == 0;
 }
 
-static bool other_program_puts(other_content_t content)
+/* The other program changes the clipboard, and the app gets the expected text. On X11 and Wayland, SDL3 learns about the
+ * new content from an event. It can come late if the computer is busy. */
+static bool app_gets(other_content_t content, const char *expected)
 {
+    enum { TRIES_MAX = 100, TRY_TIME = 20 /* milliseconds */, STABLE_TIME = 200 /* milliseconds */ };
+    bool is_correct = false;
     const bool written = other_program_write(content);
-    emp_test_run_window(200); /* On X11 and Wayland, SDL3 learns about the new content from an event. */
-    return written;
+    for (int i = 0; i < TRIES_MAX && written && !is_correct; i++) {
+        emp_test_run_window(TRY_TIME);
+        is_correct = app_reads(expected);
+    }
+    emp_test_run_window(STABLE_TIME);
+    return is_correct && app_reads(expected);
 }
 
 static void check_exchange(void)
 {
     char buffer[64] = "";
     char expected[64] = "";
-    emp_check(other_program_puts(OTHER_NOTHING) && app_reads(""), "an empty clipboard has no text");
-    emp_check(other_program_puts(OTHER_TEXT) && app_reads(SPECIAL_TEXT "\nb"), "the app gets the text of the other program");
-    emp_check(other_program_puts(OTHER_INVALID_TEXT) && app_reads(other_program_repaired_text),
-              "the app gets no invalid UTF-8");
-    emp_check(other_program_puts(OTHER_IMAGE) && app_reads(""), "an image has no text");
+    emp_check(app_gets(OTHER_NOTHING, ""), "an empty clipboard has no text");
+    emp_check(app_gets(OTHER_TEXT, SPECIAL_TEXT "\nb"), "the app gets the text of the other program");
+    emp_check(app_gets(OTHER_INVALID_TEXT, other_program_repaired_text), "the app gets no invalid UTF-8");
+    emp_check(app_gets(OTHER_IMAGE, ""), "an image has no text");
 
     emp_check(emp_clipboard_set_text(SPECIAL_TEXT "\nb") == EMP_OK && app_reads(SPECIAL_TEXT "\nb"),
               "the app can read its own text");
