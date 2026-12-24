@@ -20,6 +20,7 @@ typedef struct emp_widget_facts {
     bool (*runs_callback)(const lv_obj_t *widget);
     bool (*is_deleting)(const lv_obj_t *widget);
     bool (*is_removed)(const lv_event_dsc_t *callback);
+    bool (*gets_event)(const lv_event_dsc_t *callback, lv_event_code_t code);
 } emp_widget_facts_t;
 void emp_style_set_widget_facts(const emp_widget_facts_t *facts);
 

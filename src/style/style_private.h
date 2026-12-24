@@ -129,9 +129,11 @@ typedef struct emp_sheet {
 emp_sheet_t *emp_sheet_get(const emp_sheet_key_t *key);
 void emp_sheet_release(emp_sheet_t *sheet);
 
-/* Calculates the values of the sheet again, for example with new design tokens. The LVGL styles keep their
- * addresses. */
-void emp_sheet_fill(emp_sheet_t *sheet);
+/* Calculates the values of the sheet again with new design tokens. The LVGL styles keep their addresses.
+ * Returns true if the widgets with this sheet only need to be drawn again: the sheet sets the same LVGL properties as
+ * before, and no value for the layout, the draw size or a layer is different. The result can be true although a list of
+ * tracks has new values, thus the caller also compares the design tokens. */
+bool emp_sheet_refill(emp_sheet_t *sheet);
 
 /* Returns the first sheet. The member next of each sheet gives the others. */
 emp_sheet_t *emp_sheet_first(void);
@@ -160,6 +162,9 @@ uint32_t emp_style_callback_count(lv_obj_t *widget);
 void *emp_style_callback_data(lv_obj_t *widget, uint32_t index, lv_event_cb_t function);
 
 bool emp_style_callback_exists(lv_obj_t *widget, lv_event_cb_t function);
+
+/* Returns true if a callback that is not from this module gets LV_EVENT_STYLE_CHANGED of the widget. */
+bool emp_style_callback_waits_for_style(lv_obj_t *widget);
 
 /* No callback waits any more. The widgets that still wait get none. */
 void emp_style_callbacks_stop(void);
@@ -194,6 +199,13 @@ emp_sheet_block_t *emp_sheet_find_block(const emp_sheet_t *sheet, lv_state_t sta
 /* Returns the states that change the layout or the draw size. LVGL does not always refresh the widget for them, thus it
  * needs lv_obj_refresh_style after a change of one of these states. */
 lv_state_t emp_sheet_refresh_states(const emp_sheet_t *sheet);
+
+/* Returns true if a widget only needs to be drawn again after the second style replaced the first one. */
+bool emp_style_has_equal_shape(const lv_style_t *first, const lv_style_t *second);
+
+/* Draws all windows again after a change of colors in the LVGL styles. LVGL calculates no layout and no text, which it does
+ * after lv_obj_report_style_change. A widget gets LV_EVENT_STYLE_CHANGED only if a callback of the app waits for it. */
+void emp_style_draw_all(void);
 
 /* --- Writers: each one writes the LVGL properties of its fields --- */
 
@@ -298,6 +310,9 @@ emp_result_t emp_layout_start(void);
 /* If the sheet can make the widget a grid, the function adds an event to it. After each layout, the event places the
  * children that have no cell. */
 emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet);
+
+/* Returns true for the function of this event. */
+bool emp_layout_is_watch(lv_event_cb_t function);
 
 /* If the sheet can blur the backdrop of the widget, the function adds an event to it. Before each blur, the event sets the
  * corner radius. */

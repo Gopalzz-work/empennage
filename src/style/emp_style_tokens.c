@@ -5,18 +5,36 @@
 #include <emp_internal/core.h>
 #include <emp_internal/log.h>
 
+#include <stddef.h>
 #include <string.h>
 
 static emp_tokens_t tokens;
 
+/* Compares all tokens that are not colors. */
+static bool have_equal_sizes(const emp_tokens_t *first, const emp_tokens_t *second)
+{
+    /* These members contain only float values, thus no bytes are between them. */
+    const size_t start = offsetof(emp_tokens_t, spacing);
+    const size_t size = offsetof(emp_tokens_t, shadow) + sizeof(first->shadow) - start;
+    return memcmp((const unsigned char *)first + start, (const unsigned char *)second + start, size) == 0 &&
+           strcmp(first->font.sans, second->font.sans) == 0 && strcmp(first->font.serif, second->font.serif) == 0 &&
+           strcmp(first->font.mono, second->font.mono) == 0;
+}
+
 emp_result_t emp_style_set_tokens(const emp_tokens_t *new_tokens)
 {
+    bool has_only_new_colors = have_equal_sizes(&tokens, new_tokens);
     tokens = *new_tokens;
     emp_transition_stop_all(); /* A transition goes to the old values. */
     for (emp_sheet_t *sheet = emp_sheet_first(); sheet != NULL; sheet = sheet->next) {
-        emp_sheet_fill(sheet);
+        /* The opacity of a color can change the draw size, for example that of a shadow. */
+        has_only_new_colors = emp_sheet_refill(sheet) && has_only_new_colors;
     }
-    lv_obj_report_style_change(NULL);
+    if (has_only_new_colors) {
+        emp_style_draw_all();
+    } else {
+        lv_obj_report_style_change(NULL);
+    }
     return EMP_OK;
 }
 

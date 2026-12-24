@@ -452,6 +452,11 @@ static bool has_grid(const emp_sheet_t *sheet)
     return found;
 }
 
+bool emp_layout_is_watch(lv_event_cb_t function)
+{
+    return function == watch_container;
+}
+
 emp_result_t emp_layout_watch(lv_obj_t *widget, const emp_sheet_t *sheet)
 {
     if (!has_grid(sheet) || emp_style_callback_exists(widget, watch_container)) {

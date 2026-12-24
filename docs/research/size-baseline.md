@@ -74,4 +74,4 @@ A profile with callgrind (Linux, software renderer, 864 labels) shows the cause.
 2. Each widget that marks its layout sends an event to the display (`lv_obj_mark_layout_as_dirty`). LVGL then goes through the callbacks of all labels.
 3. In the first frame, 21,479 such events used 35 percent of all instructions. The work grows with the square of the number of labels.
 
-A change from the light to the dark theme changes only colors. No text gets a new size, thus Empennage could draw the window again without this step.
+A change from the light to the dark theme changes only colors. No text gets a new size. Since #55, Empennage draws the window again without these steps. On the same computer, the change needed 3.6 ms in one run, and plain LVGL needed 125 ms. In a second run, other programs used the computer: 6.9 ms, and 182 ms for plain LVGL.
