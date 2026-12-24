@@ -164,6 +164,27 @@ ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wro
 - The sanitizer reports no false errors of SDL3, mimalloc or the system libraries, thus there is no list of ignored errors. If you must add one, give the reason for each line.
 - **Threads in a test:** use `src/platform/tests/test_thread.h` for a thread that runs during `emp_stop`. `emp_stop` also stops SDL3, and `SDL_WaitThread` then returns before the thread ends. Such a thread must not call SDL3.
 
+## Fuzz tests
+
+A fuzz test gives random input to a function that reads data from outside of the app. libFuzzer changes correct inputs and keeps each input that reaches new code. The address and undefined behavior sanitizers find wrong memory accesses. The fuzz tests need Clang on Linux:
+
+```sh
+cmake --preset linux-clang-fuzz -D EMP_FUZZ_SECONDS=60
+cmake --build --preset linux-clang-fuzz
+ctest --preset linux-clang-fuzz
+```
+
+| Test | Input |
+| --- | --- |
+| `fuzz_theme_file` | The text of a theme file. After an error, the theme must be the old one, and the error must have a place. |
+| `fuzz_utf8` | Text from the user, the clipboard or the app |
+| `fuzz_font` | A font file. The test corrects the checksums, because `emp_font_add` rejects a font with a wrong one. It then makes the images of some glyphs. |
+
+- **Repeat a failure:** libFuzzer writes the input to `build/linux-clang-fuzz/tests/fuzz/failures`. Run the program with this file, for example `fuzz_font failures/font-crash-<number>`. CI uploads the folder after a failure.
+- **After the correction,** add the input to a usual test of the module, for example `theme_file_damaged`.
+- To search for hours, run a program directly with `-max_total_time=0` and the folder `corpus/<name>`.
+- A new reader needs a new fuzz test in `tests/fuzz`.
+
 ## Golden images
 
 `emp_check_image("button_clicked")` compares the last frame with a golden image. The check fails if the golden image does not exist.

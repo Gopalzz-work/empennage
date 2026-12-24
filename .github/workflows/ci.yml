@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feat/empennage-1.0, "ticket/**"]
+    branches: [main, "ticket/**"]
   pull_request:
     branches: [main]
 
@@ -112,6 +112,24 @@ jobs:
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
       - run: cmake -P tools/code-rules/check.cmake
 
+  # docs/testing.md describes the fuzz tests.
+  fuzz:
+    name: Fuzz tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash .github/install-linux-packages.sh
+      - run: cmake --preset linux-clang-fuzz -D EMP_FUZZ_SECONDS=120
+      - run: cmake --build --preset linux-clang-fuzz
+      - run: ctest --preset linux-clang-fuzz
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failures
+          path: build/linux-clang-fuzz/tests/fuzz/failures/
+          if-no-files-found: ignore
+
   own-dependencies:
     name: App with its own LVGL and SDL3 (${{ matrix.os }})
     strategy:
@@ -135,9 +153,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello }
+          - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello, size: windows-msvc }
           - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
-          - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello }
+          - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello, size: linux-gcc }
           - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -158,6 +176,13 @@ jobs:
           -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
           ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
       - run: cmake --build build/example --config Release --parallel 4
+      # docs/build.md describes the limits.
+      - if: matrix.size
+        name: Size of the program
+        run: >
+          cmake -D NAME=${{ matrix.size }}
+          ${{ runner.os == 'Linux' && '-D STRIP=strip -D PROGRAM=build/example/hello' || '-D PROGRAM=build/example/Release/hello.exe' }}
+          -P tools/size/check.cmake
       # The app must run until the system asks it to end. Its exit code must then be 0.
       - if: runner.os == 'Linux'
         name: Run the app

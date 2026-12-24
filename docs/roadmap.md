@@ -34,16 +34,16 @@ CI checks the program size and the memory of the software renderer. A pull reque
 
 | Value | Today | 1.0 | 1.1 |
 | --- | --- | --- | --- |
-| `hello.exe`, Windows x64, Release | 4.47 MB | 3.0 MB | 2.4 MB |
+| `hello.exe`, Windows x64, Release | 2.69 MB (before phase 1: 4.47 MB) | 2.8 MB | 2.2 MB |
 | The same, software renderer only, no font | not measured | measured | 1.8 MB |
 | Private memory, software renderer | 8.4 MB | 8.5 MB | 7 MB |
-| Private memory, Vulkan renderer | 196 MB | the part of Empennage is known | set after 1.0 |
-| CPU for each frame, 1,153 widgets | 5.4 ms | 4 ms | 3.5 ms |
-| CPU for one theme change, 1,729 widgets | 132 ms | measured on the reference computer | 50 ms |
+| Private memory, Vulkan renderer | 84 MB, 16 MB of them from Empennage (before: 196 MB) | 84 MB | set after 1.0 |
+| CPU for each frame, 1,153 widgets | 3.3 ms to 5.4 ms, with much noise | 4 ms on the reference computer | 3.5 ms |
+| CPU for one theme change, 1,729 widgets | 119 ms to 132 ms | measured on the reference computer | 50 ms |
 | CPU time of an idle app | 0 ms | 0 ms | 0 ms |
 | Lines of the first example | 50 | 50 | 20 |
 
-The 1.0 size is proven: a trimmed build has 2.91 MB. The values for 1.1 are targets, not results.
+The values for 1.1 are targets, not results.
 
 ## Phase 1: release 1.0 as an honest, small baseline
 
@@ -52,22 +52,23 @@ The 1.0 size is proven: a trimmed build has 2.91 MB. The values for 1.1 are targ
 | # | Work | Size | Done when |
 | --- | --- | --- | --- |
 | 1.1 | Commit the open documents. Remove `feat/empennage-1.0` from `ci.yml` and `docs/build.md`. | S | `main` is clean and CI passes |
-| 1.2 | Remove unused code from the build: size flags, `SDL_RENDER=OFF`, a short FreeType module list, SDL3 without its jump table | M | The example has 3.0 MB or less, and all tests pass on both systems |
+| 1.2 | Remove unused code from the build: size flags, a short FreeType module list, SDL3 without its jump table. ADR-0007 has the details. | M | The example has 2.8 MB or less, and all tests pass on both systems |
 | 1.3 | A CI job that measures the program size and compares it with the budget | S | A test change of +100 KB makes the job fail |
 | 1.4 | Find the memory of the Vulkan driver and of Empennage. Use a program that only creates a device. | S | `docs/benchmark.md` gives both values |
-| 1.5 | #37: name the reference computer, then decrease "record the frame" | L | 4 ms or less, or an adjusted target |
+| 1.5 | #37: name the reference computer and measure on it without other programs | L | 4 ms or less, or an adjusted target |
 | 1.6 | API review before the freeze: names, zero defaults, how a descriptor can grow, which headers are public | M | `docs/versioning.md` declares the public API and the SemVer rules |
 | 1.7 | `SECURITY.md`, `CONTRIBUTING.md`, an SBOM for each release, and signed build provenance from GitHub | S | The release contains the files, and `gh attestation verify` passes |
 | 1.8 | Fuzz tests for the theme file reader, UTF-8 input and font files, with the sanitizers | M | CI runs each one for a fixed time without an error |
 | 1.9 | #39 Raspberry Pi and #40 pilot app | L | The acceptance criteria of the tickets |
 | 1.10 | #41 release 1.0 | S | The acceptance criteria of the ticket |
 
+**State on 2026-12-24:** 1.1 to 1.4 and 1.6 to 1.8 are complete (#48 to #54). 1.5, 1.9 and 1.10 need a person or a device.
+
 Do 1.2, 1.3 and 1.6 before the release. They change the build and the API, and a later change costs the users more.
 
 **Risks**
 
-- FreeType without the CFF module cannot open most `.otf` files. Keep a build option that adds it.
-- SDL3 without its render module: test Wayland, because `SDL_GetWindowSurface` can need it there.
+- SDL3 without its render module cannot show the software renderer on Wayland. Thus only the Windows build leaves it out.
 - SDL3 without its jump table: a user cannot replace SDL3 in a finished app. An app that needs this supplies its own SDL3 target.
 
 ## Phase 2: version 1.1, the lightest
@@ -80,7 +81,7 @@ Do 1.2, 1.3 and 1.6 before the release. They change the build and the API, and a
 | 2.2 | Build options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` to leave out one renderer | M | CI builds and tests each combination |
 | 2.3 | Font options: Inter with Latin only (318 KB, not 880 KB), full Inter, system font, or no font | M | Image tests pass for each option |
 | 2.4 | Replace the 288 KB static image table with memory that grows | S | The table is not in `.bss`, and a steady frame allocates nothing |
-| 2.5 | Faster theme change: update only styles that use a changed token | L | 50 ms or less for 1,729 widgets |
+| 2.5 | Faster theme change: if only colors change, draw the window again and do not measure the text. [size-baseline.md](research/size-baseline.md#why-a-theme-change-is-slow) has the cause. | L | 50 ms or less for 1,729 widgets |
 | 2.6 | Faster start: load Vulkan pipelines and glyphs only when the app needs them, and keep a pipeline cache | M | The time until the first image is not more than that of plain LVGL plus 10 percent |
 | 2.7 | Renderer selection for small apps, see decision 2 | M | A small app uses less than 20 MB of private memory by default |
 
@@ -163,6 +164,6 @@ Sizes: S is one module and one ticket. M is several modules or a new test method
 ## Open decisions for the maintainer
 
 1. **The claim.** Recommended: "the lightest complete desktop UI framework", after 2.1 confirms it.
-2. **The default renderer.** Today, `EMP_RENDERER_AUTO` selects Vulkan, and a window with one button uses 196 MB. Recommended: keep Vulkan as the default in 1.0, and document the software renderer for small apps. Decide again after 1.4.
+2. **The default renderer.** Today, `EMP_RENDERER_AUTO` selects Vulkan, and a window with one button uses 84 MB, not 8 MB. Recommended: keep Vulkan as the default in 1.0. `docs/benchmark.md` shows the difference to an app developer.
 3. **The scope of #1.** The spec excludes text shaping, IME, screen readers, charts, gauges and web. Phases 3 to 5 add them after 1.0. Recommended: keep the 1.0 scope, and write a new spec for each later phase.
-4. **SDL3 without its jump table.** SDL3 recommends to keep it. Recommended: remove it, because it saves 0.55 MB and an app can supply its own SDL3.
+4. **SDL3 without its jump table.** SDL3 recommends to keep it. Phase 1 removes it. If you do not agree, delete one line in `cmake/EmpDependencies.cmake`. The program is then approximately 0.5 MB larger.

@@ -1,6 +1,6 @@
 # Size and speed baseline
 
-Date: 2026-12-24. Commit: `4b81f14`.
+Date: 2026-12-24. Commit: `4b81f14`, before the changes of phase 1 of the road map.
 Question: What does Empennage cost today, and what causes the cost?
 
 All values come from one Windows computer: Intel Core i9-10850K, AMD Radeon PRO W6800, Windows build 26300, MSVC 19.52, Release. Other programs ran at the same time. Linux, NVIDIA and Intel GPUs are not measured.
@@ -18,6 +18,7 @@ The program is `examples/fetch_content`, a window with one button. It links the 
 | No font in the program | approximately 2.0 MB | Calculated, not built |
 
 - MB in this table is 1,000,000 bytes. In all other tables, KB is 1,024 bytes and MB is 1,048,576 bytes.
+- These were experiments. The final build keeps the OpenType fonts (`.otf`) and has 2.69 MB. ADR-0007 describes it.
 - The 2.91 MB program started, opened its window and stopped with exit code 0, with both renderers. The tests of the repo did not run with this build.
 - Link-time code generation (`/GL /LTCG`) gave 3.56 MB, thus more than the same build without it (3.46 MB).
 
@@ -47,22 +48,30 @@ The same program, 4 seconds after its window opened:
 | CPU time to start | 188 ms to 547 ms | 47 ms to 63 ms |
 | CPU time in 5 s to 10 s without input | 0 ms (the clock has steps of approximately 16 ms) | 0 ms |
 
-**Not known:** how much of the Vulkan memory belongs to the GPU driver, and how much to Empennage. A program that only creates a Vulkan device must give this value.
+**Cause of the Vulkan value:** Empennage reserved two memory blocks of 64 MB for this window. With blocks that start with 4 MB, the same window uses 84 MB, and 16 MB of them are blocks of Empennage. `docs/benchmark.md` has the values of each step.
 
 ## Speed
 
-`empennage_benchmark --runs 3`, 1,153 visible widgets, 1920 x 1080, Vulkan, vertical sync off. The values are medians.
+`empennage_benchmark`, 1,153 visible widgets, 1920 x 1080, Vulkan, vertical sync off. The values are medians of the CPU time in ms. Two measurements on the same day, on the same computer:
 
-| Case | Empennage | Plain LVGL | Target in #1 |
-| --- | --- | --- | --- |
-| CPU for each frame, all widgets drawn again | 5.37 ms | 3.36 ms | 4 ms or less |
-| CPU for each frame, scroll | 5.32 ms | 3.49 ms | 4 ms or less |
-| CPU for each frame, 64 state changes | 5.39 ms | 5.12 ms | 4 ms or less |
-| CPU for one theme change | 132 ms | 133 ms | none |
-| GPU for each frame | 1.4 ms to 1.5 ms | 1.4 ms to 1.5 ms | none |
-| Until the first image | 831 ms | 380 ms | none |
-| Create 1000 buttons | 87 ms | 74 ms | none |
+| Case | Empennage, 3 runs | LVGL, 3 runs | Empennage, 5 runs | LVGL, 5 runs | Target in #1 |
+| --- | --- | --- | --- | --- | --- |
+| All widgets drawn again | 5.37 | 3.36 | 3.52 | 3.88 | 4 or less |
+| Scroll | 5.32 | 3.49 | 3.28 | 3.39 | 4 or less |
+| 64 state changes | 5.39 | 5.12 | 5.19 | 3.84 | 4 or less |
+| One theme change | 132 | 133 | 119 | 123 | none |
+| Until the first image | 831 | 380 | 405 | 363 | none |
 
-- Empennage gives 170 frames per second or more in the first two cases, thus it meets the target of 60. It does not meet the target of 4 ms in this measurement.
-- More than 90 percent of the difference to plain LVGL is in "record the frame" (4.95 ms and 3.03 ms).
-- The noise is high: 13 percent and 26 percent in the first case, and 66 percent for the first image. Repeat the measurement on the reference computer of #37 before you use these values for a decision.
+- Other programs used the CPU during both measurements, and the noise was up to 90 percent. Thus these values cannot prove a difference between Empennage and plain LVGL. The first measurement alone showed a large difference, and the second one did not.
+- #37 needs a quiet reference computer.
+- The GPU needs 1.4 ms to 1.6 ms for each frame.
+
+### Why a theme change is slow
+
+A profile with callgrind (Linux, software renderer, 864 labels) shows the cause. It is in LVGL 9.6.1, and plain LVGL has the same delay:
+
+1. Each label that must measure its text adds one callback to the display (`lv_label_mark_need_refr_text`).
+2. Each widget that marks its layout sends an event to the display (`lv_obj_mark_layout_as_dirty`). LVGL then goes through the callbacks of all labels.
+3. In the first frame, 21,479 such events used 35 percent of all instructions. The work grows with the square of the number of labels.
+
+A change from the light to the dark theme changes only colors. No text gets a new size, thus Empennage could draw the window again without this step.

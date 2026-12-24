@@ -17,7 +17,6 @@
 
 1. Try the gallery by hand on Windows, with mouse, keyboard and F12.
 2. Work on the tickets for a person: #37 (performance target), #39 (Raspberry Pi), #40 (pilot app), then #41 (release 1.0).
-3. Remove `feat/empennage-1.0` from `.github/workflows/ci.yml` and `docs/build.md`. The branch does not exist any more.
 
 ## Gotchas
 

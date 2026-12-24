@@ -124,6 +124,23 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "EMP_SANITIZE": "thread"
       }
+    },
+    {
+      "name": "linux-clang-fuzz",
+      "displayName": "Linux, Clang, fuzz tests",
+      "inherits": "linux",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_FLAGS_DEBUG": "-g -O1",
+        "EMP_SANITIZE": "address,undefined",
+        "EMP_BUILD_FUZZERS": true,
+        "EMP_BUILD_TESTS": false,
+        "EMP_BUILD_EXAMPLES": false,
+        "EMP_BUILD_BENCHMARKS": false,
+        "EMP_BUILD_DEVTOOLS": false
+      }
     }
   ],
   "buildPresets": [
@@ -177,6 +194,11 @@
     {
       "name": "linux-clang-tsan",
       "configurePreset": "linux-clang-tsan",
+      "jobs": 6
+    },
+    {
+      "name": "linux-clang-fuzz",
+      "configurePreset": "linux-clang-fuzz",
       "jobs": 6
     }
   ],
@@ -281,6 +303,17 @@
       },
       "execution": {
         "noTestsAction": "error"
+      }
+    },
+    {
+      "name": "linux-clang-fuzz",
+      "configurePreset": "linux-clang-fuzz",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "jobs": 3
       }
     }
   ]
