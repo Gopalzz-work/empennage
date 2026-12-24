@@ -1,0 +1,13 @@
+# Memory that libraries of the system do not release when SDL3 closes them. The leak check of the address sanitizer
+# ignores it. Each line names the SDL3 function that calls the library.
+
+# libX11 keeps the tables of its input method, its locales and its resource names.
+leak:X11_InitIM
+leak:X11_GetGlobalContentScale
+
+# libX11 loses a small block for each connection if it reads X resources from a file. The mouse cursors are the first ones
+# that ask for a resource.
+leak:X11_CreateSystemCursor
+
+# Mesa keeps data for each OpenGL context. SDL3 shows the image of a Wayland window with OpenGL.
+leak:GL_RunCommandQueue

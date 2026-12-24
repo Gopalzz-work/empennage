@@ -1,0 +1,196 @@
+# Build
+
+Empennage needs CMake 3.28 or later, a C11 compiler and a C++ compiler. The C++ compiler is necessary because the LVGL build files enable C++. Empennage has no C++ code, and an app can use C only.
+
+On Ubuntu, `.github/install-linux-packages.sh` installs the packages that SDL3 needs.
+
+## Build and test this repo
+
+```sh
+cmake --preset linux-gcc-debug
+cmake --build --preset linux-gcc-debug
+ctest --preset linux-gcc-debug
+```
+
+The result is in `build/<configure preset>`.
+
+| Configure preset | Use |
+| --- | --- |
+| `windows-msvc` | Visual Studio 2022 or later. Its build and test presets are `windows-msvc-debug` and `windows-msvc-release`. A developer command prompt is not necessary. |
+| `windows-gcc-debug`, `windows-clang-debug` | MinGW-w64 compilers and Ninja in `PATH` |
+| `linux-gcc-debug`, `linux-clang-debug`, `linux-gcc-release` | Ninja |
+| `linux-gcc-asan`, `linux-clang-asan` | Address and undefined behavior sanitizers |
+| `linux-clang-tsan` | Thread sanitizer |
+
+- To run the tests of one module, use `ctest --preset <preset> -L <module>`.
+- To use a different build folder, use `cmake --preset <preset> -B <folder>`, then `cmake --build <folder>` and `ctest --test-dir <folder>`.
+- Do not put the source folder or the build folder below `AppData` on Windows if you use a Visual Studio preset. MSBuild does not track files there. It then does not build again after a change in a header or a library.
+- With MSVC, the target `empennage::empennage` turns off the incremental link (`/INCREMENTAL:NO`) of each program that uses it, thus also of an app. With an incremental link, `link.exe` keeps old data of the library and sometimes stops with `LNK1235` or `LNK1236`. "Edit and Continue" of Visual Studio needs the incremental link, thus it does not work.
+- The first configure step examines the system for SDL3. With MinGW it can take more than 5 minutes. Keep the build folder.
+
+## Check the code rules
+
+Run this command before you push. It checks all rules that a tool can detect, on Windows and Linux:
+
+```sh
+cmake -P tools/code-rules/check.cmake
+```
+
+- It needs Clang, `clang-tidy` 19 or later and Ninja in `PATH`. On Ubuntu, install `clang`, `clang-tidy` and `ninja-build`. On Ubuntu 24.04, install `clang-19` and `clang-tidy-19`, and put `/usr/lib/llvm-19/bin` first in `PATH`. On Windows, install LLVM and Ninja, or use the MinGW-w64 packages.
+- It uses `EMP_DEPS_DIR` from the environment at its first run. The dependencies supply only headers, thus it does not build them.
+- It checks only changed files again. The result is in `build/code-rules`.
+
+`docs/code-rules.md` lists the rules and describes how to obey them.
+
+## Change a shader
+
+The shaders are in `src/<module>/shaders`. Their compiled form is C data in `src/<module>/shaders/generated`, which is a part of the repo. Thus a build needs no shader compiler. After a change in a shader, run this command and commit the shader together with its C data:
+
+```sh
+cmake -P tools/shaders/compile.cmake
+```
+
+- It needs `glslc` from the Vulkan SDK 1.4.370.0. A different version gives different C data, thus the script accepts only this one. It looks in `PATH` and in the folder of the `VULKAN_SDK` variable. For a different place, add `-D GLSLC=<path>` before `-P`.
+- A CI job compiles the shaders again and fails if the C data is different. `-D CHECK=ON` before `-P` does the same check.
+- A new shader needs no entry in a list. `box.vert` gives the file `box_vert.h` with the array `box_vert`.
+- A shader that only a test uses is in `src/<module>/tests/shaders`.
+
+## Build options
+
+| Option | Meaning |
+| --- | --- |
+| `EMP_BUILD_TESTS` | Build the testkit and the tests |
+| `EMP_BUILD_EXAMPLES` | Build the examples |
+| `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
+| `EMP_BUILD_DEVTOOLS` | Build the devtools module |
+| `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
+| `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
+| `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
+| `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
+
+The first five options are on in this repo and off when an app adds Empennage.
+
+The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
+
+## Dependencies
+
+`cmake/EmpPins.cmake` names the commit of each dependency. CMake downloads that commit from GitHub.
+
+### Local copies
+
+To build without a download, make a folder with these subfolders: `lvgl`, `sdl3`, `freetype`, `mimalloc` and `vulkan_headers`. Then set the environment variable `EMP_DEPS_DIR` or the CMake option with the same name:
+
+```sh
+cmake --preset linux-gcc-debug -D EMP_DEPS_DIR=/path/to/deps
+```
+
+- CMake keeps the value in the build folder. A later change of the environment variable has no effect there.
+- Many build folders can use the same copies, because a build does not write to them.
+- CMake shows a warning if a copy is a git checkout of a different commit.
+
+To replace one dependency only, use `FETCHCONTENT_SOURCE_DIR_<NAME>`. The names are `LVGL`, `SDL3`, `FREETYPE`, `MIMALLOC` and `VULKAN_HEADERS`. This value has priority over `EMP_DEPS_DIR`. The CI job for the newest LVGL code uses it.
+
+## Use Empennage in an app
+
+An app adds the source code of Empennage as a folder, or CMake downloads it with FetchContent. The [README](../README.md#add-empennage-to-an-app) shows FetchContent. This is the way with a folder:
+
+<!-- code: part of examples/subdirectory/CMakeLists.txt -->
+```cmake
+# In your app, this can be a git submodule, for example third_party/empennage.
+set(EMPENNAGE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../.." CACHE PATH "Folder with the source code of Empennage")
+add_subdirectory("${EMPENNAGE_DIR}" empennage)
+
+add_executable(counter main.c)
+set_target_properties(counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_link_libraries(counter PRIVATE empennage::empennage)
+```
+
+The folders `examples/fetch_content` and `examples/subdirectory` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
+
+```sh
+cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
+```
+
+The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
+
+### Supply your own LVGL or SDL3
+
+Empennage does not add a dependency if its target exists. Make the target before you add Empennage:
+
+| Dependency | Target |
+| --- | --- |
+| LVGL | `lvgl::lvgl` or `lvgl` |
+| SDL3 | `SDL3::SDL3` |
+| FreeType | `Freetype::Freetype` or `freetype` |
+| mimalloc | `mimalloc-static` |
+| Vulkan headers | `Vulkan::Headers` |
+
+Without the build option `FT_CONFIG_OPTION_SUBPIXEL_RENDERING`, your FreeType makes subpixel text with small errors. `docs/fonts.md` describes them.
+
+Your LVGL must obey these rules:
+
+- It is version 9.6.1 or later.
+- It is a static library.
+- Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
+- Its `lv_conf.h` sets `LV_DRAW_LAYER_SIMPLE_BUF_SIZE` to `(128 * 1024 * 1024)`. An app with a smaller value works, but a large widget with `opacity` is slow: LVGL draws the widget in many strips. A widget with 1920 x 1080 pixels has 360 strips with the default value of LVGL. The value must be 4 bytes or more for each pixel in the width of the largest window.
+
+`tests/consumer` is a full example, and CI builds it.
+
+## Memory
+
+LVGL and Empennage allocate through mimalloc. The `malloc` of the app does not change. Code in a module uses `emp_internal/memory.h` of the core module, not `malloc`.
+
+## Modules
+
+Each module has one folder in `src/`. The folder `src/start` puts the modules together. `docs/modules.md` describes the interfaces between the modules.
+
+| Path in `src/<module>/` | Content |
+| --- | --- |
+| `CMakeLists.txt` | The build list |
+| `include/empennage/` | Public headers. An app includes them as `<empennage/<name>.h>`. |
+| `internal/emp_internal/` | Headers for other modules. A module includes them as `<emp_internal/<name>.h>`. |
+| Other files | Sources and private headers. Other modules cannot see them. |
+| `tests/CMakeLists.txt` | The test list |
+
+The build list names the sources, the modules whose headers the module can include, and the dependencies that it can call:
+
+```cmake
+emp_add_module(gpu
+  SOURCES
+    emp_gpu_device.c
+  DEPENDS core platform
+  LIBRARIES Vulkan::Headers)
+```
+
+A module that does not list SDL3 or the Vulkan headers cannot include them. A module without sources is permitted.
+
+The test list has one entry for each test program. The program passes if `main` returns 0. `empennage/testkit.h` has the check functions. `docs/testing.md` describes how to write a test and how to update golden images.
+
+```cmake
+emp_add_test(gpu_memory
+  MODULE gpu
+  SOURCES test_memory.c
+  INTERNALS gpu)
+```
+
+A test that opens a window of the system also has the word `WINDOW`. `docs/testing.md` describes these tests.
+
+`INTERNALS` gives the test the internal headers of a module. Use it only for the exceptions to the main test seam in the spec, and for the core module.
+
+If a test calls `emp_check_skip`, its exit code is 77 and CTest shows it as skipped.
+
+Another entry proves that the compiler rejects wrong code. The source has the comment `/* expect an error */` on the wrong line, and all other lines are correct:
+
+```cmake
+emp_add_compile_error_test(style_color_in_number
+  MODULE style
+  SOURCE compile_error/color_in_number.c)
+```
+
+Tests of the build are in `tests/`, examples are in `examples/`, and the benchmark is in `benchmarks/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
+
+`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes to `feat/empennage-1.0` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.

@@ -1,0 +1,11 @@
+# Build folders
+/build/
+/out/
+/.cache/
+/CMakeUserPresets.json
+
+# Results of the benchmark. They belong to one computer.
+/benchmark-results/
+
+# Claude Code personal settings of this project
+.claude/settings.local.json

@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [feat/empennage-1.0, "ticket/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.preset }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # windows-2022 has Visual Studio 2022, the oldest version that Empennage supports.
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-debug }
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
+          - { os: ubuntu-24.04, configure: linux-clang-asan, preset: linux-clang-asan }
+          # The thread sanitizer runs only the tests that use more than one thread.
+          - os: ubuntu-24.04
+            configure: linux-clang-tsan
+            preset: linux-clang-tsan
+            tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|core_ui_thread|theme_file_threads|devtools_theme_watch$"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      - run: cmake --preset ${{ matrix.configure }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      # docs/testing.md describes the monitor of each system.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
+      # docs/testing.md describes the images.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-images-${{ matrix.preset }}
+          path: build/*/test-images/
+          if-no-files-found: ignore
+
+  # Ubuntu 26.04 has newer versions of the driver and the validation layers than Ubuntu 24.04.
+  vulkan:
+    name: Vulkan with the Mesa software driver
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      # Without this value, Vulkan loads all drivers of Mesa. The drivers for other GPUs have small memory leaks.
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+      # The leak check finds the owner of a memory block only if its library stays in memory.
+      VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash .github/install-linux-packages.sh
+      - run: sudo apt-get install --yes --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      # No other job runs the Vulkan code, thus this one also has the sanitizers.
+      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON
+      - run: cmake --build --preset linux-gcc-asan
+      # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
+      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-asan -L vulkan
+      - name: Device report
+        run: ctest --preset linux-gcc-asan -R gpu_device_report -V
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-images-vulkan
+          path: build/*/test-images/
+          if-no-files-found: ignore
+
+  shaders:
+    name: Shaders are equal to their C data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Vulkan SDK is a download of 400 MB. The cache contains only glslc.
+      - id: glslc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/glslc
+          key: glslc-${{ hashFiles('.github/install-glslc.sh') }}
+      - if: steps.glslc.outputs.cache-hit != 'true'
+        run: bash .github/install-glslc.sh build/glslc
+      - run: cmake -D CHECK=ON -D GLSLC=build/glslc/glslc -P tools/shaders/compile.cmake
+
+  code-rules:
+    name: Code rules (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each system checks its own platform code.
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends clang-19 clang-tidy-19 ninja-build
+          # The default clang-tidy of Ubuntu 24.04 is too old.
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+      - run: cmake -P tools/code-rules/check.cmake
+
+  own-dependencies:
+    name: App with its own LVGL and SDL3 (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      - run: cmake -S tests/consumer -B build/consumer
+      - run: cmake --build build/consumer --config Debug --parallel 4
+      - run: ctest --test-dir build/consumer -C Debug --output-on-failure --no-tests=error
+
+  # Each example is a project of its own. It uses the code of this commit and not the code of the main branch.
+  examples:
+    name: Example ${{ matrix.example }} (${{ matrix.os }}, ${{ matrix.compiler }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello }
+          - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
+          - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello }
+          - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      # An app needs no shader tools. If a new image has one of them, this job proves nothing.
+      - name: No shader tools
+        shell: bash
+        run: |
+          test -z "${VULKAN_SDK:-}"
+          for tool in glslc glslang glslangValidator spirv-as spirv-opt dxc slangc; do
+            if command -v "$tool"; then echo "This computer has $tool."; exit 1; fi
+          done
+      - run: >
+          cmake -S examples/${{ matrix.example }} -B build/example -D CMAKE_BUILD_TYPE=Release
+          -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
+          ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
+      - run: cmake --build build/example --config Release --parallel 4
+      # The app must run until the system asks it to end. Its exit code must then be 0.
+      - if: runner.os == 'Linux'
+        name: Run the app
+        run: xvfb-run --auto-servernum bash .github/run-example.sh build/example/${{ matrix.app }}
+      - if: runner.os == 'Windows'
+        name: Run the app
+        shell: pwsh
+        run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
+
+  # LVGL changed parts that Empennage uses, mostly in src/draw/emp_draw_unit.c and src/draw/emp_draw_image_source.c. This job
+  # can have errors only in the files that docs/modules.md names.
+  newest-lvgl:
+    name: Newest LVGL code (does not block a merge)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lvgl/lvgl
+          ref: master
+          path: build/newest-lvgl
+      - run: git -C build/newest-lvgl log -1 --format='LVGL %H %cs'
+      - run: bash .github/install-linux-packages.sh
+      - run: cmake --preset linux-gcc-debug -D FETCHCONTENT_SOURCE_DIR_LVGL=${{ github.workspace }}/build/newest-lvgl
+      - run: cmake --build --preset linux-gcc-debug
+      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-debug

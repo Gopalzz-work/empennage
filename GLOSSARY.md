@@ -40,6 +40,22 @@ _Avoid_: Normal frame, idle frame
 A named set of appearance and layout values that an app applies to a widget. It can contain different values for each state.
 _Avoid_: Class, utility list
 
+**Block**:
+The part of a style that applies in one state or from one window width.
+_Avoid_: Variant, modifier
+
+**Step**:
+The unit of spacing in a style. One step is 4 logical pixels.
+_Avoid_: Unit, rem
+
+**Logical pixel**:
+The unit of length that stays the same at each display scale.
+_Avoid_: Point, dp
+
+**Windowless app**:
+An app that draws into an image and gets its input from a test.
+_Avoid_: Headless app, mock
+
 **Subpixel text**:
 Text that uses the red, green and blue parts of each pixel to look sharper.
 _Avoid_: ClearType (a Microsoft name), LCD text

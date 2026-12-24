@@ -1,0 +1,34 @@
+# Only the testkit uses these sources. An app does not get them.
+set(test_sources "")
+if(EMP_BUILD_TESTS)
+  set(test_sources emp_png_file.c)
+endif()
+
+# Only the devtools use these sources.
+set(devtools_sources "")
+if(EMP_BUILD_DEVTOOLS)
+  set(devtools_sources emp_file.c)
+endif()
+
+emp_add_module(platform
+  SOURCES
+    emp_clipboard.c
+    emp_focus.c
+    emp_input.c
+    emp_motion_setting.c
+    emp_platform.c
+    emp_post.c
+    emp_sdl_clipboard.c
+    emp_sdl_drag.c
+    emp_sdl_monitor.c
+    emp_sdl_pixel_order.c
+    emp_sdl_window.c
+    emp_software_driver.c
+    emp_utf8.c
+    emp_vulkan_surface.c
+    emp_window.c
+    emp_windowless.c
+    ${test_sources}
+    ${devtools_sources}
+  DEPENDS core
+  LIBRARIES lvgl::lvgl SDL3::SDL3)

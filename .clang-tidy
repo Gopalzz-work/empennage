@@ -1,0 +1,16 @@
+# The checks of tools/code-rules. An editor with clangd also shows them. docs/code-rules.md gives the reasons.
+Checks: >
+  -*,
+  clang-diagnostic-*,
+  bugprone-unused-return-value,
+  readability-function-size,
+  clang-analyzer-*,
+  -clang-analyzer-optin.*,
+  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
+WarningsAsErrors: '*'
+CheckOptions:
+  # All functions, not only the list of the check.
+  bugprone-unused-return-value.CheckedFunctions: '.*'
+  bugprone-unused-return-value.AllowCastToVoid: true
+  # The check counts the line ends between the two braces. The value 59 permits 60 lines.
+  readability-function-size.LineThreshold: 59
