@@ -157,3 +157,12 @@ The inspector shows the result of these rules for each value of a widget. See `d
 - The order of the blocks is base, `sm`, `md`, `lg`, `hover`, `focus`, `pressed`, `disabled`. It comes before the order of the styles: the `hover` block of an earlier style is stronger than the base block of a later style.
 - LVGL compares the state before the source of a value. Thus a value of the LVGL theme for a state, such as its outline for the keyboard focus, can be stronger than a base value of Empennage. Set the field in the block of that state also, or call `lv_obj_remove_style_all` before the first style. For the same reason, a local style without a state is weaker than a style that has a block for the active state and sets the same field in any block. Exceptions are the tracks and the cell position of a grid: `lv_obj_set_grid_dsc_array` and the position of `lv_obj_set_grid_cell` are always stronger.
 - The children inherit each text field separately. A child can set only `weight` and inherit `text_size`. If the app moves a widget with `lv_obj_set_parent`, the widget and its children keep the old inherited font, line height and letter space until the next style change or display change.
+
+## Change a style in an event
+
+A callback of a widget can apply and remove styles of this widget, and it can then delete the widget. Two cases are not safe with LVGL 9.6.1, because LVGL then reads released memory:
+
+- In one event, the app applies the first style of the widget, calls `lv_anim_delete(widget, NULL)` and deletes the widget.
+- In one event, the app itself adds a callback to the widget with `lv_obj_add_event_cb` and deletes the widget.
+
+If you call `lv_obj_update_layout` in the event in which a widget becomes a grid, its children have no cells yet. They have them in the next frame.

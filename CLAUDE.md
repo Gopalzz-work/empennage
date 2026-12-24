@@ -12,6 +12,10 @@ License: MIT. Copyright (c) 2026 Gopalzz.
 
 `docs/modules.md` describes the interfaces between the modules, the start order and the files of each ticket. Read it before you change a header.
 
+## State of the work
+
+`docs/HANDOFF.md` has the last state, the next steps and what nobody has tested. `CHANGELOG.md` lists the changes for the next release.
+
 ## Agent skills
 
 ### Issue tracker
