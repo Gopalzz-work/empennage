@@ -64,13 +64,14 @@ cmake -P tools/shaders/compile.cmake
 | `EMP_BUILD_EXAMPLES` | Build the examples |
 | `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
+| `EMP_BUILD_MCP` | Build the MCP server for coding agents. It needs `EMP_BUILD_DEVTOOLS`. |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
 | `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
 | `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
 
-The first five options are on in this repo and off when an app adds Empennage.
+The first six options are on in this repo and off when an app adds Empennage.
 
 The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
 

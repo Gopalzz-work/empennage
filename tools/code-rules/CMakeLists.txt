@@ -49,6 +49,7 @@ set(EMP_BUILD_TESTS ON)
 set(EMP_BUILD_EXAMPLES ON)
 set(EMP_BUILD_BENCHMARKS ON)
 set(EMP_BUILD_DEVTOOLS ON)
+set(EMP_BUILD_MCP ON)
 set(EMP_WARNINGS_AS_ERRORS ON)
 add_subdirectory(${emp_root} empennage)
 

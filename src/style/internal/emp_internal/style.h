@@ -96,4 +96,31 @@ emp_result_t emp_style_describe(const lv_obj_t *widget, lv_part_t part, emp_styl
  * without a name has the text "(no name)". count receives 0 if the part has no style of Empennage. */
 emp_result_t emp_style_names(const lv_obj_t *widget, lv_part_t part, const char *names[EMP_STYLES_MAX], size_t *count);
 
+
+/* --- For the MCP server. The functions below are in the library only if EMP_BUILD_DEVTOOLS is on. --- */
+
+/* One value of a style as an agent writes it: a number, or a text in the form of C, for example "EMP_FULL",
+ * "EMP_FRACTION(1, 2)", "EMP_RGB(0x2B7FFF)" or "EMP_SIDE_TOP | EMP_SIDE_LEFT". */
+typedef struct emp_style_input {
+    const char *text; /* NULL: number is the value */
+    double number;
+} emp_style_input_t;
+
+/* Sets one field of a style.
+ * - block is the name of a block, for example "hover". NULL is the base block.
+ * - field is the name of the field, for example "pad". "bg.opacity" and "bg.mix" set a member of a color.
+ * - index is the place in col_tracks and row_tracks, and 0 for all other fields.
+ * Returns EMP_ERROR_INVALID_ARGUMENT if a name or the value is wrong. error then contains a sentence that names it. */
+emp_result_t emp_style_read_field(emp_style_t *style, const char *block, const char *field, size_t index,
+                                  emp_style_input_t input, char *error, size_t error_size);
+
+/* Returns true if the widget has a style with equal values. emp_style_remove would then remove it. */
+bool emp_style_has(lv_obj_t *widget, const emp_style_t *style);
+
+/* Writes the name of a token of tokens.h, for example "EMP_RADIUS_MD". token is the number in the struct. */
+bool emp_token_name(uint32_t token, char *text, size_t size);
+
+/* Writes the name of a color without its opacity and its mix, for example "EMP_PRIMARY". */
+void emp_color_name(emp_color_t color, char *text, size_t size);
+
 #endif

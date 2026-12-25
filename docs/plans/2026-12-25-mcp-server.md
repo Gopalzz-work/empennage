@@ -55,6 +55,12 @@ On the socket, each message is one line of JSON.
 
 ## Part A: the tools
 
+**State on 2026-12-25:** complete. Three points are different from the text below:
+
+- `mcp.h` with `emp_mcp_start` comes in part B, because it has no use without the connection.
+- `tests/consumer` has no new test. The test `no_devtools` now also looks for the MCP server.
+- The preview can also set `bg.opacity` and `bg.mix`, as in C.
+
 ### Task 1: JSON in the core module
 - **Test first:** `core_json_write`: control characters, quotation marks, invalid UTF-8, a full buffer. The reader reads each output. `fuzz_json` is new. The move of the reader has no new test, because the theme tests protect it.
 - **Done when:** `ctest -R core_json_write` and `ctest -L theme` pass, and `fuzz_json` runs 60 seconds without an error.

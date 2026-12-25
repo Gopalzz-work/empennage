@@ -461,6 +461,22 @@ emp_result_t emp_style_apply_list(lv_obj_t *widget, const emp_style_t *const *st
     return apply_to_part(widget, LV_PART_MAIN, styles, count);
 }
 
+bool emp_style_has(lv_obj_t *widget, const emp_style_t *style)
+{
+    emp_style_t copy;
+    emp_style_copy(&copy, style);
+    for (uint32_t i = 0; i < emp_style_callback_count(widget); i++) {
+        const styled_part_t *styled = get_part_at(widget, i);
+        const size_t count = styled != NULL ? styled->sheet->key.style_count : 0U;
+        for (size_t j = 0; j < count; j++) {
+            if (emp_shared_style_has_values(styled->sheet->key.styles[j], &copy)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /* Removes the style from one part. Returns EMP_ERROR_INVALID_ARGUMENT if the part does not have it. */
 static emp_result_t remove_from_part(lv_obj_t *widget, styled_part_t *styled, const emp_style_t *copy)
 {

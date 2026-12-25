@@ -1,6 +1,6 @@
-# Only the testkit uses these sources. An app does not get them.
+# Only the testkit and the MCP server use these sources. An app does not get them.
 set(test_sources "")
-if(EMP_BUILD_TESTS)
+if(EMP_BUILD_TESTS OR EMP_BUILD_MCP)
   set(test_sources emp_png_file.c)
 endif()
 
