@@ -120,6 +120,19 @@ function(emp_use_vulkan_spy name)
   endif()
 endfunction()
 
+# Gives a test its own folder for the sockets of the MCP server, thus it does not see the apps of the user or of a different test.
+# The path of a socket has 107 bytes or fewer, and the build folder can be longer on Linux.
+function(emp_use_socket_folder name)
+  if(WIN32)
+    set(folder "${PROJECT_BINARY_DIR}/${name}")
+  else()
+    string(SHA1 hash "${PROJECT_BINARY_DIR}")
+    string(SUBSTRING "${hash}" 0 8 hash)
+    set(folder "/tmp/${name}-${hash}")
+  endif()
+  set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "EMP_MCP_FOLDER=${folder}")
+endfunction()
+
 # emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)
 # The test passes if the compiler reports the line with the comment "expect an error". A warning is an error here.
 # The program must be correct in all other lines.

@@ -23,6 +23,16 @@ emp_add_test(platform_stop_in_callback
   INTERNALS platform)
 emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c INTERNALS core platform LIBRARIES SDL3::SDL3)
 
+# The MCP server uses these sockets.
+if(EMP_BUILD_MCP)
+  emp_add_test(platform_local_socket
+    MODULE platform
+    SOURCES test_local_socket.c test_thread.c
+    INTERNALS core platform
+    LIBRARIES SDL3::SDL3)
+  emp_use_socket_folder(platform_local_socket)
+endif()
+
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
 emp_add_test(platform_held_input MODULE platform SOURCES test_held_input.c INTERNALS platform)
 emp_add_test(platform_windows MODULE platform SOURCES test_windows.c INTERNALS platform)

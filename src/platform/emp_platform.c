@@ -15,6 +15,7 @@ enum { DISPLAYS_MAX = 1000 /* more than each app needs */ };
 static const emp_render_driver_t *render_driver;
 static const emp_window_system_t *window_system;
 static emp_subpixel_t subpixel_text; /* the value of emp_config_t */
+static void (*stop_hook)(void); /* emp_platform_on_stop */
 static bool windowless_requested;
 static bool runs;           /* emp_run runs now. */
 static bool quit_requested; /* The app called emp_quit. */
@@ -61,6 +62,9 @@ void emp_platform_close_windows(void)
 {
     emp_windows_begin_callbacks(); /* A handler can close a window. */
     emp_messages_finish();
+    if (stop_hook != NULL) {
+        stop_hook();
+    }
     emp_windows_end_callbacks();
     emp_windows_close_all();
     /* Each round deletes one display. A callback can make new ones. LVGL deletes the rest at its stop. */
@@ -78,8 +82,18 @@ void emp_platform_stop(void)
     emp_platform_set_renderer_fallback(NULL);
     emp_platform_set_input_filter(NULL);
     emp_platform_on_end_callbacks(NULL);
+    stop_hook = NULL;
     window_system->stop();
     window_system = NULL;
+}
+
+bool emp_platform_on_stop(void (*hook)(void))
+{
+    if (!emp_messages_open()) {
+        return false;
+    }
+    stop_hook = hook;
+    return true;
 }
 
 bool emp_platform_stop_later(void (*stop)(void))
