@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #endif
 
+#include "socket_folder.h"
 #include "test_thread.h"
 
 #include <emp_internal/local_socket.h>
@@ -219,11 +220,20 @@ static void check_folder(const char *folder)
     emp_check(SDL_SetEnvironmentVariable(environment, "EMP_MCP_FOLDER", path, true), "the folder changes");
     emp_check(emp_local_server_open(&server) == EMP_ERROR_LIMIT_REACHED, "a path that is too long is an error");
 #if !defined(_WIN32)
-    (void)snprintf(path, sizeof(path), "%s/open", folder);
-    emp_check(mkdir(path, S_IRWXU) == 0 && chmod(path, S_IRWXU | S_IRGRP | S_IXGRP) == 0, "other users can open the folder");
-    emp_check(SDL_SetEnvironmentVariable(environment, "EMP_MCP_FOLDER", path, true), "the folder changes");
+    char open_folder[EMP_LOCAL_PATH_SIZE + 8];
+    char file[sizeof(open_folder) + 16];
+    (void)snprintf(open_folder, sizeof(open_folder), "%s/open", folder);
+    emp_check(mkdir(open_folder, S_IRWXU) == 0 && chmod(open_folder, S_IRWXU | S_IRGRP | S_IXGRP) == 0,
+              "other users can open the folder");
+    emp_check(SDL_SetEnvironmentVariable(environment, "EMP_MCP_FOLDER", open_folder, true), "the folder changes");
     emp_check(emp_local_server_open(&server) == EMP_ERROR_SYSTEM, "the server does not use a folder that is open to others");
-    emp_check(SDL_RemovePath(path), "the test removes the folder");
+    uint32_t processes[EMP_LOCAL_SERVERS_MAX];
+    emp_local_socket_t socket;
+    (void)snprintf(file, sizeof(file), "%s/1.socket", open_folder);
+    emp_check(SDL_SaveFile(file, "", 0) && emp_local_servers(processes) == 0U &&
+                  emp_local_socket_connect(1, &socket) == EMP_SOCKET_FAILED && SDL_GetPathInfo(file, NULL),
+              "a client does not use this folder");
+    emp_check(SDL_RemovePath(file) && SDL_RemovePath(open_folder), "the test removes the folder");
 #endif
     emp_check(SDL_SetEnvironmentVariable(environment, "EMP_MCP_FOLDER", folder, true), "the folder is the old one");
 }
@@ -231,8 +241,8 @@ static void check_folder(const char *folder)
 int main(void)
 {
     char folder[EMP_LOCAL_PATH_SIZE] = "";
-    const char *variable = SDL_getenv("EMP_MCP_FOLDER");
-    emp_check(variable != NULL && SDL_strlcpy(folder, variable, sizeof(folder)) < sizeof(folder), "the test has a folder");
+    const size_t folder_length = SDL_strlcpy(folder, emp_test_empty_socket_folder(), sizeof(folder));
+    emp_check(folder_length > 0U && folder_length < sizeof(folder), "the test has a folder with a short path");
     check_early_client();
     emp_check(emp_local_server_open(&server) == EMP_OK, "the server opens again");
     check_lines();

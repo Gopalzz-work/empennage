@@ -27,7 +27,7 @@ emp_add_test(platform_wrong_thread MODULE platform SOURCES test_wrong_thread.c I
 if(EMP_BUILD_MCP)
   emp_add_test(platform_local_socket
     MODULE platform
-    SOURCES test_local_socket.c test_thread.c
+    SOURCES test_local_socket.c socket_folder.c test_thread.c
     INTERNALS core platform
     LIBRARIES SDL3::SDL3)
   emp_use_socket_folder(platform_local_socket)

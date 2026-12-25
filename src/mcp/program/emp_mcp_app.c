@@ -14,6 +14,7 @@ enum {
     START_TIME = 5000, /* milliseconds */
     LOOK_TIME = 100,
     SEND_TIME = 2000,
+    GREET_TIME = 1000, /* for all apps together */
     /* An app that has a call of a different agent answers after this call. */
     REPLY_TIME = EMP_MCP_ANSWER_TIME + 2000
 };
@@ -30,22 +31,17 @@ static bool read_app(const char *text, size_t length, emp_mcp_app_t *app)
     return true;
 }
 
-/* Opens a connection and reads the name of the app. Returns false if the process is not a running app. The caller closes the
- * socket. */
-static bool open_app(uint32_t process, emp_mcp_app_t *app, emp_local_socket_t *socket)
+/* Reads the first message of an app that accepted the connection. Returns false if the app stops now. */
+static bool greet_app(const emp_local_socket_t *socket, uint32_t milliseconds, emp_mcp_app_t *app)
 {
-    *app = (emp_mcp_app_t){.process = process, .state = EMP_MCP_APP_BUSY};
-    emp_socket_result_t result = emp_local_socket_connect(process, socket);
     char *text = NULL;
     size_t length = 0;
-    if (result == EMP_SOCKET_OK) {
-        const emp_socket_wait_t wait = {.milliseconds = REPLY_TIME};
-        result = emp_local_socket_receive(socket, EMP_MCP_REQUEST_MAX, wait, &text, &length);
-    }
+    const emp_socket_wait_t wait = {.milliseconds = milliseconds};
+    const emp_socket_result_t result = emp_local_socket_receive(socket, EMP_MCP_REQUEST_MAX, wait, &text, &length);
     if (result == EMP_SOCKET_TIME_UP) {
+        app->state = EMP_MCP_APP_BUSY;
         return true;
     }
-    /* If the app closed the connection, it stops now. */
     const bool is_app = result == EMP_SOCKET_OK && read_app(text, length, app);
     emp_free(text);
     if (is_app) {
@@ -54,26 +50,52 @@ static bool open_app(uint32_t process, emp_mcp_app_t *app, emp_local_socket_t *s
     return is_app;
 }
 
+/* Connects to all apps first. Thus an app that a debugger stopped does not add its time to that of the others. */
 static size_t look_for_apps(emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX])
 {
     uint32_t processes[EMP_LOCAL_SERVERS_MAX];
+    emp_local_socket_t sockets[EMP_LOCAL_SERVERS_MAX];
+    emp_socket_result_t results[EMP_LOCAL_SERVERS_MAX];
     const size_t process_count = emp_local_servers(processes);
+    for (size_t i = 0; i < process_count; i++) {
+        results[i] = emp_local_socket_connect(processes[i], &sockets[i]);
+    }
+    const uint64_t end = emp_time_now() + GREET_TIME;
     size_t count = 0;
     for (size_t i = 0; i < process_count; i++) {
-        emp_local_socket_t socket;
-        if (open_app(processes[i], &apps[count], &socket)) {
-            count++;
+        apps[count] = (emp_mcp_app_t){.process = processes[i], .state = EMP_MCP_APP_BUSY};
+        bool is_app = results[i] == EMP_SOCKET_TIME_UP;
+        if (results[i] == EMP_SOCKET_OK) {
+            const uint64_t now = emp_time_now();
+            is_app = greet_app(&sockets[i], now < end ? (uint32_t)(end - now) : 0U, &apps[count]);
         }
-        emp_local_socket_close(&socket);
+        count += is_app ? 1U : 0U;
+        emp_local_socket_close(&sockets[i]);
     }
     return count;
 }
 
-size_t emp_mcp_find_apps(emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX])
+static bool is_selected(const emp_mcp_app_t *app, const char *selected)
+{
+    char process[16];
+    (void)snprintf(process, sizeof(process), "%u", (unsigned int)app->process);
+    return selected[0] == '\0' || strcmp(selected, process) == 0 || strcmp(selected, app->name) == 0;
+}
+
+static bool any_selected(const emp_mcp_app_t *apps, size_t count, const char *selected)
+{
+    bool found = false;
+    for (size_t i = 0; i < count; i++) {
+        found = found || is_selected(&apps[i], selected);
+    }
+    return found;
+}
+
+size_t emp_mcp_find_apps(const char *selected, emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX])
 {
     const uint64_t end = emp_time_now() + START_TIME;
     size_t count = look_for_apps(apps);
-    while (count == 0U && emp_time_now() < end) { /* The time limits the loop. */
+    while (!any_selected(apps, count, selected) && emp_time_now() < end) { /* The time limits the loop. */
         emp_time_sleep(LOOK_TIME);
         count = look_for_apps(apps);
     }
@@ -92,13 +114,6 @@ static void add_error(emp_mcp_reply_t *reply, const char *format, ...)
     va_start(arguments, format);
     (void)vsnprintf(reply->error + length, sizeof(reply->error) - length, format, arguments);
     va_end(arguments);
-}
-
-static bool is_selected(const emp_mcp_app_t *app, const char *selected)
-{
-    char process[16];
-    (void)snprintf(process, sizeof(process), "%u", (unsigned int)app->process);
-    return selected[0] == '\0' || strcmp(selected, process) == 0 || strcmp(selected, app->name) == 0;
 }
 
 /* Returns the only app that the agent can mean, or NULL and an error. */
@@ -181,16 +196,22 @@ void emp_mcp_call_app(const char *selected, const char *tool, const emp_mcp_item
 {
     *reply = (emp_mcp_reply_t){.error = ""};
     emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX];
-    const size_t count = emp_mcp_find_apps(apps);
+    const size_t count = emp_mcp_find_apps(selected, apps);
     const emp_mcp_app_t *found = select_app(selected, apps, count, reply);
     if (found == NULL) {
         return;
     }
     emp_mcp_app_t app = *found;
-    emp_local_socket_t socket = {.handle = -1};
-    if (app.state == EMP_MCP_APP_READY && !open_app(app.process, &app, &socket)) {
+    emp_local_socket_t socket;
+    const emp_socket_result_t connected = emp_local_socket_connect(app.process, &socket);
+    if (connected == EMP_SOCKET_TIME_UP) {
+        app.state = EMP_MCP_APP_BUSY;
+    } else if (connected != EMP_SOCKET_OK || !greet_app(&socket, REPLY_TIME, &app)) {
         add_error(reply, "The app ended. Start the app, then try again.");
-    } else if (app.state == EMP_MCP_APP_BUSY) {
+        emp_local_socket_close(&socket);
+        return;
+    }
+    if (app.state == EMP_MCP_APP_BUSY) {
         add_error(reply, "The app does not answer. A debugger can stop it, or it has a call of a different agent.");
     } else if (app.state == EMP_MCP_APP_OTHER_VERSION) {
         char app_version[32];
@@ -202,5 +223,6 @@ void emp_mcp_call_app(const char *selected, const char *tool, const emp_mcp_item
     } else {
         call(&socket, tool, arguments, reply);
     }
+    reply->app = app;
     emp_local_socket_close(&socket);
 }

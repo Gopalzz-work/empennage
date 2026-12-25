@@ -23,6 +23,7 @@
 #define NEW_VERSION "2026-07-28"
 #define OLD_VERSION "2025-11-25"
 #define VERSION_KEY "io.modelcontextprotocol/protocolVersion"
+#define CAPABILITIES_KEY "io.modelcontextprotocol/clientCapabilities"
 
 #define TEXT_OF(value) #value
 #define VERSION_TEXT(major, minor, patch) TEXT_OF(major) "." TEXT_OF(minor) "." TEXT_OF(patch)
@@ -96,13 +97,27 @@ static void write_error(request_t *request, int code, const char *message)
     emp_json_write_object_end(json);
 }
 
+static void write_server(emp_json_writer_t *json, const char *key)
+{
+    emp_json_write_key(json, key);
+    emp_json_write_object(json);
+    write_member(json, "name", "empennage");
+    write_member(json, "version", VERSION_TEXT(EMP_VERSION_MAJOR, EMP_VERSION_MINOR, EMP_VERSION_PATCH));
+    emp_json_write_object_end(json);
+}
+
 static void start_result(request_t *request)
 {
+    emp_json_writer_t *json = &request->json;
     start_answer(request);
-    emp_json_write_key(&request->json, "result");
-    emp_json_write_object(&request->json);
+    emp_json_write_key(json, "result");
+    emp_json_write_object(json);
     if (request->version[0] != '\0') {
-        write_member(&request->json, "resultType", "complete");
+        write_member(json, "resultType", "complete");
+        emp_json_write_key(json, "_meta");
+        emp_json_write_object(json);
+        write_server(json, "io.modelcontextprotocol/serverInfo");
+        emp_json_write_object_end(json);
     }
 }
 
@@ -120,15 +135,6 @@ static void write_cache_time(request_t *request)
         emp_json_write_number(&request->json, LIST_TIME);
         write_member(&request->json, "cacheScope", "public");
     }
-}
-
-static void write_server(emp_json_writer_t *json, const char *key)
-{
-    emp_json_write_key(json, key);
-    emp_json_write_object(json);
-    write_member(json, "name", "empennage");
-    write_member(json, "version", VERSION_TEXT(EMP_VERSION_MAJOR, EMP_VERSION_MINOR, EMP_VERSION_PATCH));
-    emp_json_write_object_end(json);
 }
 
 static void write_capabilities(emp_json_writer_t *json)
@@ -166,17 +172,12 @@ static void answer_ping(request_t *request)
 static void answer_discover(request_t *request)
 {
     emp_json_writer_t *json = &request->json;
-    (void)snprintf(request->version, sizeof(request->version), NEW_VERSION); /* Only the new version has this request. */
     start_result(request);
     emp_json_write_key(json, "supportedVersions");
     emp_json_write_array(json);
     emp_json_write_text(json, NEW_VERSION);
     emp_json_write_array_end(json);
     write_capabilities(json);
-    emp_json_write_key(json, "_meta");
-    emp_json_write_object(json);
-    write_server(json, "io.modelcontextprotocol/serverInfo");
-    emp_json_write_object_end(json);
     write_member(json, "instructions", instructions);
     write_cache_time(request);
     end_result(request);
@@ -193,17 +194,26 @@ static void answer_list(request_t *request)
     end_result(request);
 }
 
-/* Writes the result of a tool. image is a JSON string with base64, or NULL. */
-static void write_tool_result(request_t *request, const char *text, const emp_mcp_item_t *image, bool is_error)
+static void write_text(emp_json_writer_t *json, const char *text)
+{
+    emp_json_write_object(json);
+    write_member(json, "type", "text");
+    write_member(json, "text", text);
+    emp_json_write_object_end(json);
+}
+
+/* Writes the result of a tool. image is a JSON string with base64, or NULL. note is a second text, or NULL. */
+static void write_tool_result(request_t *request, const char *text, const emp_mcp_item_t *image, const char *note,
+                              bool is_error)
 {
     emp_json_writer_t *json = &request->json;
     start_result(request);
     emp_json_write_key(json, "content");
     emp_json_write_array(json);
-    emp_json_write_object(json);
-    write_member(json, "type", "text");
-    write_member(json, "text", text);
-    emp_json_write_object_end(json);
+    write_text(json, text);
+    if (note != NULL) {
+        write_text(json, note);
+    }
     if (image != NULL) {
         emp_json_write_object(json);
         write_member(json, "type", "image");
@@ -218,7 +228,8 @@ static void write_tool_result(request_t *request, const char *text, const emp_mc
     end_result(request);
 }
 
-static void write_reply(request_t *request, emp_mcp_reply_t *reply)
+/* If the agent did not select an app, the result names the app. It can be a different one than before. */
+static void write_reply(request_t *request, emp_mcp_reply_t *reply, bool is_selected)
 {
     emp_mcp_item_t result;
     emp_mcp_item_t image;
@@ -226,14 +237,17 @@ static void write_reply(request_t *request, emp_mcp_reply_t *reply)
         const bool has_image = emp_mcp_find_item(reply->text, reply->length, "png", &image);
         /* The result becomes a text of its own. The byte after it is not a part of the image. */
         reply->text[(size_t)(result.text - reply->text) + result.length] = '\0';
-        write_tool_result(request, result.text, has_image ? &image : NULL, false);
+        char note[EMP_MCP_APP_NAME_SIZE + 64];
+        (void)snprintf(note, sizeof(note), "This is the app \"%s\", process %u.", reply->app.name,
+                       (unsigned int)reply->app.process);
+        write_tool_result(request, result.text, has_image ? &image : NULL, is_selected ? NULL : note, false);
         return;
     }
     if (reply->error[0] == '\0' &&
         !emp_mcp_find_text(reply->text, reply->length, "error", reply->error, sizeof(reply->error))) {
         (void)snprintf(reply->error, sizeof(reply->error), "The answer of the app is not correct.");
     }
-    write_tool_result(request, reply->error, NULL, true);
+    write_tool_result(request, reply->error, NULL, NULL, true);
 }
 
 static void answer_apps(request_t *request)
@@ -244,7 +258,7 @@ static void answer_apps(request_t *request)
         [EMP_MCP_APP_OTHER_VERSION] = "has a different version of Empennage",
     };
     emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX];
-    const size_t count = emp_mcp_find_apps(apps);
+    const size_t count = emp_mcp_find_apps("", apps);
     emp_json_writer_t list = emp_json_writer_open(EMP_MCP_REQUEST_MAX);
     emp_json_write_array(&list);
     for (size_t i = 0; i < count; i++) {
@@ -257,9 +271,9 @@ static void answer_apps(request_t *request)
     }
     emp_json_write_array_end(&list);
     if (emp_json_writer_result(&list) == EMP_OK) {
-        write_tool_result(request, list.text, NULL, false);
+        write_tool_result(request, list.text, NULL, NULL, false);
     } else {
-        write_tool_result(request, "There is no memory for the list.", NULL, true);
+        write_tool_result(request, "There is no memory for the list.", NULL, NULL, true);
     }
     emp_free(list.text);
 }
@@ -276,7 +290,7 @@ static bool split_arguments(const emp_mcp_item_t *arguments, emp_json_writer_t *
     while (is_correct && emp_mcp_next_member(&json, key, sizeof(key))) {
         const size_t start = json.start;
         const emp_json_kind_t kind = json.kind;
-        is_correct = emp_json_finish(&json);
+        is_correct = emp_json_finish(&json) && key[0] != '\0'; /* A name that is too long is empty here. */
         const size_t length = json.at - start;
         if (strcmp(key, emp_mcp_app_argument) != 0) {
             emp_json_write_key(others, key);
@@ -313,13 +327,15 @@ static void answer_call(request_t *request)
     emp_json_writer_t others = emp_json_writer_open(EMP_MCP_REQUEST_MAX);
     char app[EMP_MCP_APP_NAME_SIZE];
     if (arguments.kind != EMP_JSON_OBJECT || !split_arguments(&arguments, &others, app, sizeof(app))) {
-        write_tool_result(request, "The arguments must be one object, and \"app\" must be a name or a process number.", NULL,
-                          true);
+        write_tool_result(request,
+                          "The arguments must be one object with the names of the list of tools, and \"app\" must be a name or a "
+                          "process number.",
+                          NULL, NULL, true);
     } else {
         emp_mcp_reply_t reply;
         const emp_mcp_item_t rest = {.text = others.text, .length = others.length, .kind = EMP_JSON_OBJECT};
         emp_mcp_call_app(app, tool, &rest, &reply);
-        write_reply(request, &reply);
+        write_reply(request, &reply, app[0] != '\0');
         emp_free(reply.text);
     }
     emp_free(others.text);
@@ -327,25 +343,35 @@ static void answer_call(request_t *request)
 
 /* --- Messages --- */
 
+typedef enum method_versions { BOTH, OLD_ONLY, NEW_ONLY } method_versions_t;
+
 typedef struct method {
     const char *name;
     void (*answer)(request_t *request);
+    method_versions_t versions;
 } method_t;
 
 static const method_t methods[] = {
-    {"server/discover", answer_discover}, {"ping", answer_ping},
-    {"tools/list", answer_list},          {"tools/call", answer_call},
+    {"server/discover", answer_discover, NEW_ONLY},
+    {"ping", answer_ping, OLD_ONLY},
+    {"tools/list", answer_list, BOTH},
+    {"tools/call", answer_call, BOTH},
 };
 
-/* Reads the version that a request of the new protocol names. */
-static void read_version(request_t *request)
+/* Reads the version that a request of the new protocol names. Returns false if such a request is not complete. */
+static bool read_version(request_t *request)
 {
     emp_mcp_item_t meta;
+    emp_mcp_item_t capabilities;
     if (request->parameters.text != NULL &&
         emp_mcp_find_item(request->parameters.text, request->parameters.length, "_meta", &meta) &&
         meta.kind == EMP_JSON_OBJECT) {
-        (void)emp_mcp_find_text(meta.text, meta.length, VERSION_KEY, request->version, sizeof(request->version));
+        const bool has_version =
+            emp_mcp_find_text(meta.text, meta.length, VERSION_KEY, request->version, sizeof(request->version));
+        return !has_version || strcmp(request->version, NEW_VERSION) != 0 ||
+               emp_mcp_find_item(meta.text, meta.length, CAPABILITIES_KEY, &capabilities);
     }
+    return true;
 }
 
 static void answer_request(request_t *request)
@@ -354,13 +380,18 @@ static void answer_request(request_t *request)
         answer_initialize(request);
         return;
     }
-    read_version(request);
-    if (request->version[0] != '\0' && strcmp(request->version, NEW_VERSION) != 0) {
+    if (!read_version(request)) {
+        write_error(request, ERROR_ARGUMENTS, "The request has no " CAPABILITIES_KEY ".");
+        return;
+    }
+    const bool is_new = request->version[0] != '\0';
+    if (is_new && strcmp(request->version, NEW_VERSION) != 0) {
         write_error(request, ERROR_VERSION, "Unsupported protocol version");
         return;
     }
     for (size_t i = 0; i < sizeof(methods) / sizeof(methods[0]); i++) {
-        if (strcmp(request->method, methods[i].name) == 0) {
+        const bool has_method = methods[i].versions == BOTH || (methods[i].versions == NEW_ONLY) == is_new;
+        if (has_method && strcmp(request->method, methods[i].name) == 0) {
             methods[i].answer(request);
             return;
         }

@@ -93,6 +93,12 @@ On the socket, each message is one line of JSON.
 
 ## Part B: the connection
 
+**State on 2026-12-25:** complete, except the manual check. Three points are different from the text below:
+
+- Each tool call has its own connection. Thus a restart of the app needs no other code.
+- A cancel sends a byte through a socket pair. It does not close the socket, because the other thread uses it.
+- The program also waits up to 5 seconds for a selected app if other apps run.
+
 ### Task 7: a tool call through the socket
 - **Files:** `emp_local_socket.c`, `emp_thread.c`, `emp_mcp_server.c`, and the stop hook in `emp_platform.c`
 - **Test first:** `platform_local_socket`: a message in pieces, a message above the limit, a cancel during a wait. `mcp_server`: a call from a second thread, a blocked UI thread, a wrong version, and `emp_stop` during a call. `mcp_idle`: no CPU time without a call.

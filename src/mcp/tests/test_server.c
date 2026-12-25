@@ -1,11 +1,13 @@
 /* A second thread acts as the program empennage_mcp. */
 
+#include "../../platform/tests/socket_folder.h"
 #include "../../platform/tests/test_thread.h"
 #include "../message_private.h"
 
 #include <emp_internal/assert.h>
 #include <emp_internal/local_socket.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/thread.h>
 #include <empennage/empennage.h>
 #include <empennage/mcp.h>
 #include <empennage/testkit.h>
@@ -130,7 +132,8 @@ static void check_stop_during_call(client_t *client, emp_result_t (*stop)(void),
     emp_test_thread_t thread;
     emp_test_thread_start(&thread, run_client, client);
     wait_until_sent(client);
-    emp_check(stop() == EMP_OK, "the stop does not wait for the client");
+    const uint64_t start = emp_time_now();
+    emp_check(stop() == EMP_OK && emp_time_now() - start < EMP_MCP_ANSWER_TIME / 2, "the stop ends the wait of the thread");
     emp_test_thread_join(&thread);
     emp_check(expected == NULL ? client->result != EMP_SOCKET_TIME_UP : has(client, expected), "the client does not wait");
 }
@@ -171,7 +174,8 @@ static void check_start(void)
     (void)memset(name, 'x', sizeof(name) - 1U);
     name[sizeof(name) - 1U] = '\0';
     emp_check(emp_mcp_start(NULL) == EMP_ERROR_INVALID_ARGUMENT && emp_mcp_start("") == EMP_ERROR_INVALID_ARGUMENT &&
-                  emp_mcp_start(name) == EMP_ERROR_INVALID_ARGUMENT,
+                  emp_mcp_start(name) == EMP_ERROR_INVALID_ARGUMENT &&
+                  emp_mcp_start("Caf\xE9") == EMP_ERROR_INVALID_ARGUMENT,
               "a wrong name is an error");
     emp_check(emp_mcp_stop() == EMP_OK, "a stop without a server has no effect");
     emp_check(emp_mcp_start("Test \"app\"") == EMP_OK, "the server starts");
@@ -181,6 +185,7 @@ static void check_start(void)
 int main(void)
 {
     static client_t client;
+    (void)emp_test_empty_socket_folder();
     emp_check(emp_mcp_start("Early") == EMP_ERROR_NOT_STARTED, "the server needs emp_start");
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     check_start();

@@ -39,7 +39,7 @@ emp_add_test(mcp_preview_widget
 set(platform_tests ${PROJECT_SOURCE_DIR}/src/platform/tests)
 emp_add_test(mcp_server
   MODULE mcp
-  SOURCES test_server.c ${platform_tests}/test_thread.c
+  SOURCES test_server.c ${platform_tests}/socket_folder.c ${platform_tests}/test_thread.c
   INTERNALS core platform
   LIBRARIES empennage::mcp SDL3::SDL3)
 emp_use_socket_folder(mcp_server)
@@ -60,7 +60,7 @@ emp_target_defaults(mcp_test_app)
 target_link_libraries(mcp_test_app PRIVATE empennage::mcp empennage::mcp_headers empennage::devtools)
 emp_add_test(mcp_program
   MODULE mcp
-  SOURCES test_program.c
+  SOURCES test_program.c ${platform_tests}/socket_folder.c
   LIBRARIES SDL3::SDL3)
 emp_use_socket_folder(mcp_program)
 add_dependencies(test_mcp_program empennage_mcp_program mcp_test_app)

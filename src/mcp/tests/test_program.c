@@ -1,5 +1,7 @@
 /* Acts as a coding agent: it starts the program empennage_mcp and apps, and speaks MCP with the program. */
 
+#include "../../platform/tests/socket_folder.h"
+
 #include <empennage/testkit.h>
 
 #include <SDL3/SDL_process.h>
@@ -93,7 +95,7 @@ static bool call(const char *tool, const char *arguments)
                    arguments);
     send_line(text);
     read_answer();
-    emp_check(has("{'jsonrpc':'2.0','id':'c','result':{'resultType':'complete','content':[{'type':'text','text':'"),
+    emp_check(has("{'jsonrpc':'2.0','id':'c','result':{'resultType':'complete',") && has("'content':[{'type':'text','text':'"),
               "the tool has a result");
     return strstr(line, "\"isError\":false") != NULL;
 }
@@ -127,13 +129,14 @@ static void check_new_protocol(void)
 {
     send_line("{'jsonrpc':'2.0','id':'d','method':'server/discover','params':{" NEW_META "}}");
     read_answer();
-    emp_check(has("{'jsonrpc':'2.0','id':'d','result':{'resultType':'complete','supportedVersions':['2026-07-28'],"
-                  "'capabilities':{'tools':{}},'_meta':{'io.modelcontextprotocol/serverInfo':{'name':'empennage',") &&
+    emp_check(has("{'jsonrpc':'2.0','id':'d','result':{'resultType':'complete',"
+                  "'_meta':{'io.modelcontextprotocol/serverInfo':{'name':'empennage',") &&
+                  has("'supportedVersions':['2026-07-28'],'capabilities':{'tools':{}},") &&
                   has("'ttlMs':60000,'cacheScope':'public'}}"),
               "the program tells its version of the protocol");
     send_line("{'jsonrpc':'2.0','id':1,'method':'tools/list','params':{" NEW_META "}}");
     read_answer();
-    emp_check(has("'id':1,'result':{'resultType':'complete','tools':[{'name':'list_apps',") && has("'cacheScope':'public'"),
+    emp_check(has("'id':1,'result':{'resultType':'complete',") && has("'tools':[{'name':'list_apps',") && has("'cacheScope':'public'"),
               "the list of the tools starts with the tool of the program");
     static const char *const tools[] = {"get_widget_tree", "get_selected_widget", "describe_widget", "get_theme",
                                         "get_screenshot",  "set_style",           "create_widget",   "remove_preview"};
@@ -147,6 +150,13 @@ static void check_new_protocol(void)
     read_answer();
     emp_check(has("'error':{'code':-32022,") && has("'data':{'supported':['2026-07-28'],'requested':'2030-01-01'}"),
               "an unknown version is an error");
+    send_line("{'jsonrpc':'2.0','id':2,'method':'tools/list','params':"
+              "{'_meta':{'io.modelcontextprotocol/protocolVersion':'2026-07-28'}}}");
+    read_answer();
+    emp_check(has("'error':{'code':-32602,") && has("clientCapabilities"), "a request without capabilities is an error");
+    send_line("{'jsonrpc':'2.0','id':2,'method':'ping','params':{" NEW_META "}}");
+    read_answer();
+    emp_check(has("'error':{'code':-32601,"), "the new protocol has no ping");
 }
 
 static void check_old_protocol(void)
@@ -186,6 +196,9 @@ static void check_errors(void)
     read_answer();
     emp_check(has("too long"), "a message above the limit is an error");
     emp_check(!call("get_theme", "[]") && has("must be one object"), "the arguments must be an object");
+    emp_check(!call("get_theme", "{'an_argument_with_a_name_that_is_longer_than_the_buffer_of_the_program':1}") &&
+                  has("the names of the list"),
+              "a long name of an argument is an error");
     emp_check(!call("get_theme", "{}") && has("No app runs. Start the app, then try again."), "no app is an error");
     emp_check(succeeds("list_apps", "{}") && has("'text':'[]'"), "the list of the apps is empty");
 }
@@ -212,6 +225,8 @@ static void check_tools(void)
     read_answer();
     emp_check(has("'id':7,'result':{'content':[{'type':'text',") && has("'isError':false"), "the old protocol also calls tools");
 
+    emp_check(succeeds("get_theme", "{}") && has("This is the app \\'First\\', process "), "the result names the app");
+
     kill_app(app);
     app = start_app("First", "normal");
     emp_check(succeeds("get_theme", "{}"), "the program finds the app after a restart, although the old socket is there");
@@ -231,6 +246,9 @@ static void check_tools(void)
                    (int)SDL_GetNumberProperty(properties, SDL_PROP_PROCESS_PID_NUMBER, 0));
     emp_check(succeeds("get_widget_tree", arguments) && has("Second"), "a process number selects an app");
     emp_check(!call("get_theme", "{'app':'Third'}") && has("does not run"), "an unknown app is an error");
+    kill_app(second);
+    second = start_app("Second", "normal");
+    emp_check(succeeds("get_theme", "{'app':'Second'}"), "the program waits for the selected app, although the first one runs");
     kill_app(second);
     kill_app(app);
 }
@@ -252,6 +270,7 @@ static void check_app_failures(void)
 
 int main(void)
 {
+    (void)emp_test_empty_socket_folder();
     const char *const arguments[] = {EMP_MCP_PROGRAM, NULL};
     program = SDL_CreateProcess(arguments, true);
     emp_check(program != NULL, "the program starts");

@@ -45,7 +45,7 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `create_widget` | Makes a component or a container as a preview |
 | `remove_preview` | Removes one preview or all of them |
 
-If more than one app runs, the agent selects one with the argument `app`.
+If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 
 ## Problems
 

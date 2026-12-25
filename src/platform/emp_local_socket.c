@@ -153,6 +153,13 @@ static bool write_folder(char folder[EMP_LOCAL_PATH_SIZE])
     return length > 0 && length < EMP_LOCAL_PATH_SIZE;
 }
 
+/* A different user cannot change the local application data. */
+static bool is_safe_folder(const char *folder)
+{
+    (void)folder;
+    return true;
+}
+
 static bool make_folder(const char *folder)
 {
     return SDL_CreateDirectory(folder);
@@ -232,15 +239,17 @@ static bool write_folder(char folder[EMP_LOCAL_PATH_SIZE])
     return length > 0 && length < EMP_LOCAL_PATH_SIZE;
 }
 
-/* All users can write to /tmp, thus the folder can belong to a different user. */
-static bool make_folder(const char *folder)
+/* All users can write to /tmp, thus the folder can belong to a different user. This user could then act as an app. */
+static bool is_safe_folder(const char *folder)
 {
     struct stat info;
-    if (mkdir(folder, S_IRWXU) != 0 && errno != EEXIST) {
-        return false;
-    }
     return lstat(folder, &info) == 0 && S_ISDIR(info.st_mode) && info.st_uid == getuid() &&
            (info.st_mode & (S_IRWXG | S_IRWXO)) == 0U;
+}
+
+static bool make_folder(const char *folder)
+{
+    return (mkdir(folder, S_IRWXU) == 0 || errno == EEXIST) && is_safe_folder(folder);
 }
 
 #endif
@@ -416,21 +425,19 @@ emp_socket_result_t emp_local_socket_connect(uint32_t process, emp_local_socket_
     char folder[EMP_LOCAL_PATH_SIZE];
     char path[EMP_LOCAL_PATH_SIZE] = "";
     socket->handle = NO_SOCKET;
-    if (!find_folder(folder) || !write_path(path, folder, process, SOCKET_FILE_END)) {
+    if (!find_folder(folder) || !is_safe_folder(folder) || !write_path(path, folder, process, SOCKET_FILE_END)) {
         return EMP_SOCKET_FAILED;
     }
     const uint64_t end = emp_time_now() + CONNECT_TIME;
     emp_socket_result_t result = connect_to(path, socket);
     /* The system also refuses a client between bind and listen of a new server. */
-    bool runs = process_runs(process);
-    while (result == EMP_SOCKET_CLOSED && runs && emp_time_now() < end) { /* The time limits the loop. */
+    while (result == EMP_SOCKET_CLOSED && process_runs(process) && emp_time_now() < end) { /* The time limits the loop. */
         emp_time_sleep(CONNECT_PAUSE);
         result = connect_to(path, socket);
-        runs = process_runs(process);
     }
-    /* A crashed process left the file. If a different process has its number now, the file stays, because the server can also be
-     * a stopped one with too many clients. After a failure, the next call tries it again. */
-    if (result == EMP_SOCKET_CLOSED && !runs) {
+    /* A crashed process left the file. A different process can have its number now, thus the file goes away also if the process
+     * runs. After a failure, the next call tries it again. */
+    if (result == EMP_SOCKET_CLOSED) {
         (void)SDL_RemovePath(path);
     }
     return result;
@@ -553,7 +560,7 @@ size_t emp_local_servers(uint32_t processes[EMP_LOCAL_SERVERS_MAX])
 {
     server_list_t list = {.processes = processes};
     char folder[EMP_LOCAL_PATH_SIZE];
-    if (find_folder(folder)) {
+    if (find_folder(folder) && is_safe_folder(folder)) {
         (void)SDL_EnumerateDirectory(folder, add_server, &list); /* Without the folder, no server ran before. */
     }
     return list.count;

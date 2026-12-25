@@ -230,6 +230,22 @@ static void stop_with_app(void)
     server.monitor = NULL;
 }
 
+/* The program reads the name with a buffer of the same size. A byte that is not correct UTF-8 would need more space there. */
+static bool is_correct_name(const char *name)
+{
+    const size_t length = name != NULL ? strlen(name) : 0U;
+    if (length == 0U || length >= sizeof(server.name)) {
+        return false;
+    }
+    size_t at = 0;
+    size_t size = 1;
+    while (at < length && size > 0U) {
+        size = emp_json_character_size(name + at, length - at);
+        at += size;
+    }
+    return size > 0U;
+}
+
 static emp_result_t start_thread(void)
 {
     if (server.monitor == NULL) {
@@ -257,8 +273,8 @@ emp_result_t emp_mcp_start(const char *name)
     if (check != EMP_OK) {
         return check;
     }
-    if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof(server.name)) {
-        emp_log(EMP_LOG_ERROR, "emp_mcp_start needs a name with 1 to 63 bytes.");
+    if (!is_correct_name(name)) {
+        emp_log(EMP_LOG_ERROR, "emp_mcp_start needs a name with 1 to 63 bytes of UTF-8 text.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     if (server.thread != NULL) {

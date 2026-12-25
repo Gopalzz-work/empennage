@@ -25,14 +25,16 @@ typedef struct emp_mcp_app {
     emp_mcp_app_state_t state;
 } emp_mcp_app_t;
 
-/* Finds the apps of this user and returns their count. If there is none, the function waits up to 5 seconds for the first one,
- * because the developer can start an app again at this moment. */
-size_t emp_mcp_find_apps(emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX]);
+/* Finds the apps of this user and returns their count. selected is the name or the process number of an app, or an empty text for
+ * all apps. If the selected app does not run, the function waits up to 5 seconds for it, because the developer can start it again
+ * at this moment. */
+size_t emp_mcp_find_apps(const char *selected, emp_mcp_app_t apps[EMP_LOCAL_SERVERS_MAX]);
 
 typedef struct emp_mcp_reply {
     char error[1024]; /* sentences for the agent, or an empty text */
     char *text;       /* the message of the app. The caller releases it with emp_free. */
     size_t length;
+    emp_mcp_app_t app; /* the app that answered */
 } emp_mcp_reply_t;
 
 /* Calls a tool in the app. selected is the argument "app" of the agent: the name or the process number, or an empty text.
