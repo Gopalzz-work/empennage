@@ -425,19 +425,20 @@ emp_socket_result_t emp_local_socket_connect(uint32_t process, emp_local_socket_
     char folder[EMP_LOCAL_PATH_SIZE];
     char path[EMP_LOCAL_PATH_SIZE] = "";
     socket->handle = NO_SOCKET;
-    if (!find_folder(folder) || !is_safe_folder(folder) || !write_path(path, folder, process, SOCKET_FILE_END)) {
+    if (!find_folder(folder) || !write_path(path, folder, process, SOCKET_FILE_END)) {
         return EMP_SOCKET_FAILED;
     }
     const uint64_t end = emp_time_now() + CONNECT_TIME;
-    emp_socket_result_t result = connect_to(path, socket);
+    /* The first server of the user makes the folder. */
+    emp_socket_result_t result = is_safe_folder(folder) ? connect_to(path, socket) : EMP_SOCKET_CLOSED;
     /* The system also refuses a client between bind and listen of a new server. */
     while (result == EMP_SOCKET_CLOSED && process_runs(process) && emp_time_now() < end) { /* The time limits the loop. */
         emp_time_sleep(CONNECT_PAUSE);
-        result = connect_to(path, socket);
+        result = is_safe_folder(folder) ? connect_to(path, socket) : EMP_SOCKET_CLOSED;
     }
     /* A crashed process left the file. A different process can have its number now, thus the file goes away also if the process
      * runs. After a failure, the next call tries it again. */
-    if (result == EMP_SOCKET_CLOSED) {
+    if (result == EMP_SOCKET_CLOSED && is_safe_folder(folder)) {
         (void)SDL_RemovePath(path);
     }
     return result;

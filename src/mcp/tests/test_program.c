@@ -50,7 +50,7 @@ static void send_text(const char *text, size_t length)
 static void send_line(const char *message)
 {
     char text[TEXT_SIZE];
-    (void)snprintf(text, sizeof(text) - 1U, "%s", message);
+    (void)SDL_strlcpy(text, message, sizeof(text) - 1U);
     replace_quotes(text);
     const size_t length = strlen(text);
     text[length] = '\n';

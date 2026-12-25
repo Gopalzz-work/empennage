@@ -231,7 +231,7 @@ static void check_folder(const char *folder)
     emp_local_socket_t socket;
     (void)snprintf(file, sizeof(file), "%s/1.socket", open_folder);
     emp_check(SDL_SaveFile(file, "", 0) && emp_local_servers(processes) == 0U &&
-                  emp_local_socket_connect(1, &socket) == EMP_SOCKET_FAILED && SDL_GetPathInfo(file, NULL),
+                  emp_local_socket_connect(1, &socket) == EMP_SOCKET_CLOSED && SDL_GetPathInfo(file, NULL),
               "a client does not use this folder");
     emp_check(SDL_RemovePath(file) && SDL_RemovePath(open_folder), "the test removes the folder");
 #endif

@@ -21,6 +21,8 @@ const char *emp_test_empty_socket_folder(void)
     if (folder == NULL) {
         return "";
     }
-    (void)SDL_EnumerateDirectory(folder, remove_file, NULL); /* The first run has no folder. */
+    if (SDL_GetPathInfo(folder, NULL)) {
+        emp_check(SDL_EnumerateDirectory(folder, remove_file, NULL) && SDL_RemovePath(folder), "the test removes the folder");
+    }
     return folder;
 }
