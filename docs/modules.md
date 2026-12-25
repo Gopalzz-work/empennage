@@ -6,7 +6,7 @@ This document describes the interfaces between the modules and the reasons for t
 
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
-| core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
+| core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h`, `json.h` |
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
@@ -212,7 +212,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
 | Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
-| Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
+| Theme file | `theme/emp_theme_file*.c`, `emp_color_space.c`, `core/emp_json.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
 | Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
 ## Rules and reasons for changes

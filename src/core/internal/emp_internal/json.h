@@ -1,8 +1,8 @@
 /* Reads JSON (RFC 8259) from an untrusted text, one item after the other. The reader allocates no memory, writes no
  * static data and uses no recursion. Each item reads a minimum of one byte, thus each loop over the items ends. */
 
-#ifndef EMP_JSON_PRIVATE_H
-#define EMP_JSON_PRIVATE_H
+#ifndef EMP_INTERNAL_JSON_H
+#define EMP_INTERNAL_JSON_H
 
 #include <empennage/core.h>
 #include <stdbool.h>

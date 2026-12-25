@@ -1,4 +1,4 @@
-#include "json_private.h"
+#include <emp_internal/json.h>
 
 #include <stdio.h>
 #include <string.h>

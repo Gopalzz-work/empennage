@@ -1,7 +1,6 @@
 emp_add_module(theme
   SOURCES
     emp_color_space.c
-    emp_json.c
     emp_theme.c
     emp_theme_dark.c
     emp_theme_file.c
