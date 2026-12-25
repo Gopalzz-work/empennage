@@ -129,9 +129,9 @@ static void write_widget(emp_json_writer_t *json, lv_obj_t *widget)
 }
 
 /* Writes the widget and all widgets in it. count is the number of widgets in the result. */
-static void write_tree(emp_json_writer_t *json, lv_obj_t *root, uint32_t *count)
+static void write_tree(emp_json_writer_t *json, uint32_t number, uint32_t *count)
 {
-    lv_obj_update_layout(root);
+    lv_obj_t *root = emp_mcp_lay_out(number); /* NULL: the app deleted it. The tree is then empty. */
     for (lv_obj_t *widget = root; widget != NULL && *count <= WIDGETS_MAX; widget = next_widget(root, widget)) {
         if (*count < WIDGETS_MAX) {
             write_widget(json, widget);
@@ -152,14 +152,14 @@ void emp_mcp_get_widget_tree(emp_mcp_call_t *call)
     emp_json_write_key(json, "widgets");
     emp_json_write_array(json);
     if (root != NULL) {
-        write_tree(json, root, &count);
+        write_tree(json, emp_mcp_number_of(root), &count);
     }
     /* Dialogs and open lists are on the top layer. The inspector is on the system layer, and it is not a part of the app. */
     lv_display_t *display = root == NULL ? lv_display_get_next(NULL) : NULL;
     while (display != NULL) {
-        write_tree(json, lv_display_get_screen_active(display), &count);
+        write_tree(json, emp_mcp_number_of(lv_display_get_screen_active(display)), &count);
         if (lv_obj_get_child_count(lv_display_get_layer_top(display)) > 0U) {
-            write_tree(json, lv_display_get_layer_top(display), &count);
+            write_tree(json, emp_mcp_number_of(lv_display_get_layer_top(display)), &count);
         }
         display = lv_display_get_next(display);
     }

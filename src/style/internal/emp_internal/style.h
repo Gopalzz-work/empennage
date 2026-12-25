@@ -114,8 +114,12 @@ typedef struct emp_style_input {
 emp_result_t emp_style_read_field(emp_style_t *style, const char *block, const char *field, size_t index,
                                   emp_style_input_t input, char *error, size_t error_size);
 
-/* Returns true if the widget has a style with equal values. emp_style_remove would then remove it. */
-bool emp_style_has(lv_obj_t *widget, const emp_style_t *style);
+/* As emp_style_remove, but a style with equal values and a different name stays. Returns EMP_ERROR_INVALID_ARGUMENT without
+ * a log message if the widget does not have the style. */
+emp_result_t emp_style_remove_named(lv_obj_t *widget, const emp_style_t *style);
+
+/* Returns true if a field has a wrong value. text then contains a sentence that names it. */
+bool emp_style_has_error(const emp_style_t *style, char *text, size_t size);
 
 /* Writes the name of a token of tokens.h, for example "EMP_RADIUS_MD". token is the number in the struct. */
 bool emp_token_name(uint32_t token, char *text, size_t size);

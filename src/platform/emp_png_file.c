@@ -126,16 +126,18 @@ static emp_result_t copy_stream(SDL_IOStream *stream, uint8_t **data, size_t *si
     return EMP_OK;
 }
 
-emp_result_t emp_png_encode(const uint8_t *pixels, int32_t width, int32_t height, int32_t side_max, uint8_t **data,
+emp_result_t emp_png_encode(const uint8_t *pixels, int32_t *width, int32_t *height, int32_t side_max, uint8_t **data,
                             size_t *size)
 {
     *data = NULL;
     *size = 0;
-    SDL_Surface *surface = make_surface(pixels, width, height);
+    SDL_Surface *surface = make_surface(pixels, *width, *height);
     SDL_IOStream *stream = SDL_IOFromDynamicMem();
     emp_result_t result = EMP_ERROR_OUT_OF_MEMORY;
     if (surface != NULL && stream != NULL && make_smaller(&surface, side_max) &&
         SDL_SavePNG_IO(surface, stream, false)) {
+        *width = surface->w;
+        *height = surface->h;
         result = copy_stream(stream, data, size);
     }
     SDL_DestroySurface(surface); /* NULL has no effect. */

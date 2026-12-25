@@ -38,7 +38,8 @@ int main(void)
 
     int32_t width = 0;
     int32_t height = 0;
-    emp_check(agent_call("get_screenshot", "{}") && agent_has("{'width':400,'height':300}"), "the agent gets an image");
+    emp_check(agent_call("get_screenshot", "{}") && agent_has("{'width':400,'height':300,'pixels_for_each_logical_pixel':1}"),
+              "the agent gets an image");
     frame_t image = read_image("mcp_screenshot.png", &width, &height);
     emp_check(width == 400 && height == 300 && frame_is_equal(&expected, &image), "the panel is not on the image");
     frame_t after = frame_take();
@@ -47,8 +48,9 @@ int main(void)
     frame_release(&image);
 
     emp_check(emp_test_key(EMP_KEY_F12, 0) == EMP_OK && emp_test_resize(3200, 100) == EMP_OK &&
-                  agent_call("get_screenshot", "{}"),
-              "the agent gets an image of a wide window");
+                  agent_call("get_screenshot", "{}") &&
+                  agent_has("{'width':1600,'height':50,'pixels_for_each_logical_pixel':0.5}"),
+              "the agent gets an image of a wide window, and its size");
     image = read_image("mcp_screenshot.png", &width, &height);
     emp_check(width == 1600 && height == 50, "a wide image becomes smaller and keeps its proportions");
     frame_release(&image);

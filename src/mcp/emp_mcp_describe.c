@@ -22,13 +22,18 @@ static char *take_line(char **text)
     return line;
 }
 
-void emp_mcp_write_description(emp_json_writer_t *json, lv_obj_t *widget)
+void emp_mcp_write_description(emp_mcp_call_t *call, uint32_t number)
 {
-    lv_obj_update_layout(widget);
+    emp_json_writer_t *json = &call->answer->json;
+    lv_obj_t *widget = emp_mcp_lay_out(number);
+    if (widget == NULL) {
+        (void)emp_mcp_fail(call, "The app deleted the widget when its layout changed.");
+        return;
+    }
     emp_inspector_describe(widget, &description);
     emp_json_write_object(json);
     emp_json_write_key(json, "widget");
-    emp_json_write_number(json, emp_mcp_number_of(widget));
+    emp_json_write_number(json, number);
     emp_json_write_key(json, "summary");
     emp_json_write_text(json, description.header);
     emp_json_write_key(json, "values");
@@ -57,7 +62,7 @@ void emp_mcp_describe_widget(emp_mcp_call_t *call)
 {
     lv_obj_t *widget = emp_mcp_read_widget(call, "widget");
     if (widget != NULL) {
-        emp_mcp_write_description(&call->answer->json, widget);
+        emp_mcp_write_description(call, emp_mcp_number_of(widget));
     }
 }
 
@@ -68,5 +73,5 @@ void emp_mcp_get_selected_widget(emp_mcp_call_t *call)
         (void)emp_mcp_fail(call, "No widget is selected. Ask the developer to press F12 in the app and to click the widget.");
         return;
     }
-    emp_mcp_write_description(&call->answer->json, widget);
+    emp_mcp_write_description(call, emp_mcp_number_of(widget));
 }

@@ -22,7 +22,7 @@ static uint32_t hash_values(const emp_style_t *copy)
     return hash;
 }
 
-static bool has_name(const emp_shared_style_t *shared, const char *name)
+bool emp_shared_style_has_name(const emp_shared_style_t *shared, const char *name)
 {
     if (shared->style.name == NULL || name == NULL) {
         return shared->style.name == name;
@@ -41,7 +41,8 @@ emp_shared_style_t *emp_shared_style_get(const emp_style_t *style)
     emp_style_copy(&copy, style);
     const uint32_t hash = hash_values(&copy);
     for (emp_shared_style_t *shared = first_style; shared != NULL; shared = shared->next) {
-        if (shared->hash == hash && emp_shared_style_has_values(shared, &copy) && has_name(shared, style->name)) {
+        if (shared->hash == hash && emp_shared_style_has_values(shared, &copy) &&
+            emp_shared_style_has_name(shared, style->name)) {
             shared->user_count++;
             return shared;
         }

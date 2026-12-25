@@ -4,6 +4,8 @@
 
 #include <empennage/button.h>
 #include <empennage/checkbox.h>
+#include <empennage/component.h>
+#include <empennage/dialog.h>
 #include <empennage/label.h>
 #include <empennage/select.h>
 #include <empennage/slider.h>
@@ -253,12 +255,63 @@ static const type_t *read_type(emp_mcp_call_t *call)
     return NULL;
 }
 
+/* Returns true if the place is the panel of a tab or the content of a dialog. */
+static bool is_content(const lv_obj_t *component, const lv_obj_t *place)
+{
+    if (emp_accessibility_role(component) == EMP_ROLE_DIALOG) {
+        return emp_dialog_content(component) == place;
+    }
+    bool is_panel = false;
+    for (uint32_t i = 0; emp_accessibility_role(component) == EMP_ROLE_TABS && i < EMP_TABS_MAX && !is_panel; i++) {
+        const lv_obj_t *panel = emp_tabs_panel(component, i);
+        is_panel = panel != NULL && panel == place;
+        if (panel == NULL) {
+            break;
+        }
+    }
+    return is_panel;
+}
+
+/* Returns true if a new child of the parent has a place in the component around it. */
+static bool has_place_in(const lv_obj_t *component, const lv_obj_t *parent)
+{
+    for (const lv_obj_t *place = parent; place != component; place = lv_obj_get_parent(place)) {
+        if (is_content(component, place)) {
+            return true;
+        }
+    }
+    return parent == component && emp_accessibility_role(component) == EMP_ROLE_BUTTON;
+}
+
+/* A component expects its own widgets at their places, for example the text of a list item. Thus a new widget can be in a
+ * plain widget, in a button, in the panel of a tab and in the content of a dialog. */
+static bool accepts_children(const lv_obj_t *parent)
+{
+    const lv_obj_t *root = parent;
+    bool is_in_dialog = false;
+    for (const lv_obj_t *widget = parent; widget != NULL; widget = lv_obj_get_parent(widget)) {
+        const emp_role_t role = emp_accessibility_role(widget);
+        if (role != EMP_ROLE_NONE && !has_place_in(widget, parent)) {
+            return false;
+        }
+        is_in_dialog = is_in_dialog || role == EMP_ROLE_DIALOG;
+        root = widget;
+    }
+    /* The open list of a select is on the top layer, and it has no role. */
+    return is_in_dialog || root != lv_display_get_layer_top(lv_obj_get_display(parent));
+}
+
 void emp_mcp_create_widget(emp_mcp_call_t *call)
 {
     const type_t *type = read_type(call);
     lv_obj_t *parent = emp_mcp_read_widget(call, "parent");
     options_t options = {.text = ""};
     if (type == NULL || parent == NULL || !read_options(call, type, &options)) {
+        return;
+    }
+    if (!accepts_children(parent)) {
+        (void)emp_mcp_fail(call, "The parent is a part of a component. Use a container, a button, the panel of a tab or the "
+                                 "content of a dialog.");
         return;
     }
     const uint32_t count = lv_obj_get_child_count(parent);
@@ -272,11 +325,20 @@ void emp_mcp_create_widget(emp_mcp_call_t *call)
         (void)emp_mcp_fail(call, "The app cannot make the widget: %s", emp_result_text(emp_last_error()));
         return;
     }
-    lv_obj_move_to_index(widget, (int32_t)index);
     const uint32_t number = emp_mcp_number_of(widget);
-    if (emp_mcp_preview_add_widget(call, widget) && emp_mcp_preview_apply(call, widget)) {
-        emp_mcp_write_description(&call->answer->json, widget);
-    } else if (number == 0U || emp_mcp_widget_of(number) != NULL) { /* A callback of the app can delete it. */
+    if (number == 0U) {
         lv_obj_delete(widget);
+        (void)emp_mcp_fail(call, "There is no memory for the widget.");
+        return;
+    }
+    lv_obj_move_to_index(widget, (int32_t)index);
+    /* A callback of the app for its container can delete the widget. */
+    if (emp_mcp_widget_of(number) != NULL && emp_mcp_preview_add_widget(call, widget) &&
+        emp_mcp_preview_apply(call, widget)) {
+        emp_mcp_write_description(call, number);
+    } else if (emp_mcp_widget_of(number) != NULL) {
+        lv_obj_delete(widget);
+    } else {
+        (void)emp_mcp_fail(call, "The app deleted the new widget.");
     }
 }

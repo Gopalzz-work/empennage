@@ -75,6 +75,9 @@ uint32_t emp_mcp_number_of(lv_obj_t *widget);
 /* Returns NULL if the widget does not exist any more, or if no widget got this number. */
 lv_obj_t *emp_mcp_widget_of(uint32_t number);
 
+/* Calculates the layout of the widget. Returns NULL if a callback of the app deleted it. */
+lv_obj_t *emp_mcp_lay_out(uint32_t number);
+
 /* --- emp_mcp_preview.c: the changes that the agent made --- */
 
 /* A widget with this number does not exist any more. */
@@ -101,7 +104,8 @@ void emp_mcp_set_style(emp_mcp_call_t *call);
 void emp_mcp_create_widget(emp_mcp_call_t *call);
 void emp_mcp_remove_preview(emp_mcp_call_t *call);
 
-/* Writes the styles and the final values of a widget. */
-void emp_mcp_write_description(emp_json_writer_t *json, lv_obj_t *widget);
+/* Calculates the layout and then writes the styles and the final values of the widget. A callback of the app for the new
+ * layout can delete the widget. The call then has an error. */
+void emp_mcp_write_description(emp_mcp_call_t *call, uint32_t number);
 
 #endif

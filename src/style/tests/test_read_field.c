@@ -174,7 +174,8 @@ static void check_errors(void)
     check_wrong(NULL, "w", "EMP_FRACTION(1", "\"w\"");
     check_wrong(NULL, "pad", "EMP_FULL", "\"pad\"");
     check_wrong(NULL, "border_sides", "EMP_SIDE_TOP | left", "\"border_sides\"");
-    check_wrong(NULL, "pad.opacity", "1", "\"pad.opacity\"");
+    check_wrong(NULL, "pad.opacity", "1", "no field \"pad.opacity\"");
+    check_wrong(NULL, "bg.alpha", "1", "no field \"bg.alpha\"");
     emp_style_t style = {0};
     emp_check(read_number(&style, "pad", 0) == EMP_ERROR_INVALID_ARGUMENT && strstr(error, "EMP_ZERO") != NULL,
               "0 is not set, thus the error names EMP_ZERO");

@@ -110,25 +110,20 @@ static bool read_field(emp_mcp_call_t *call, emp_json_t *json, const char *block
         return read_value(call, json, block, field, 0, style);
     }
     bool is_correct = emp_json_next(json);
+    if (is_correct && json->kind == EMP_JSON_ARRAY_END) {
+        return emp_mcp_fail(call, "The list of \"%s\" is empty.", field);
+    }
     for (size_t i = 0; is_correct && json->kind != EMP_JSON_ARRAY_END; i++) {
         is_correct = read_value(call, json, block, field, i, style) && emp_json_next(json);
     }
     return is_correct;
 }
 
-/* Reads the argument "style". The first item of the object is the next one of json. */
-static bool read_style(emp_mcp_call_t *call, emp_json_t *json, emp_style_t *style)
+/* Reads the fields of one block. json is behind "{". block is NULL for the base block. */
+static bool read_block(emp_mcp_call_t *call, emp_json_t *json, const char *block, emp_style_t *style)
 {
-    char block[FIELD_NAME_SIZE] = "";
     size_t count = 0;
-    while (emp_json_next(json)) {
-        if (json->kind == EMP_JSON_OBJECT_END) {
-            if (block[0] == '\0') {
-                return count > 0U || emp_mcp_fail(call, "The style has no field.");
-            }
-            block[0] = '\0';
-            continue;
-        }
+    while (emp_json_next(json) && json->kind == EMP_JSON_KEY) {
         char name[FIELD_NAME_SIZE];
         if (!emp_json_copy_text(json, json->start, name, sizeof(name))) {
             return emp_mcp_fail(call, "A name in the style is too long.");
@@ -136,32 +131,70 @@ static bool read_style(emp_mcp_call_t *call, emp_json_t *json, emp_style_t *styl
         if (!emp_json_next(json)) {
             return false;
         }
-        if (json->kind == EMP_JSON_OBJECT) {
-            if (block[0] != '\0') {
-                return emp_mcp_fail(call, "The block \"%s\" cannot contain the block \"%s\".", block, name);
-            }
-            (void)memcpy(block, name, sizeof(block));
-        } else if (!read_field(call, json, block[0] != '\0' ? block : NULL, name, style)) {
+        const bool is_block = json->kind == EMP_JSON_OBJECT;
+        if (is_block && block != NULL) {
+            return emp_mcp_fail(call, "The block \"%s\" cannot contain the block \"%s\".", block, name);
+        }
+        if (is_block ? !emp_json_finish(json) : !read_field(call, json, block, name, style)) {
             return false;
         }
         count++;
     }
-    return false;
+    return count > 0U || emp_mcp_fail(call, "The %s \"%s\" has no field.", block != NULL ? "block" : "argument",
+                                      block != NULL ? block : "style");
+}
+
+/* Reads the argument "style". First come the base fields, then the blocks. */
+static bool read_style(emp_mcp_call_t *call, const emp_json_t *value, emp_style_t *style)
+{
+    emp_json_t json = *value;
+    if (!read_block(call, &json, NULL, style)) {
+        return false;
+    }
+    json = *value;
+    while (emp_json_next(&json) && json.kind == EMP_JSON_KEY) {
+        const size_t name_at = json.start;
+        if (!emp_json_next(&json)) {
+            return false;
+        }
+        if (json.kind == EMP_JSON_OBJECT) {
+            char name[FIELD_NAME_SIZE];
+            (void)emp_json_copy_text(&json, name_at, name, sizeof(name)); /* read_block accepted it. */
+            if (!read_block(call, &json, name, style)) {
+                return false;
+            }
+        } else if (!emp_json_finish(&json)) {
+            return false;
+        }
+    }
+    char error[EMP_MCP_ERROR_MAX];
+    return !emp_style_has_error(style, error, sizeof(error)) || emp_mcp_fail(call, "%s", error);
 }
 
 /* --- Apply and remove --- */
 
 /* A callback of the app can delete the widget when its style changes. The entry then goes away, thus the functions below find
  * it again after each change. */
-static void remove_style(uint32_t number)
+
+/* Returns false if there is no memory for the change. The widget then keeps the style. */
+static bool remove_style(emp_mcp_call_t *call, uint32_t number)
 {
     entry_t *entry = find_entry(number);
     lv_obj_t *widget = emp_mcp_widget_of(number);
-    if (entry != NULL && widget != NULL && entry->has_style) {
-        const emp_style_t style = entry->style;
-        entry->has_style = false;
-        (void)emp_style_remove(widget, &style); /* If the app removed it already, the goal is reached. */
+    if (entry == NULL || widget == NULL || !entry->has_style) {
+        return true;
     }
+    const emp_style_t style = entry->style;
+    /* The app can have a style with the same values, thus the name is important. */
+    const emp_result_t result = emp_style_remove_named(widget, &style);
+    if (result != EMP_OK && result != EMP_ERROR_INVALID_ARGUMENT) { /* The app can remove the style itself. */
+        return emp_mcp_fail(call, "The preview style stays: %s", emp_result_text(result));
+    }
+    entry = find_entry(number);
+    if (entry != NULL) {
+        entry->has_style = false;
+    }
+    return true;
 }
 
 /* Applies the style and stores it. The widget has no preview style now. */
@@ -179,25 +212,20 @@ static emp_result_t apply_style(uint32_t number, const emp_style_t *style)
 /* Replaces the preview style of a widget. old is its entry. After an error, the widget has the old style. */
 static bool replace_style(emp_mcp_call_t *call, entry_t old, const emp_style_t *style)
 {
-    const uint32_t number = old.number;
-    remove_style(number);
-    if (emp_mcp_widget_of(number) != NULL && emp_style_has(emp_mcp_widget_of(number), style)) {
-        /* emp_style_remove compares only the values. It would later remove the equal style of the app. */
-        (void)emp_mcp_fail(call, "The widget has a style with the same values already, thus nothing changes.");
-    } else if (emp_mcp_widget_of(number) != NULL) {
-        const emp_result_t result = apply_style(number, style);
-        if (result != EMP_OK) {
-            (void)emp_mcp_fail(call, "The widget does not accept the style: %s", emp_result_text(result));
-        }
+    if (!remove_style(call, old.number)) {
+        return false;
     }
-    if (emp_mcp_widget_of(number) == NULL) {
+    emp_result_t result = EMP_OK;
+    if (emp_mcp_widget_of(old.number) != NULL) {
+        result = apply_style(old.number, style);
+    }
+    if (emp_mcp_widget_of(old.number) == NULL) {
         return emp_mcp_fail(call, "The app deleted the widget when its style changed.");
     }
-    const bool is_applied = call->answer->error[0] == '\0';
-    if (!is_applied && old.has_style) {
-        (void)apply_style(number, &old.style);
+    if (result != EMP_OK && old.has_style) {
+        (void)apply_style(old.number, &old.style);
     }
-    return is_applied;
+    return result == EMP_OK || emp_mcp_fail(call, "The widget does not accept the style: %s", emp_result_text(result));
 }
 
 bool emp_mcp_preview_apply(emp_mcp_call_t *call, lv_obj_t *widget)
@@ -206,7 +234,7 @@ bool emp_mcp_preview_apply(emp_mcp_call_t *call, lv_obj_t *widget)
     if (!emp_mcp_find(call, "style", &json)) {
         return true;
     }
-    emp_style_t style = {.name = "preview"};
+    emp_style_t style = {.name = "MCP preview"}; /* No style of an app has this name. */
     if (!read_style(call, &json, &style)) {
         return emp_mcp_fail(call, "The style is not correct.");
     }
@@ -226,22 +254,25 @@ bool emp_mcp_preview_apply(emp_mcp_call_t *call, lv_obj_t *widget)
 void emp_mcp_set_style(emp_mcp_call_t *call)
 {
     lv_obj_t *widget = emp_mcp_read_widget(call, "widget");
+    const uint32_t number = widget != NULL ? emp_mcp_number_of(widget) : 0U;
     if (widget != NULL && emp_mcp_preview_apply(call, widget)) {
-        emp_mcp_write_description(&call->answer->json, widget);
+        emp_mcp_write_description(call, number);
     }
 }
 
-/* Removes the changes of one entry. The entry goes away, and with a widget also the entries of the widgets in it. */
-static void remove_entry(const entry_t *entry)
+/* Removes the changes of one entry. The entry goes away, and with a widget also the entries of the widgets in it. Returns
+ * false after an error. The entry then stays. */
+static bool remove_entry(emp_mcp_call_t *call, const entry_t *entry)
 {
     const uint32_t number = entry->number;
     lv_obj_t *widget = emp_mcp_widget_of(number);
     if (widget != NULL && entry->is_created) {
         lv_obj_delete(widget);
-    } else {
-        remove_style(number);
+    } else if (!remove_style(call, number)) {
+        return false;
     }
     emp_mcp_preview_forget(number);
+    return true;
 }
 
 void emp_mcp_remove_preview(emp_mcp_call_t *call)
@@ -257,11 +288,12 @@ void emp_mcp_remove_preview(emp_mcp_call_t *call)
             (void)emp_mcp_fail(call, "The widget has no preview.");
             return;
         }
-        remove_entry(entry);
+        (void)remove_entry(call, entry);
     } else {
         /* The newest change goes first, thus each older one finds the state that it made. */
-        while (entries != NULL && entry_count > 0U) {
-            remove_entry(&entries[entry_count - 1U]);
+        bool is_removed = true;
+        while (is_removed && entries != NULL && entry_count > 0U) {
+            is_removed = remove_entry(call, &entries[entry_count - 1U]);
         }
     }
     emp_json_write_object(&call->answer->json);

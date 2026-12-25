@@ -6,6 +6,7 @@
 #include <emp_internal/log.h>
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #define FIELD(field_name) \
@@ -300,19 +301,29 @@ const emp_style_values_t *emp_style_get_block(const emp_style_t *style, emp_styl
     return (const emp_style_values_t *)(const void *)((const unsigned char *)style + blocks[block].offset);
 }
 
-emp_result_t emp_style_check(const emp_style_t *style)
+bool emp_style_has_error(const emp_style_t *style, char *text, size_t size)
 {
     for (size_t block = 0; block < EMP_STYLE_BLOCK_COUNT; block++) {
         const emp_style_values_t *values = emp_style_get_block(style, (emp_style_block_t)block);
         for (size_t i = 0; i < FIELD_COUNT; i++) {
             const char *expected = emp_style_field_error(values, &fields[i]);
             if (expected != NULL) {
-                emp_log(EMP_LOG_ERROR, "The style \"%s\" has a wrong value in the field %s%s. It must be %s.",
-                        style->name != NULL ? style->name : "without a name", blocks[block].prefix, fields[i].name,
-                        expected);
-                return EMP_ERROR_INVALID_ARGUMENT;
+                (void)snprintf(text, size, "The style \"%s\" has a wrong value in the field %s%s. It must be %s.",
+                               style->name != NULL ? style->name : "without a name", blocks[block].prefix,
+                               fields[i].name, expected);
+                return true;
             }
         }
+    }
+    return false;
+}
+
+emp_result_t emp_style_check(const emp_style_t *style)
+{
+    char text[EMP_LOG_MESSAGE_MAX];
+    if (emp_style_has_error(style, text, sizeof(text))) {
+        emp_log(EMP_LOG_ERROR, "%s", text);
+        return EMP_ERROR_INVALID_ARGUMENT;
     }
     return EMP_OK;
 }

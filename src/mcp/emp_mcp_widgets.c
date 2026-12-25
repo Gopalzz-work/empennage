@@ -69,3 +69,12 @@ lv_obj_t *emp_mcp_widget_of(uint32_t number)
     }
     return NULL;
 }
+
+lv_obj_t *emp_mcp_lay_out(uint32_t number)
+{
+    lv_obj_t *widget = emp_mcp_widget_of(number);
+    if (widget != NULL) {
+        lv_obj_update_layout(widget);
+    }
+    return emp_mcp_widget_of(number);
+}

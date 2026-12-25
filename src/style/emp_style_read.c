@@ -151,15 +151,14 @@ static bool write_value(unsigned char *place, const emp_field_t *field, size_t i
     }
 }
 
-/* Sets the member of a color, for example "opacity" of "bg.opacity". */
+/* Sets the opacity or the mix of a color. */
 static bool write_color_member(unsigned char *place, const char *member, emp_style_input_t input)
 {
     emp_color_t color = {0};
     (void)memcpy(&color, place, sizeof(color));
     const bool is_opacity = strcmp(member, "opacity") == 0;
     const double minimum = is_opacity ? 1.0 : 0.0;
-    if ((!is_opacity && strcmp(member, "mix") != 0) || input.text != NULL || !(input.number >= minimum) ||
-        input.number > 100.0) {
+    if (input.text != NULL || !(input.number >= minimum) || input.number > 100.0) {
         return false;
     }
     if (is_opacity) {
@@ -196,7 +195,8 @@ emp_result_t emp_style_read_field(emp_style_t *style, const char *block, const c
     const size_t length = member != NULL ? (size_t)(member - field) : strlen(field);
     (void)snprintf(name, sizeof(name), "%.*s", (int)(length < sizeof(name) ? length : sizeof(name) - 1U), field);
     const emp_field_t *found = emp_style_find_field(name);
-    if (found == NULL || (member != NULL && found->kind != EMP_FIELD_COLOR)) {
+    const bool is_member = member == NULL || strcmp(member, ".opacity") == 0 || strcmp(member, ".mix") == 0;
+    if (found == NULL || !is_member || (member != NULL && found->kind != EMP_FIELD_COLOR)) {
         (void)snprintf(error, error_size, "A style has no field \"%s\". docs/styles.md lists the fields.", field);
         return EMP_ERROR_INVALID_ARGUMENT;
     }

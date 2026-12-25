@@ -72,7 +72,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
-- **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style. Thus `set_style` refuses a style that the widget already has, or the removal would also remove the style of the app.
+- **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
+- **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.
+- **Parents:** a component reads its own widgets at their places. Thus `create_widget` refuses a parent inside a component, except a button, the panel of a tab and the content of a dialog.
 - **Names:** `emp_style_read.c` and the inspector use the same tables in `emp_style_value_text.c`. A new token or keyword needs only one new name.
 - **Screenshot:** the inspector becomes hidden for one frame.
 

@@ -17,8 +17,8 @@ emp_result_t emp_png_read(const char *path, uint8_t **pixels, int32_t *width, in
 emp_result_t emp_png_write(const char *path, const uint8_t *pixels, int32_t width, int32_t height);
 
 /* Makes PNG data in memory. If a side of the image is longer than side_max, the image becomes smaller and keeps its
- * proportions. The caller releases the data with emp_free. */
-emp_result_t emp_png_encode(const uint8_t *pixels, int32_t width, int32_t height, int32_t side_max, uint8_t **data,
+ * proportions. width and height then receive the new size. The caller releases the data with emp_free. */
+emp_result_t emp_png_encode(const uint8_t *pixels, int32_t *width, int32_t *height, int32_t side_max, uint8_t **data,
                             size_t *size);
 
 #endif

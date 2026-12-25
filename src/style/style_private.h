@@ -107,6 +107,7 @@ void emp_shared_style_release(emp_shared_style_t *shared);
 
 /* Compares the values, but not the names. copy comes from emp_style_copy. */
 bool emp_shared_style_has_values(const emp_shared_style_t *shared, const emp_style_t *copy);
+bool emp_shared_style_has_name(const emp_shared_style_t *shared, const char *name);
 
 /* --- emp_style_sheet.c: the LVGL styles for a list of styles --- */
 

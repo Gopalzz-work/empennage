@@ -7,6 +7,7 @@ emp_add_test(mcp_tree
 # The test compares the answers with the panel of the inspector.
 set(devtools_tests ${PROJECT_SOURCE_DIR}/src/devtools/tests)
 emp_add_test(mcp_describe
+  VULKAN
   MODULE mcp
   SOURCES test_describe.c agent.c ${devtools_tests}/inspector_view.c
   INTERNALS mcp
