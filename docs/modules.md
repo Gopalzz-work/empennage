@@ -6,7 +6,7 @@ This document describes the interfaces between the modules and the reasons for t
 
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
-| core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h` |
+| core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h`, `json.h` |
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
@@ -15,7 +15,8 @@ This document describes the interfaces between the modules and the reasons for t
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
 | component | core, platform, style | `component.h` and one header for each component | none |
 | start | all modules above | `empennage.h` | none |
-| devtools | core, platform, style, theme | `devtools.h` | none |
+| devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
+| mcp | core, platform, style, theme, component, devtools | none yet | `mcp_call.h` |
 | testkit | core, platform | `testkit.h` | none |
 
 Four points are different from the table in the spec:
@@ -41,7 +42,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - `emp_stop` first closes the message queue, then handles the accepted messages, then closes all windows. No widget then exists, and the modules stop in the opposite order.
 - A callback runs inside LVGL, SDL3 or a window of the platform module, thus `emp_stop` cannot stop them there. `emp_platform_stop_later` keeps the stop function, and the last `emp_windows_end_callbacks` calls it. The step of the event loop and `emp_window_input` do not use LVGL or a window after this call. `emp_run` and `emp_test_run` then end.
 - A module changes only its own start and stop function. The table changes only for a new module.
-- The devtools and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
+- The devtools, the MCP server and the testkit are not in the table, because an app can leave them out. An app calls the devtools itself. The testkit calls `emp_start`.
 
 ## How the modules work together
 
@@ -65,6 +66,17 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **Overlay:** it is on the system layer of the display, above the dialogs. It is updated at `LV_EVENT_REFR_START`, before each frame. The selected widget has one more event callback, because the inspector must forget a deleted widget. The callback goes away with the selection.
 - **Source of a value:** `emp_style_describe` writes a mark into the LVGL style of a sheet, reads the widget and restores the value. LVGL sends no event for this. LVGL has no public function that lists the styles of a widget, and only the draw module can use private headers.
 - The code in the style module is in the library only if `EMP_BUILD_DEVTOOLS` is on.
+
+**MCP server.** The module `mcp` contains the tools for a coding agent. The connection to the agent does not exist yet: `docs/plans/2026-12-25-mcp-server.md` has the plan.
+
+- **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
+- **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
+- **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
+- **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
+- **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.
+- **Parents:** a component reads its own widgets at their places. Thus `create_widget` refuses a parent inside a component, except a button, the panel of a tab and the content of a dialog.
+- **Names:** `emp_style_read.c` and the inspector use the same tables in `emp_style_value_text.c`. A new token or keyword needs only one new name.
+- **Screenshot:** the inspector becomes hidden for one frame.
 
 **Windowless mode.** The testkit selects it with `emp_platform_set_windowless`. `emp_window_open` then makes a display without a window of the system. The clipboard is in memory.
 
@@ -212,7 +224,8 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Vulkan window | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_frame.c`, `platform/emp_vulkan_surface.c` |
 | More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
 | Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
-| Theme file | `theme/emp_theme_file*.c`, `emp_json.c`, `emp_color_space.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
+| Theme file | `theme/emp_theme_file*.c`, `emp_color_space.c`, `core/emp_json.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
+| MCP server | `mcp`, `style/emp_style_read.c`, `core/emp_json_write.c`, and `emp_png_encode` in `platform/emp_png_file.c` |
 | Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
 ## Rules and reasons for changes

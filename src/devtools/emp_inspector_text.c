@@ -61,7 +61,7 @@ static const class_name_t class_names[] = {
 #endif
 };
 
-static const char *class_name_of(const lv_obj_t *widget)
+const char *emp_inspector_class_name(const lv_obj_t *widget)
 {
     for (size_t i = 0; i < sizeof(class_names) / sizeof(class_names[0]); i++) {
         if (lv_obj_check_type(widget, class_names[i].class_p)) {
@@ -109,7 +109,7 @@ static void write_header(const lv_obj_t *widget, char *text, size_t size)
     const emp_box_t box = emp_box_of(widget);
     const lv_area_t *border = &box.areas[EMP_BOX_BORDER];
     const lv_area_t *content = &box.areas[EMP_BOX_CONTENT];
-    (void)snprintf(text, size, "%s, %.4g x %.4g px at %.4g, %.4g", class_name_of(widget),
+    (void)snprintf(text, size, "%s, %.4g x %.4g px at %.4g, %.4g", emp_inspector_class_name(widget),
                    (double)((float)lv_area_get_width(border) / scale), (double)((float)lv_area_get_height(border) / scale),
                    (double)((float)border->x1 / scale), (double)((float)border->y1 / scale));
     add_states(widget, text, size);

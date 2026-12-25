@@ -1,4 +1,5 @@
-/* Values as text for the inspector. The names are those that an app writes in its styles. */
+/* Values as text for the inspector and the MCP server, and the names in the opposite direction. The names are those that
+ * an app writes in its styles. */
 
 #include "style_private.h"
 
@@ -103,6 +104,39 @@ static bool write_name(const names_t *table, size_t table_size, emp_value_kind_t
     return false;
 }
 
+static uint32_t find_in(const names_t *table, size_t table_size, const char *name, uint32_t first, uint32_t last)
+{
+    for (size_t i = 0; i < table_size; i++) {
+        const names_t *names = &table[i];
+        const size_t prefix = strlen(names->prefix);
+        const bool is_possible = names->first >= first && names->first <= last && strncmp(name, names->prefix, prefix) == 0;
+        for (uint32_t j = 0; is_possible && j < names->count && names->first + j <= last; j++) {
+            if (strcmp(name + prefix, names->list[j]) == 0) {
+                return names->first + j;
+            }
+        }
+    }
+    return 0;
+}
+
+uint32_t emp_find_name(const char *name, uint32_t first, uint32_t last)
+{
+    const uint32_t token = find_in(token_names, sizeof(token_names) / sizeof(token_names[0]), name, first, last);
+    return token != 0U ? token
+                       : find_in(keyword_names, sizeof(keyword_names) / sizeof(keyword_names[0]), name, first, last);
+}
+
+bool emp_token_name(uint32_t token, char *text, size_t size)
+{
+    for (size_t i = 0; i < sizeof(token_names) / sizeof(token_names[0]); i++) {
+        const names_t *names = &token_names[i];
+        if (token >= names->first && token - names->first < names->count) {
+            return write_name(names, 1, names->kind, token, text, size);
+        }
+    }
+    return false;
+}
+
 /* --- Colors --- */
 
 static const char *const family_names[] = {
@@ -160,6 +194,35 @@ static void write_color_id(emp_color_t color, char *text, size_t size)
     } else {
         write_palette_name(color.color, text, size);
     }
+}
+
+void emp_color_name(emp_color_t color, char *text, size_t size)
+{
+    text[0] = '\0';
+    write_color_id(color, text, size);
+}
+
+/* Returns true if a color in this range has the name. */
+static bool find_color_in(const char *name, uint32_t first, uint32_t last, emp_color_t *color)
+{
+    for (uint32_t id = first; id <= last; id++) {
+        char text[40];
+        *color = (emp_color_t){.color = (uint16_t)id};
+        emp_color_name(*color, text, sizeof(text));
+        if (strcmp(text, name) == 0) {
+            return true;
+        }
+    }
+    *color = (emp_color_t){0};
+    return false;
+}
+
+bool emp_find_color(const char *name, emp_color_t *color)
+{
+    return name[0] != '\0' && strcmp(name, "EMP_RGB") != 0 &&
+           (find_color_in(name, EMP_COLOR_ID_TRANSPARENT, EMP_COLOR_ID_WHITE, color) ||
+            find_color_in(name, EMP_COLOR_ID_BACKGROUND, EMP_COLOR_ID_OVERLAY, color) ||
+            find_color_in(name, EMP_PALETTE_RED, EMP_PALETTE_TAUPE + 10U, color));
 }
 
 /* The opacity is a part of the LVGL value, thus the name does not contain it. */

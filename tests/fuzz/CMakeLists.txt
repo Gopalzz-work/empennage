@@ -33,3 +33,5 @@ emp_add_fuzz_test(utf8 SOURCES fuzz_utf8.c SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/se
   ARGUMENTS -max_len=64)
 emp_add_fuzz_test(font SOURCES fuzz_font.c SEEDS "${PROJECT_SOURCE_DIR}/src/text/tests/fonts" INTERNALS core text
   ARGUMENTS -max_len=4096)
+emp_add_fuzz_test(json SOURCES fuzz_json.c SEEDS "${PROJECT_SOURCE_DIR}/examples/theme" INTERNALS core
+  ARGUMENTS "-dict=${CMAKE_CURRENT_SOURCE_DIR}/theme_file.dict" -max_len=8192)

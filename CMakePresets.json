@@ -139,7 +139,8 @@
         "EMP_BUILD_TESTS": false,
         "EMP_BUILD_EXAMPLES": false,
         "EMP_BUILD_BENCHMARKS": false,
-        "EMP_BUILD_DEVTOOLS": false
+        "EMP_BUILD_DEVTOOLS": false,
+        "EMP_BUILD_MCP": false
       }
     }
   ],

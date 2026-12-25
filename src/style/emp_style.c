@@ -461,13 +461,16 @@ emp_result_t emp_style_apply_list(lv_obj_t *widget, const emp_style_t *const *st
     return apply_to_part(widget, LV_PART_MAIN, styles, count);
 }
 
-/* Removes the style from one part. Returns EMP_ERROR_INVALID_ARGUMENT if the part does not have it. */
-static emp_result_t remove_from_part(lv_obj_t *widget, styled_part_t *styled, const emp_style_t *copy)
+/* Removes the style from one part. has_name: a style with a different name is a different style. Returns
+ * EMP_ERROR_INVALID_ARGUMENT if the part does not have the style. */
+static emp_result_t remove_from_part(lv_obj_t *widget, styled_part_t *styled, const emp_style_t *copy, bool has_name)
 {
     const emp_sheet_key_t *old_key = &styled->sheet->key;
     emp_sheet_key_t key = {0};
     for (size_t i = 0; i < old_key->style_count; i++) {
-        if (!emp_shared_style_has_values(old_key->styles[i], copy)) {
+        const bool is_same = emp_shared_style_has_values(old_key->styles[i], copy) &&
+                             (!has_name || emp_shared_style_has_name(old_key->styles[i], copy->name));
+        if (!is_same) {
             key.styles[key.style_count] = old_key->styles[i];
             key.style_count++;
         }
@@ -482,7 +485,7 @@ static emp_result_t remove_from_part(lv_obj_t *widget, styled_part_t *styled, co
     return EMP_OK;
 }
 
-emp_result_t emp_style_remove(lv_obj_t *widget, const emp_style_t *style)
+static emp_result_t remove_style(lv_obj_t *widget, const emp_style_t *style, bool has_name)
 {
     emp_result_t result = check_part(widget, LV_PART_MAIN);
     if (result == EMP_OK) {
@@ -499,17 +502,27 @@ emp_result_t emp_style_remove(lv_obj_t *widget, const emp_style_t *style)
     for (uint32_t i = emp_style_callback_count(widget); i > 0U; i--) {
         styled_part_t *styled = get_part_at(widget, i - 1U);
         const emp_result_t part_result =
-            styled != NULL ? remove_from_part(widget, styled, &copy) : EMP_ERROR_INVALID_ARGUMENT;
+            styled != NULL ? remove_from_part(widget, styled, &copy, has_name) : EMP_ERROR_INVALID_ARGUMENT;
         if (part_result != EMP_ERROR_INVALID_ARGUMENT && result != EMP_ERROR_OUT_OF_MEMORY) {
             result = part_result;
         }
     }
     update_children(widget, old_text);
-    if (result == EMP_ERROR_INVALID_ARGUMENT) {
+    if (result == EMP_ERROR_INVALID_ARGUMENT && !has_name) {
         emp_log(EMP_LOG_ERROR, "The widget does not have the style \"%s\".",
                 style->name != NULL ? style->name : "without a name");
     }
     return result;
+}
+
+emp_result_t emp_style_remove(lv_obj_t *widget, const emp_style_t *style)
+{
+    return remove_style(widget, style, false);
+}
+
+emp_result_t emp_style_remove_named(lv_obj_t *widget, const emp_style_t *style)
+{
+    return remove_style(widget, style, true);
 }
 
 /* --- Start and stop --- */

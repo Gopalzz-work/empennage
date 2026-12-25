@@ -422,6 +422,18 @@ static bool filter_input(emp_window_t *window, const emp_input_t *input)
 
 /* --- Start and stop --- */
 
+lv_obj_t *emp_inspector_selected(void)
+{
+    return inspector.selected;
+}
+
+void emp_inspector_set_hidden(bool hidden)
+{
+    if (inspector.overlay.root != NULL) {
+        lv_obj_set_hidden(inspector.overlay.root, hidden);
+    }
+}
+
 emp_result_t emp_inspector_start(uint32_t key)
 {
     const emp_result_t result = emp_check_ui_call();

@@ -3,27 +3,9 @@
 #ifndef EMP_INSPECTOR_PRIVATE_H
 #define EMP_INSPECTOR_PRIVATE_H
 
+#include <emp_internal/inspector.h>
 #include <lvgl.h>
 #include <stdbool.h>
-
-/* --- emp_inspector_text.c: the text of the panel --- */
-
-enum {
-    EMP_INSPECTOR_HEADER_MAX = 1024, /* bytes in each text, with the terminator. A longer text is cut. */
-    EMP_INSPECTOR_NAMES_MAX = 4096,
-    EMP_INSPECTOR_COLUMN_MAX = 12288
-};
-
-/* The three columns have the same number of lines. */
-typedef struct emp_inspector_text {
-    char header[EMP_INSPECTOR_HEADER_MAX]; /* the widget, its box and its styles */
-    char names[EMP_INSPECTOR_NAMES_MAX];
-    char values[EMP_INSPECTOR_COLUMN_MAX];
-    char sources[EMP_INSPECTOR_COLUMN_MAX];
-} emp_inspector_text_t;
-
-/* Describes the widget. NULL gives the text for no selection. */
-void emp_inspector_describe(lv_obj_t *widget, emp_inspector_text_t *text);
 
 /* --- emp_inspector_box.c: the areas of a widget --- */
 

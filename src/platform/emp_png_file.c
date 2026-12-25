@@ -4,6 +4,8 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_properties.h>
 #include <SDL3/SDL_surface.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -63,16 +65,23 @@ static bool make_folder(const char *path)
     return SDL_CreateDirectory(folder);
 }
 
-emp_result_t emp_png_write(const char *path, const uint8_t *pixels, int32_t width, int32_t height)
+/* Returns NULL if there is no memory. */
+static SDL_Surface *make_surface(const uint8_t *pixels, int32_t width, int32_t height)
 {
     SDL_Surface *surface = SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32);
-    if (surface == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
     const size_t row_size = (size_t)width * 4U;
-    for (int32_t row = 0; row < height; row++) {
+    for (int32_t row = 0; surface != NULL && row < height; row++) {
         uint8_t *target = (uint8_t *)surface->pixels + (size_t)row * (size_t)surface->pitch;
         (void)memcpy(target, pixels + (size_t)row * row_size, row_size);
+    }
+    return surface;
+}
+
+emp_result_t emp_png_write(const char *path, const uint8_t *pixels, int32_t width, int32_t height)
+{
+    SDL_Surface *surface = make_surface(pixels, width, height);
+    if (surface == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
     }
     const bool written = make_folder(path) && SDL_SavePNG(surface, path);
     SDL_DestroySurface(surface);
@@ -81,4 +90,59 @@ emp_result_t emp_png_write(const char *path, const uint8_t *pixels, int32_t widt
         return EMP_ERROR_FILE;
     }
     return EMP_OK;
+}
+
+/* Replaces the surface with a smaller one if a side is too long. Returns false if there is no memory. */
+static bool make_smaller(SDL_Surface **surface, int32_t side_max)
+{
+    const int longest = (*surface)->w > (*surface)->h ? (*surface)->w : (*surface)->h;
+    if (longest <= side_max) {
+        return true;
+    }
+    const int width = (int)((int64_t)(*surface)->w * side_max / longest);
+    const int height = (int)((int64_t)(*surface)->h * side_max / longest);
+    SDL_Surface *smaller = SDL_ScaleSurface(*surface, width > 0 ? width : 1, height > 0 ? height : 1,
+                                            SDL_SCALEMODE_LINEAR);
+    SDL_DestroySurface(*surface);
+    *surface = smaller;
+    return smaller != NULL;
+}
+
+/* Copies the content of the stream to a block of emp_alloc. */
+static emp_result_t copy_stream(SDL_IOStream *stream, uint8_t **data, size_t *size)
+{
+    const void *content =
+        SDL_GetPointerProperty(SDL_GetIOProperties(stream), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, NULL);
+    const Sint64 length = SDL_TellIO(stream);
+    if (content == NULL || length <= 0) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    *data = emp_alloc((size_t)length);
+    if (*data == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    (void)memcpy(*data, content, (size_t)length);
+    *size = (size_t)length;
+    return EMP_OK;
+}
+
+emp_result_t emp_png_encode(const uint8_t *pixels, int32_t *width, int32_t *height, int32_t side_max, uint8_t **data,
+                            size_t *size)
+{
+    *data = NULL;
+    *size = 0;
+    SDL_Surface *surface = make_surface(pixels, *width, *height);
+    SDL_IOStream *stream = SDL_IOFromDynamicMem();
+    emp_result_t result = EMP_ERROR_OUT_OF_MEMORY;
+    if (surface != NULL && stream != NULL && make_smaller(&surface, side_max) &&
+        SDL_SavePNG_IO(surface, stream, false)) {
+        *width = surface->w;
+        *height = surface->h;
+        result = copy_stream(stream, data, size);
+    }
+    SDL_DestroySurface(surface); /* NULL has no effect. */
+    if (stream != NULL) {
+        (void)SDL_CloseIO(stream);
+    }
+    return result;
 }

@@ -30,3 +30,6 @@ if(NOT MSVC) # MSVC has no warning for these mistakes. Empennage finds them whil
     emp_add_compile_error_test(style_${name} MODULE style SOURCE compile_error/${name}.c)
   endforeach()
 endif()
+if(EMP_BUILD_DEVTOOLS)
+  emp_add_test(style_read_field MODULE style SOURCES test_read_field.c INTERNALS style)
+endif()

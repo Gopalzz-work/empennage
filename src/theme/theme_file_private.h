@@ -10,7 +10,7 @@
 #ifndef EMP_THEME_FILE_PRIVATE_H
 #define EMP_THEME_FILE_PRIVATE_H
 
-#include "json_private.h"
+#include <emp_internal/json.h>
 
 #include <empennage/tokens.h>
 #include <stdbool.h>

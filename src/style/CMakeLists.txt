@@ -1,7 +1,7 @@
-# Only the inspector uses these sources.
+# Only the inspector and the MCP server use these sources.
 set(devtools_sources "")
 if(EMP_BUILD_DEVTOOLS)
-  set(devtools_sources emp_style_describe.c emp_style_value_text.c)
+  set(devtools_sources emp_style_describe.c emp_style_read.c emp_style_value_text.c)
 endif()
 
 emp_add_module(style

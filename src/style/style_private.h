@@ -40,6 +40,39 @@ float emp_number(float value);
 
 /* --- emp_style_fields.c: the table of all fields --- */
 
+typedef enum emp_field_kind {
+    EMP_FIELD_NUMBER,     /* 0 or more */
+    EMP_FIELD_ANY_NUMBER, /* also negative */
+    EMP_FIELD_COUNT,      /* a whole number from 1 to EMP_TRACKS_MAX */
+    EMP_FIELD_PERCENT,    /* 0 to 100 */
+    EMP_FIELD_SIZE,       /* 0 or more, EMP_FULL, EMP_FRACTION or EMP_FIT */
+    EMP_FIELD_TRACKS,     /* an array of tracks */
+    EMP_FIELD_COLOR,
+    EMP_FIELD_TOKEN,      /* a struct with one uint16_t */
+    EMP_FIELD_KEYWORD,    /* an enum */
+    EMP_FIELD_SIDES       /* flags of emp_sides_t */
+} emp_field_kind_t;
+
+typedef struct emp_field {
+    const char *name;
+    size_t offset; /* in emp_style_values_t */
+    size_t size;
+    emp_field_kind_t kind;
+    uint32_t first;   /* EMP_FIELD_TOKEN and EMP_FIELD_KEYWORD: the smallest number */
+    uint32_t last;    /* EMP_FIELD_TOKEN and EMP_FIELD_KEYWORD: the largest number */
+    const char *hint; /* EMP_FIELD_TOKEN, EMP_FIELD_KEYWORD and EMP_FIELD_SIDES: what the field accepts */
+    bool no_stretch;  /* The field does not accept EMP_STRETCH. */
+} emp_field_t;
+
+/* Returns NULL if no field has this name. */
+const emp_field_t *emp_style_find_field(const char *name);
+
+/* Returns NULL if the value is correct. Otherwise it returns what the field accepts. */
+const char *emp_style_field_error(const emp_style_values_t *values, const emp_field_t *field);
+
+/* Finds a block by its name in emp_style_t, for example "hover". The base block has no name here. */
+bool emp_style_find_block(const char *name, emp_style_block_t *block);
+
 /* Returns EMP_ERROR_INVALID_ARGUMENT if a field has a wrong value, and names the field in the log. */
 emp_result_t emp_style_check(const emp_style_t *style);
 
@@ -74,6 +107,7 @@ void emp_shared_style_release(emp_shared_style_t *shared);
 
 /* Compares the values, but not the names. copy comes from emp_style_copy. */
 bool emp_shared_style_has_values(const emp_shared_style_t *shared, const emp_style_t *copy);
+bool emp_shared_style_has_name(const emp_shared_style_t *shared, const char *name);
 
 /* --- emp_style_sheet.c: the LVGL styles for a list of styles --- */
 
@@ -226,7 +260,14 @@ bool emp_text_equal(emp_text_values_t first, emp_text_values_t second);
  * grid: they must be members of the block. */
 void emp_write_layout(const emp_sheet_key_t *key, const emp_style_values_t *values, emp_sheet_block_t *block);
 
-/* --- emp_style_value_text.c: values as text, for emp_style_describe.c --- */
+/* --- emp_style_value_text.c: values as text, for emp_style_describe.c and emp_style_read.c --- */
+
+/* Finds the token or the keyword with this name, for example "EMP_RADIUS_MD". Its number is from first to last. Returns 0
+ * if there is none. */
+uint32_t emp_find_name(const char *name, uint32_t first, uint32_t last);
+
+/* Finds a color by its name, for example "EMP_BLUE_500", but not EMP_RGB. */
+bool emp_find_color(const char *name, emp_color_t *color);
 
 /* How a value becomes a text */
 typedef enum emp_value_kind {
