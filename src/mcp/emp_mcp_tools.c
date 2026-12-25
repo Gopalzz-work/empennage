@@ -1,0 +1,67 @@
+/* The tools as the agent sees them. The descriptions are instructions for the agent. */
+
+#include "mcp_private.h"
+
+#define STYLE_FORMAT \
+    "The fields have the names and the units of emp_style_t in C. Example: {\"pad\": 4, \"bg\": \"EMP_PRIMARY\", " \
+    "\"bg.opacity\": 90, \"w\": \"EMP_FULL\", \"col_tracks\": [\"EMP_FR(1)\", 40], \"hover\": {\"bg\": " \
+    "\"EMP_ACCENT\"}}. The blocks are sm, md, lg, hover, focus, pressed and disabled."
+
+static const emp_mcp_tool_t tools[] = {
+    {"get_widget_tree",
+     "Lists the widgets of all windows: the number, the parent, the type, the text, the box in logical pixels, the states "
+     "and the names of the styles. Other tools need the number of a widget.",
+     true,
+     {{"widget", EMP_MCP_WIDGET, false, "Lists only this widget and the widgets in it."}}},
+    {"get_selected_widget",
+     "Returns the widget that the developer selected in the app. The developer presses F12 and clicks a widget. Use this "
+     "tool if the developer writes about \"this\" widget.",
+     true,
+     {{0}}},
+    {"describe_widget",
+     "Returns the box, the styles and each final value of a widget, and the style and the block that supplied each value. "
+     "Use this tool to find why a widget has its size, its position or its color.",
+     true,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."}}},
+    {"get_theme", "Returns the design tokens of the active theme with their values. Lengths are logical pixels.", true, {{0}}},
+    {"get_screenshot",
+     "Returns an image of one window. The panel of the inspector is not on it. Use this tool after each change to see the "
+     "result.",
+     true,
+     {{"widget", EMP_MCP_WIDGET, false, "A widget in the window. Without it, the result is the first window."}}},
+    {"set_style",
+     "Changes the look or the layout of a widget as a preview. The source code does not change. A second call for the same "
+     "widget replaces the first one. The result has the new final values. If a value did not change, a stronger style "
+     "supplied it.",
+     false,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."}, {"style", EMP_MCP_STYLE, true, STYLE_FORMAT}}},
+    {"create_widget",
+     "Makes a new widget as a preview. The source code does not change, and the widget does nothing if the user clicks it. "
+     "Returns the number of the widget. The panels of tabs are widgets in the tabs: get_widget_tree lists them.",
+     false,
+     {{"type", EMP_MCP_TEXT, true,
+       "container, label, button, checkbox, switch, slider, select, tabs, text_input or table."},
+      {"parent", EMP_MCP_WIDGET, true, "The number of the parent."},
+      {"index", EMP_MCP_NUMBER, false, "The place among the children of the parent. 0 is the first one. Default: the last one."},
+      {"text", EMP_MCP_TEXT, false, "The text of the widget. For a text_input, its content."},
+      {"variant", EMP_MCP_TEXT, false,
+       "The C name of the variant of a label, a button or tabs, for example EMP_BUTTON_OUTLINE or EMP_LABEL_TITLE."},
+      {"size", EMP_MCP_TEXT, false, "EMP_SIZE_SM, EMP_SIZE_MD or EMP_SIZE_LG."},
+      {"items", EMP_MCP_TEXTS, false,
+       "The items of a select, the titles of tabs, or the titles of the columns of a table."},
+      {"placeholder", EMP_MCP_TEXT, false, "The text of an empty text_input or select."},
+      {"value", EMP_MCP_NUMBER, false,
+       "The value of a slider from 0 to 100, the selected item of a select or tabs, or the number of rows of a table."},
+      {"checked", EMP_MCP_BOOL, false, "The value of a checkbox or a switch."},
+      {"disabled", EMP_MCP_BOOL, false, "The user cannot use the widget."},
+      {"style", EMP_MCP_STYLE, false, STYLE_FORMAT}}},
+    {"remove_preview",
+     "Removes the changes of set_style and create_widget. Call it before the developer starts to use the app again.",
+     false,
+     {{"widget", EMP_MCP_WIDGET, false, "Removes only the changes of this widget. Without it, removes all changes."}}},
+};
+
+const emp_mcp_tool_t *emp_mcp_tool_at(size_t index)
+{
+    return index < sizeof(tools) / sizeof(tools[0]) ? &tools[index] : NULL;
+}
