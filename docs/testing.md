@@ -177,6 +177,7 @@ ctest --preset linux-clang-fuzz
 | Test | Input |
 | --- | --- |
 | `fuzz_theme_file` | The text of a theme file. After an error, the theme must be the old one, and the error must have a place. |
+| `fuzz_json` | JSON text. The writer writes each correct string again, and the reader must return the same string. |
 | `fuzz_utf8` | Text from the user, the clipboard or the app |
 | `fuzz_font` | A font file. The test corrects the checksums, because `emp_font_add` rejects a font with a wrong one. It then makes the images of some glyphs. |
 

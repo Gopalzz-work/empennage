@@ -39,8 +39,7 @@ static void skip_space(emp_json_t *json)
 
 /* --- Text --- */
 
-/* Returns the number of bytes of the UTF-8 character at the start of the text, or 0 if it is not correct. */
-static size_t character_size(const char *text, size_t length)
+size_t emp_json_character_size(const char *text, size_t length)
 {
     const unsigned char first = (unsigned char)text[0];
     size_t size = 0;
@@ -125,7 +124,7 @@ static bool read_text(emp_json_t *json)
         }
         uint32_t character = 1;
         const bool is_escape = text[0] == '\\';
-        const size_t size = is_escape ? read_escape(text, length, &character) : character_size(text, length);
+        const size_t size = is_escape ? read_escape(text, length, &character) : emp_json_character_size(text, length);
         if (size == 0U) {
             return fail_here(json, is_escape ? "This escape is not correct." : "This character is not correct UTF-8.");
         }

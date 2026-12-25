@@ -1,5 +1,7 @@
-/* Reads JSON (RFC 8259) from an untrusted text, one item after the other. The reader allocates no memory, writes no
- * static data and uses no recursion. Each item reads a minimum of one byte, thus each loop over the items ends. */
+/* Reads and writes JSON (RFC 8259).
+ *
+ * The reader accepts an untrusted text and returns one item after the other. It allocates no memory, writes no static
+ * data and uses no recursion. Each item reads a minimum of one byte, thus each loop over the items ends. */
 
 #ifndef EMP_INTERNAL_JSON_H
 #define EMP_INTERNAL_JSON_H
@@ -70,5 +72,48 @@ bool emp_json_copy_text(const emp_json_t *json, size_t start, char *buffer, size
 
 /* Sets the error. It always returns false. */
 bool emp_json_fail(emp_json_failure_t *failure, emp_result_t result, size_t at, const char *message);
+
+/* Returns the number of bytes of the UTF-8 character at the start of the text, or 0 if it is not correct. length is 1 or
+ * more. */
+size_t emp_json_character_size(const char *text, size_t length);
+
+/* --- The writer --- */
+
+/* Writes one JSON value without line ends. The memory grows up to the limit. After the first error, all functions have no
+ * effect, thus the caller checks only the result of emp_json_writer_result. The caller writes the items in a correct
+ * order: a key before each value of an object. */
+typedef struct emp_json_writer {
+    char *text; /* It always has a terminator. NULL before the first item. The caller releases it with emp_free. */
+    size_t length;
+    size_t capacity;
+    size_t limit;        /* the largest length, without the terminator */
+    bool needs_comma;
+    emp_result_t result; /* the first error */
+} emp_json_writer_t;
+
+emp_json_writer_t emp_json_writer_open(size_t limit);
+
+/* Returns EMP_ERROR_LIMIT_REACHED or EMP_ERROR_OUT_OF_MEMORY if the text is not complete. */
+emp_result_t emp_json_writer_result(const emp_json_writer_t *writer);
+
+void emp_json_write_object(emp_json_writer_t *writer);
+void emp_json_write_object_end(emp_json_writer_t *writer);
+void emp_json_write_array(emp_json_writer_t *writer);
+void emp_json_write_array_end(emp_json_writer_t *writer);
+void emp_json_write_key(emp_json_writer_t *writer, const char *key);
+
+/* Each byte that is not correct UTF-8 becomes U+FFFD. NULL is an empty text. */
+void emp_json_write_text(emp_json_writer_t *writer, const char *text);
+
+/* Infinity and "not a number" become null. */
+void emp_json_write_number(emp_json_writer_t *writer, double number);
+void emp_json_write_bool(emp_json_writer_t *writer, bool value);
+void emp_json_write_null(emp_json_writer_t *writer);
+
+/* Writes a value that is JSON already. The function does not check it. */
+void emp_json_write_value(emp_json_writer_t *writer, const char *json, size_t length);
+
+/* Writes the bytes as a string in base64. */
+void emp_json_write_base64(emp_json_writer_t *writer, const uint8_t *data, size_t size);
 
 #endif
