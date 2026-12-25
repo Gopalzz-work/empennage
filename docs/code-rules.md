@@ -11,7 +11,7 @@ cmake -P tools/code-rules/check.cmake
 | | Rule | Check |
 | --- | --- | --- |
 | 1 | No `goto` and no recursion. | Tool |
-| 2 | Each loop has a fixed upper limit. There are two exceptions: the event loop, and the loop of `emp_stop` that waits for other threads in `emp_post`. | Reviewer |
+| 2 | Each loop has a fixed upper limit. There are four exceptions: the event loop, the loop of `emp_stop` that waits for other threads in `emp_post`, and in the MCP server the thread that waits for clients and the program that reads the messages of the agent. | Reviewer |
 | 3 | No allocation in a steady frame. | Reviewer. The spec also requires a test that counts allocations. |
 | 4 | A function has 60 lines or fewer. Data tables are an exception. | Tool |
 | 5 | An assertion is necessary where a real invariant exists. | Reviewer |

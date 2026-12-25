@@ -29,6 +29,9 @@ target_link_libraries(public_headers PRIVATE empennage::empennage empennage::tes
 if(EMP_BUILD_DEVTOOLS)
   target_link_libraries(public_headers PRIVATE empennage::devtools)
 endif()
+if(EMP_BUILD_MCP)
+  target_link_libraries(public_headers PRIVATE empennage::mcp)
+endif()
 
 emp_check_headers(internal_headers emp_internal ${internal_headers})
 target_link_libraries(internal_headers PRIVATE ${internal_libraries} lvgl::lvgl Vulkan::Headers)

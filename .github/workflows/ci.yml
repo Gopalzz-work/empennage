@@ -30,7 +30,7 @@ jobs:
           - os: ubuntu-24.04
             configure: linux-clang-tsan
             preset: linux-clang-tsan
-            tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|core_ui_thread|theme_file_threads|devtools_theme_watch$"
+            tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
