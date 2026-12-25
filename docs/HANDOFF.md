@@ -1,6 +1,6 @@
 # Handoff
 
-2026-12-24, branch `main` after the merge of #57
+2026-12-25, branch `feat/mcp-server`
 
 ## Done
 
@@ -13,7 +13,7 @@
 
 ## In progress
 
-- Nothing.
+- An MCP server for coding agents. `docs/plans/2026-12-25-mcp-server.md` has the plan. Part A (the tools, tasks 1 to 6) is complete, and only tests can call the tools. Part B (the connection, tasks 7 to 9) comes next. It is for a release after 1.0.
 
 ## Next
 
