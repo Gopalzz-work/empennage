@@ -1,10 +1,13 @@
 /* The gallery app: each component of Empennage in each variant, size and state. F12 opens the inspector, if the build has
- * the devtools. */
+ * the devtools. A coding agent can see and change the app, if the build has the MCP server. */
 
 #include "gallery.h"
 
 #ifdef GALLERY_DEVTOOLS
 #include <empennage/devtools.h>
+#endif
+#ifdef GALLERY_MCP
+#include <empennage/mcp.h>
 #endif
 
 #include <stdio.h>
@@ -25,6 +28,9 @@ static emp_result_t run(gallery_t *gallery)
     if (result != EMP_OK) {
         return result;
     }
+#endif
+#ifdef GALLERY_MCP
+    (void)emp_mcp_start("Empennage gallery"); /* After an error, the gallery continues, and the log has the reason. */
 #endif
     result = gallery_create(gallery, emp_window_screen(window));
     return result == EMP_OK ? emp_run() : result;

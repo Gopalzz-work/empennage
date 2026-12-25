@@ -128,6 +128,7 @@ CMake downloads these versions, and CI tests only these:
 | Errors and the log | [docs/errors.md](docs/errors.md) |
 | Fonts | [docs/fonts.md](docs/fonts.md) |
 | Inspector | [docs/inspector.md](docs/inspector.md) |
+| MCP server for coding agents | [docs/mcp.md](docs/mcp.md) |
 | Tests of an app | [docs/testing.md](docs/testing.md) |
 | Versions and the public API | [docs/versioning.md](docs/versioning.md) |
 | Plan for the next versions | [docs/roadmap.md](docs/roadmap.md) |

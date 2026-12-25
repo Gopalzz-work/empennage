@@ -64,7 +64,7 @@ cmake -P tools/shaders/compile.cmake
 | `EMP_BUILD_EXAMPLES` | Build the examples |
 | `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
-| `EMP_BUILD_MCP` | Build the MCP server for coding agents. It needs `EMP_BUILD_DEVTOOLS`. |
+| `EMP_BUILD_MCP` | Build the MCP server for coding agents and its program `empennage_mcp`. It needs `EMP_BUILD_DEVTOOLS`. See `docs/mcp.md`. |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
 | `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |

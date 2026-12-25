@@ -17,7 +17,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 - Fuzz tests for theme files, fonts and UTF-8 text.
 - `SECURITY.md`, `CONTRIBUTING.md`, the license list `THIRD_PARTY.md`, an SBOM, and a workflow for releases.
 - `empennage_memory`, which measures the memory of each step of a start.
-- The first part of an MCP server for coding agents, with the option `EMP_BUILD_MCP`. An agent cannot connect yet.
+- An MCP server, with the option `EMP_BUILD_MCP`. A coding agent sees the running app and changes it as a preview.
 
 ### Changed
 

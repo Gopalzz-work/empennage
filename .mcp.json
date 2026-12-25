@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "empennage": {
+      "command": "${EMPENNAGE_MCP:-empennage_mcp}",
+      "args": []
+    }
+  }
+}
