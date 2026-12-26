@@ -13,7 +13,7 @@ if (emp_inspector_start(0) != EMP_OK) {
 ## Use
 
 1. Press F12. The panel opens in the window that has the keyboard.
-2. Click a widget. A widget that does not react to a click is also possible. Click the same place again to select the parent.
+2. Click a widget. A widget that does not react to a click is also possible. Click the same place again to select the parent. A click on the text of a button selects the button. To select the text itself, click the same place again until the selection starts again after the last parent.
 3. Turn the wheel to scroll the panel.
 4. Press F12 again to close the inspector.
 
