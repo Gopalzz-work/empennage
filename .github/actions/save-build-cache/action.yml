@@ -1,0 +1,21 @@
+name: Save the build cache
+description: Shows the result of the compiler cache. On main, it also saves the cache. A pull request reads the cache of main.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      # Only the files of this build stay in the cache, thus it does not grow.
+      run: |
+        ccache --show-stats --verbose
+        ccache --evict-older-than 3600s
+    - if: github.ref == 'refs/heads/main' && env.EMP_CCACHE_KEY != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ env.EMP_CCACHE_KEY }}
+    - if: github.ref == 'refs/heads/main' && env.EMP_DEPENDENCIES_KEY != ''
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/dependencies
+        key: ${{ env.EMP_DEPENDENCIES_KEY }}

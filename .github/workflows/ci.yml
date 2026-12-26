@@ -21,24 +21,43 @@ jobs:
       matrix:
         include:
           # windows-2022 has Visual Studio 2022, the oldest version that Empennage supports.
-          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-debug }
+          # The two release jobs use the commands of docs/build.md without a change. The compiler cache cannot keep files
+          # of a precompiled header and debug information in a PDB, thus the other jobs have options.
+          - os: windows-2022
+            configure: windows-msvc
+            preset: windows-msvc-debug
+            ninja: true
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
           - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
           - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
-          - { os: ubuntu-24.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
-          - { os: ubuntu-24.04, configure: linux-clang-asan, preset: linux-clang-asan }
+          - os: ubuntu-24.04
+            configure: linux-gcc-asan
+            preset: linux-gcc-asan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+          - os: ubuntu-24.04
+            configure: linux-clang-asan
+            preset: linux-clang-asan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
           # The thread sanitizer runs only the tests that use more than one thread.
           - os: ubuntu-24.04
             configure: linux-clang-tsan
             preset: linux-clang-tsan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
             tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
-        run: bash .github/install-linux-packages.sh
-      - run: cmake --preset ${{ matrix.configure }}
+        run: bash .github/install-linux-packages.sh ccache
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: ${{ matrix.preset }}
+      - if: matrix.ninja
+        uses: ./.github/actions/msvc-ninja
+      - run: cmake --preset ${{ matrix.configure }} ${{ matrix.options }}
       - run: cmake --build --preset ${{ matrix.preset }}
+      - uses: ./.github/actions/save-build-cache
       # docs/testing.md describes the monitor of each system.
       - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
       # docs/testing.md describes the images.
@@ -61,11 +80,14 @@ jobs:
       VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash .github/install-linux-packages.sh
-      - run: sudo apt-get install --yes --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      - run: bash .github/install-linux-packages.sh ccache libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: vulkan
       # No other job runs the Vulkan code, thus this one also has the sanitizers.
-      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON
+      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
       - run: cmake --build --preset linux-gcc-asan
+      - uses: ./.github/actions/save-build-cache
       # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
       - run: xvfb-run --auto-servernum ctest --preset linux-gcc-asan -L vulkan
       - name: Device report
@@ -162,7 +184,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
-        run: bash .github/install-linux-packages.sh
+        run: bash .github/install-linux-packages.sh ccache
+      # The job downloads the dependencies, as an app does.
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: example-${{ matrix.example }}-${{ matrix.compiler }}
+          dependencies: false
       # An app needs no shader tools. If a new image has one of them, this job proves nothing.
       - name: No shader tools
         shell: bash
@@ -176,6 +203,7 @@ jobs:
           -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
           ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
       - run: cmake --build build/example --config Release --parallel 4
+      - uses: ./.github/actions/save-build-cache
       # docs/build.md describes the limits.
       - if: matrix.size
         name: Size of the program

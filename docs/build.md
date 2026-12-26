@@ -211,3 +211,10 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.
+
+The jobs use a cache to be faster:
+
+- **Compiler cache:** `ccache` keeps the result of each compiler call. A changed source file, header, option or compiler version gives a new compiler call. `ccache` does not keep a call that fails, and a warning is an error here, thus the cache cannot hide a warning.
+- **Dependencies:** a folder for `EMP_DEPS_DIR` from `.github/get-dependencies.sh`. A change in `cmake/EmpPins.cmake` makes a new one. The `Example` jobs and the jobs for an app with its own LVGL download the dependencies with CMake.
+- Only a run on `main` saves the caches, and all other runs read them. To build without the caches, delete them on the page "Actions" of the repo, then start the run again.
+- The two release jobs use the commands of this page without other options. The other jobs turn off the precompiled header of SDL3. `windows-msvc-debug` also uses Ninja and puts the debug information into the object files, because the compiler cache cannot read a PDB.
