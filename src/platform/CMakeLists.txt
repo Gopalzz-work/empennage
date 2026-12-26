@@ -10,6 +10,16 @@ if(EMP_BUILD_DEVTOOLS)
   set(devtools_sources emp_file.c)
 endif()
 
+# Only the MCP server uses these sources.
+set(mcp_sources "")
+set(mcp_libraries "")
+if(EMP_BUILD_MCP)
+  set(mcp_sources emp_local_socket.c emp_thread.c)
+  if(WIN32)
+    set(mcp_libraries ws2_32)
+  endif()
+endif()
+
 emp_add_module(platform
   SOURCES
     emp_clipboard.c
@@ -30,5 +40,6 @@ emp_add_module(platform
     emp_windowless.c
     ${test_sources}
     ${devtools_sources}
+    ${mcp_sources}
   DEPENDS core
-  LIBRARIES lvgl::lvgl SDL3::SDL3)
+  LIBRARIES lvgl::lvgl SDL3::SDL3 ${mcp_libraries})

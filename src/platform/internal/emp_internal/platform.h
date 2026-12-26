@@ -46,6 +46,11 @@ void emp_platform_accept_messages(void);
  * that the app made with LVGL. After this call no widget exists. emp_stop calls it before it stops the other modules. */
 void emp_platform_close_windows(void);
 
+/* Sets a function that ends the thread of a separate library, because emp_stop does not know this library. It runs one time in
+ * the next emp_stop: after the last message, and before the windows close. Returns false if emp_stop runs already. The library
+ * must not start its thread then. */
+bool emp_platform_on_stop(void (*hook)(void));
+
 /* Stops SDL3. */
 void emp_platform_stop(void);
 

@@ -1,6 +1,7 @@
 /* Finds the function of a tool, checks the arguments and reads them. */
 
 #include "mcp_private.h"
+#include "message_private.h"
 
 #include <emp_internal/core.h>
 #include <emp_internal/memory.h>
@@ -39,18 +40,6 @@ bool emp_mcp_fail(emp_mcp_call_t *call, const char *format, ...)
     return false;
 }
 
-/* Reads the next key of the object and its value. Returns false at the end of the object. The reader must be behind "{". */
-static bool next_member(emp_json_t *json, char name[NAME_SIZE])
-{
-    if (!emp_json_next(json) || json->kind != EMP_JSON_KEY) {
-        return false;
-    }
-    if (!emp_json_copy_text(json, json->start, name, NAME_SIZE)) {
-        name[0] = '\0'; /* The name is too long, thus no tool has it. */
-    }
-    return emp_json_next(json);
-}
-
 bool emp_mcp_find(emp_mcp_call_t *call, const char *name, emp_json_t *value)
 {
     emp_json_t json = emp_json_open(call->arguments, call->length, 0, &call->failure);
@@ -58,7 +47,7 @@ bool emp_mcp_find(emp_mcp_call_t *call, const char *name, emp_json_t *value)
         return false;
     }
     char found[NAME_SIZE];
-    while (next_member(&json, found)) {
+    while (emp_mcp_next_member(&json, found, sizeof(found))) {
         if (strcmp(found, name) == 0) {
             *value = json;
             return true;
@@ -140,7 +129,7 @@ static bool check_arguments(emp_mcp_call_t *call, const emp_mcp_tool_t *tool)
         return emp_mcp_fail(call, "The arguments are not a JSON object.");
     }
     char name[NAME_SIZE];
-    while (next_member(&json, name)) {
+    while (emp_mcp_next_member(&json, name, sizeof(name))) {
         const emp_mcp_argument_t *argument = find_argument(tool, name);
         if (argument == NULL) {
             return emp_mcp_fail(call, "The tool %s has no argument \"%s\".", tool->name, name);
@@ -164,15 +153,6 @@ static bool check_arguments(emp_mcp_call_t *call, const emp_mcp_tool_t *tool)
     return true;
 }
 
-static const emp_mcp_tool_t *find_tool(const char *name)
-{
-    const emp_mcp_tool_t *tool = emp_mcp_tool_at(0);
-    for (size_t i = 1; tool != NULL && strcmp(tool->name, name) != 0; i++) {
-        tool = emp_mcp_tool_at(i);
-    }
-    return tool;
-}
-
 /* --- Run --- */
 
 void emp_mcp_run(const char *tool, const char *arguments, size_t length, emp_mcp_answer_t *answer)
@@ -184,7 +164,7 @@ void emp_mcp_run(const char *tool, const char *arguments, size_t length, emp_mcp
         (void)emp_mcp_fail(&call, "%s", emp_result_text(result));
         return;
     }
-    const emp_mcp_tool_t *found = find_tool(tool);
+    const emp_mcp_tool_t *found = emp_mcp_find_tool(tool);
     if (found == NULL) {
         (void)emp_mcp_fail(&call, "The app has no tool \"%s\".", tool);
         return;

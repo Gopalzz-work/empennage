@@ -1,6 +1,6 @@
 # Handoff
 
-2026-12-25, branch `feat/mcp-server`
+2026-12-25, branch `feat/mcp-connection`
 
 ## Done
 
@@ -13,7 +13,7 @@
 
 ## In progress
 
-- An MCP server for coding agents. `docs/plans/2026-12-25-mcp-server.md` has the plan. Part A (the tools, tasks 1 to 6) is complete, and only tests can call the tools. Part B (the connection, tasks 7 to 9) comes next. It is for a release after 1.0.
+- An MCP server for coding agents (`docs/mcp.md`). `docs/plans/2026-12-25-mcp-server.md` has the plan. Part A (the tools) is merged (#59). Part B (the connection) is complete on this branch. A person must still do the manual check with Claude Code and the gallery, on Windows and on Linux. It is for a release after 1.0.
 
 ## Next
 
@@ -29,10 +29,13 @@
 - SDL3 ignored mouse messages from a different program (`PostMessage`), thus a script could not click in the gallery.
 - Some Vulkan tests depend on the load of the GPU. Test a change of `src/gpu/emp_gpu_memory.c` many times with a busy CPU: 4 CI runs passed with an error that 6 of 20 runs under load showed.
 - One benchmark run proves nothing. Compare with plain LVGL in the same run: a busy computer changed its theme time from 125 ms to 182 ms.
+- A client can connect between `bind` and `listen` of a new socket, and the system refuses it. `emp_local_socket_connect` tries again. The error came only under load.
+- `empennage_mcp` stays open while a coding agent runs. On Windows, the next build then cannot replace it. Use a copy outside of the build folder.
 - CMake 3.28 gives an error for a regular expression that can match an empty text. A newer CMake does not.
 
 ## Unverified
 
+- The MCP server with a real coding agent. The MCP Inspector and a test client worked with it.
 - The theme change on the reference computer of #37. The draft release and the build provenance of the workflow "Release" need a tag.
 - The gallery by hand, a real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
 - Two monitors with different scales, a real touch screen, Wayland, MinGW and Linux ARM64.

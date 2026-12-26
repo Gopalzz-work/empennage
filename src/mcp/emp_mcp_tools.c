@@ -1,6 +1,8 @@
 /* The tools as the agent sees them. The descriptions are instructions for the agent. */
 
-#include "mcp_private.h"
+#include "tools_private.h"
+
+#include <string.h>
 
 #define STYLE_FORMAT \
     "The fields have the names and the units of emp_style_t in C. Example: {\"pad\": 4, \"bg\": \"EMP_PRIMARY\", " \
@@ -64,4 +66,13 @@ static const emp_mcp_tool_t tools[] = {
 const emp_mcp_tool_t *emp_mcp_tool_at(size_t index)
 {
     return index < sizeof(tools) / sizeof(tools[0]) ? &tools[index] : NULL;
+}
+
+const emp_mcp_tool_t *emp_mcp_find_tool(const char *name)
+{
+    const emp_mcp_tool_t *tool = emp_mcp_tool_at(0);
+    for (size_t i = 1; tool != NULL && strcmp(tool->name, name) != 0; i++) {
+        tool = emp_mcp_tool_at(i);
+    }
+    return tool;
 }

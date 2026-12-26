@@ -95,6 +95,7 @@ Most tests use the windowless app. Only these tests of the platform module and t
 | `platform_stop_window` | A callback of a widget, a message handler and `on_close` call `emp_stop` while `emp_run` runs. |
 | `platform_drag` | Windows only. The test starts the event loop that Windows runs while the user drags an edge, with the message of the system menu. A message runs during the drag. Its handler ends the drag with `emp_quit`, `emp_window_close` or `emp_stop`. |
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
+| `mcp_idle` | An idle app with an MCP server obeys the same limits. |
 | `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
@@ -145,7 +146,7 @@ The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|core_ui_thread|theme_file_threads|devtools_theme_watch$'
+ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle'
 ```
 
 | Test | What it proves |
@@ -154,6 +155,8 @@ ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wro
 | `core_ui_thread` | Each thread sees that it is not the UI thread. |
 | `platform_event_loop` | A message of a different thread wakes the event loop. See the table above. |
 | `devtools_theme_watch` | The watch of a theme file refuses a different thread. |
+| `platform_local_socket` | Two threads exchange lines of up to 3 MB. A cancel ends the wait of a different thread and each later wait. |
+| `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |

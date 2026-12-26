@@ -7,7 +7,7 @@ This document describes the interfaces between the modules and the reasons for t
 | Module | Uses | Public headers | Internal headers |
 | --- | --- | --- | --- |
 | core | none | `core.h`, `log.h`, `limits.h`, `display.h`, `version.h` | `core.h`, `log.h`, `assert.h`, `memory.h`, `system.h`, `json.h` |
-| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h` |
+| platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h`, `local_socket.h`, `thread.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
 | draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
@@ -16,7 +16,7 @@ This document describes the interfaces between the modules and the reasons for t
 | component | core, platform, style | `component.h` and one header for each component | none |
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
-| mcp | core, platform, style, theme, component, devtools | none yet | `mcp_call.h` |
+| mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
 | testkit | core, platform | `testkit.h` | none |
 
 Four points are different from the table in the spec:
@@ -56,7 +56,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Drag of a window.** While the user moves a window or its edge on Windows, Windows runs its own event loop, and SDL3 does not return to `emp_platform_step`. SDL3 then sends `SDL_EVENT_WINDOW_EXPOSED` with `data1 == 1` from a timer, each 10 ms or more. The event watch `draw_live_size` handles the messages and the timers and draws the windows. It runs inside the window function of SDL3, thus it must not close a window or stop SDL3. It calls `emp_windows_leave_callbacks`, which leaves this work for the end of the step. If a callback closes a window, stops the app or calls `emp_quit`, `emp_sdl_end_drag` sends `WM_CANCELMODE`. The loop of Windows then ends, and the step continues.
 
-**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` is on.
+**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` or `EMP_BUILD_MCP` is on.
 
 **Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 
@@ -67,8 +67,11 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **Source of a value:** `emp_style_describe` writes a mark into the LVGL style of a sheet, reads the widget and restores the value. LVGL sends no event for this. LVGL has no public function that lists the styles of a widget, and only the draw module can use private headers.
 - The code in the style module is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 
-**MCP server.** The module `mcp` contains the tools for a coding agent. The connection to the agent does not exist yet: `docs/plans/2026-12-25-mcp-server.md` has the plan.
+**MCP server.** `docs/mcp.md` describes what a developer sees, and ADR-0009 gives the reason for the two parts. The program in `mcp/program` speaks MCP. The module `mcp` in the app has the socket and the tools.
 
+- **Connection:** `message_private.h` has the messages. Each call has its own connection, thus the program finds an app that started again. The code of `local_socket.h` and `thread.h` in the platform module is in the library only if `EMP_BUILD_MCP` is on.
+- **Thread:** a thread in `emp_mcp_server.c` waits for the program and gives each call to the UI thread with `emp_post`. After 10 seconds it leaves the call, and the UI thread then releases it.
+- **Stop:** `emp_stop` does not know this library, thus `emp_platform_on_stop` keeps a function that ends the thread. It runs after the last message, because no call exists then, and before the windows close. A socket pair cancels the wait of the thread. A signal or a closed socket does not do this on both systems.
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
@@ -225,7 +228,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 | More Vulkan windows | `gpu/emp_gpu_window.c`, `gpu/emp_gpu_queue.c`, the retry timer in `draw/emp_vulkan_driver.c` |
 | Fallback and reset | `start/emp_start.c`, `platform/emp_window.c`, `draw/emp_draw_repair.c`, `draw/emp_vulkan_driver.c`, `gpu/emp_gpu_device.c`, `gpu/emp_gpu_window.c` |
 | Theme file | `theme/emp_theme_file*.c`, `emp_color_space.c`, `core/emp_json.c`, `devtools/emp_theme_watch.c`, `platform/emp_file.c` |
-| MCP server | `mcp`, `style/emp_style_read.c`, `core/emp_json_write.c`, and `emp_png_encode` in `platform/emp_png_file.c` |
+| MCP server | `mcp`, `style/emp_style_read.c`, `core/emp_json_write.c`, `platform/emp_local_socket.c`, `emp_thread.c`, and `emp_png_encode` in `emp_png_file.c` |
 | Inspector | `devtools/emp_inspector*.c`, `style/emp_style_describe.c`, `emp_style_value_text.c`, and the input filter in `platform/emp_input.c` |
 
 ## Rules and reasons for changes

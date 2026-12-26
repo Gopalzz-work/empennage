@@ -1,0 +1,73 @@
+# MCP server for coding agents
+
+A coding agent such as Claude Code can see your running app and change it as a preview, through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You write "Why is this button too wide?", and the agent reads the styles of the button.
+
+**The agent gets the texts and the images of your app, and sends them to its model provider.** Do not show private data in the app while an agent uses it. Do not give an app with `empennage::mcp` to a customer.
+
+## Setup
+
+1. Build Empennage with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_MCP`. Both are off when an app adds Empennage. The build then has the library `empennage::mcp` and the program `empennage_mcp`.
+2. Link the app with `empennage::mcp` and `empennage::devtools`, and start both after the window:
+
+<!-- code: in a function -->
+```c
+/* Include <empennage/devtools.h> and <empennage/mcp.h>. */
+if (emp_inspector_start(0) != EMP_OK || emp_mcp_start("My app") != EMP_OK) {
+    /* The app continues. The log has the reason. */
+}
+```
+
+3. Copy the program `empennage_mcp` to a folder outside of the build folder. The agent keeps the program open, and Windows cannot replace an open program at the next build. In this repo, the program is `build/<preset>/src/mcp/program/Debug/empennage_mcp.exe` on Windows and `build/<preset>/src/mcp/program/empennage_mcp` on Linux.
+4. Tell the agent where the program is. For Claude Code:
+
+```sh
+claude mcp add empennage -- /path/to/empennage_mcp
+```
+
+This repo has the file `.mcp.json` for its gallery. Claude Code then starts the program in the environment variable `EMPENNAGE_MCP`, or `empennage_mcp` from `PATH`.
+
+## Use
+
+1. Start the app. You can build and start it again at any time, because the program waits up to 5 seconds for a new app.
+2. Press F12 and click a widget. Then write about "this" widget.
+3. The agent shows a change as a preview. The source code does not change, and the preview ends with the app.
+4. If you agree, the agent writes the change in the C code with the same names, for example `EMP_PRIMARY`.
+
+| Tool | What the agent gets or does |
+| --- | --- |
+| `list_apps` | The running apps with their process numbers |
+| `get_widget_tree` | All widgets with their numbers, texts, boxes and states |
+| `get_selected_widget` | The widget that you selected with F12 |
+| `describe_widget` | The values of the inspector: the styles and the source of each value |
+| `get_theme` | The design tokens |
+| `get_screenshot` | An image of a window, without the inspector |
+| `set_style` | Changes the style of a widget as a preview |
+| `create_widget` | Makes a component or a container as a preview |
+| `remove_preview` | Removes one preview or all of them |
+
+If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
+
+## Problems
+
+| Message | Cause |
+| --- | --- |
+| No app runs | The app does not run, or it did not call `emp_mcp_start`. Look for an error in the log of the app. |
+| The app does not answer | A debugger stopped the app, or its UI thread was busy for more than 10 seconds. |
+| Build both from the same version | `empennage_mcp` is an old copy. Copy the new program, then start the agent again. |
+
+## Security
+
+- The app opens a Unix domain socket, and no network port. A web page or a different computer cannot connect.
+- The socket is in `%LOCALAPPDATA%\empennage-mcp` on Windows and in `/tmp/empennage-mcp-<user number>` on Linux. Only the same user can open this folder. The environment variable `EMP_MCP_FOLDER` selects a different folder for the app and the program. The path must be short, because the path of a socket has 107 bytes or fewer.
+- Each program of the same user can connect.
+- No tool reads a file, starts a program or uses the clipboard.
+
+## Limits
+
+- The agent cannot click or write in the app. Preview widgets do nothing.
+- An app has one server, which handles one call after the other.
+- The program supports MCP `2026-07-28` and `2025-11-25`.
+
+## An app without the server
+
+The library `empennage` contains no code of the server if `EMP_BUILD_MCP` is off. The test `no_devtools` in `tests/consumer` proves it. `docs/adr/0009-mcp-server-in-two-parts.md` gives the reason for the two parts.

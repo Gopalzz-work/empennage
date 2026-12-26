@@ -141,6 +141,14 @@ bool emp_messages_waiting(void)
     return message_count() > 0U;
 }
 
+bool emp_messages_open(void)
+{
+    lock_queue();
+    const bool open = queue.open;
+    unlock_queue();
+    return open;
+}
+
 static bool take_message(message_t *message)
 {
     lock_queue();

@@ -9,6 +9,9 @@
  * event loop can wait if it calls this function first. */
 bool emp_messages_waiting(void);
 
+/* Returns false before the end of emp_start, and while emp_stop runs. */
+bool emp_messages_open(void);
+
 /* Handles the messages that wait now. Messages that arrive during the call stay for the next call. Thus a handler that
  * sends a message each time cannot stop the event loop. */
 void emp_messages_handle(void);

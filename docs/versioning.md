@@ -24,12 +24,13 @@ The public API is all names in the headers `<empennage/...>` that are not in a p
 | `devtools.h` | Inspector and theme watch. An app needs the library `empennage::devtools`. |
 | `dialog.h` | Dialog |
 | `display.h` | Display scale |
-| `empennage.h` | All headers of this list, except `devtools.h` and `testkit.h` |
+| `empennage.h` | All headers of this list, except `devtools.h`, `mcp.h` and `testkit.h` |
 | `font.h` | Fonts of the app |
 | `key.h` | Key codes |
 | `label.h` | Label |
 | `limits.h` | Fixed limits |
 | `log.h` | Log |
+| `mcp.h` | The server for coding agents. An app needs the library `empennage::mcp`. |
 | `motion.h` | Reduced motion |
 | `palette.h` | Colors of Tailwind CSS |
 | `post.h` | Messages from other threads |
