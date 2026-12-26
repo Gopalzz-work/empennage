@@ -212,6 +212,12 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 
 `.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.
 
+The first job, `Plan`, decides what must run. `.github/plan.sh` describes the rules:
+
+- **All jobs** run for new code, and also if `Plan` fails or cannot read the GitHub API.
+- **A change of only `*.md` files in `docs/` or in the root folder** runs the code rules and the tests that read the documents.
+- **A tree that passed in a different run during the last 7 days**, for example in the pull request before a merge, runs no test again. On `main`, the jobs with a cache still build, because only `main` fills the caches. To run all tests, start the run again.
+
 The jobs use a cache to be faster:
 
 - **Compiler cache:** `ccache` keeps the result of each compiler call. A changed source file, header, option or compiler version gives a new compiler call. `ccache` does not keep a call that fails, and a warning is an error here, thus the cache cannot hide a warning.
