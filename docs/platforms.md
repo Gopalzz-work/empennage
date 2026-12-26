@@ -10,7 +10,15 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 - **MinGW-w64:** the repo has presets for GCC and Clang on Windows, but no CI job uses them.
 - **Real devices:** the tests send the events of a mouse, a touch screen and a keyboard. They do not use the devices.
 - **Several monitors:** monitors with different scales or frequencies have a manual test in [testing.md](testing.md#test-with-two-monitors).
-- **32-bit and ARM processors**
+- **32-bit processors**
+- **Linux ARM64 on a real device:** CI builds the library for ARM64 and runs the tests with the software renderer. See "Raspberry Pi".
+
+## Raspberry Pi
+
+Nobody tested Empennage on a Raspberry Pi yet (#39). These facts come from the documents of Mesa and Raspberry Pi:
+
+- The Vulkan renderer needs **Mesa 24.3 or later** on a Raspberry Pi 4 or 5. The [release notes of Mesa 24.3](https://docs.mesa3d.org/relnotes/24.3.0.html) name Vulkan 1.3 for the driver `v3dv`.
+- Raspberry Pi OS "Trixie" has [Mesa 25.0.7](https://archive.fosdem.org/2026/schedule/event/BMFQSE-raspberry-pi-gpu-drivers-from-bookworm-to-trixie/). If the driver has no Vulkan 1.3, `EMP_RENDERER_AUTO` uses the software renderer.
 
 ## Known limits
 

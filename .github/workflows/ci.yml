@@ -56,7 +56,7 @@ jobs:
       - run: ctest --preset ${{ matrix.preset }} -R '^docs_facts$'
 
   build:
-    name: ${{ matrix.preset }}
+    name: ${{ matrix.name || matrix.preset }}
     needs: plan
     # On main, this job also runs for a tree that passed, because only main fills the caches. It then skips the tests.
     if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
@@ -74,6 +74,8 @@ jobs:
             options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
           - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
           - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          # The processor of the Raspberry Pi 4 and 5 has the same architecture.
+          - { name: linux-arm64-gcc-release, os: ubuntu-24.04-arm, configure: linux-gcc-release, preset: linux-gcc-release }
           - os: ubuntu-24.04
             configure: linux-gcc-asan
             preset: linux-gcc-asan
@@ -96,7 +98,7 @@ jobs:
         run: bash .github/install-linux-packages.sh ccache
       - uses: ./.github/actions/restore-build-cache
         with:
-          name: ${{ matrix.preset }}
+          name: ${{ matrix.name || matrix.preset }}
       - if: matrix.ninja
         uses: ./.github/actions/msvc-ninja
       - run: cmake --preset ${{ matrix.configure }} ${{ matrix.options }}
@@ -110,7 +112,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-images-${{ matrix.preset }}
+          name: test-images-${{ matrix.name || matrix.preset }}
           path: build/*/test-images/
           if-no-files-found: ignore
 
