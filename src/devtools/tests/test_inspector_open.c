@@ -92,6 +92,31 @@ static void check_selection(void)
     emp_check(emp_inspector_stop() == EMP_OK, "the inspector stops");
 }
 
+/* The text of a button is a child of the button, but the developer means the button. */
+static void check_text_of_button(void)
+{
+    lv_obj_t *screen = emp_test_screen();
+    lv_obj_t *button = add_box(screen, 20, 20, 200, 100);
+    lv_group_add_obj(emp_display_focus_group(lv_obj_get_display(button)), button);
+    lv_label_set_text_static(lv_label_create(button), "Save");
+    lv_obj_t *box = add_box(screen, 20, 200, 200, 100);
+    lv_label_set_text_static(lv_label_create(box), "Text");
+    emp_check(emp_inspector_start(0) == EMP_OK, "the inspector starts");
+    press_key(EMP_KEY_F12);
+    click(25, 25);
+    emp_check(view_has(screen, "200 x 100 px at 20, 20"), "a click on the text of a button selects the button");
+    click(25, 25);
+    emp_check(view_has(screen, "800 x 400 px at 0, 0"), "one more click selects the parent of the button");
+    click(25, 25);
+    emp_check(view_has(screen, "lv_label"), "after the screen, the text itself is selected");
+    click(25, 25);
+    emp_check(view_has(screen, "200 x 100 px at 20, 20"), "the parent of the text is the button");
+    click(25, 205);
+    emp_check(view_has(screen, "lv_label"), "a text in a widget that the keyboard cannot reach is selected itself");
+    lv_obj_clean(screen);
+    emp_check(emp_inspector_stop() == EMP_OK, "the inspector stops");
+}
+
 /* A dialog is on the top layer of the display. */
 static void check_dialog(void)
 {
@@ -227,6 +252,7 @@ int main(void)
     emp_check(emp_test_start(&(emp_test_desc_t){.width = WIDTH, .height = HEIGHT}) == EMP_OK, "the test app starts");
     check_key();
     check_selection();
+    check_text_of_button();
     check_dialog();
     check_windows();
     press_key(EMP_KEY_F12);
