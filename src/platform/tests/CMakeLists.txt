@@ -49,6 +49,7 @@ emp_add_test(platform_real_window
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_event_loop
   WINDOW
+  ALONE
   MODULE platform
   SOURCES test_event_loop.c cpu_time.c real_window.c
   INTERNALS platform
@@ -155,6 +156,9 @@ if(WIN32 OR X11_FOUND)
   if(TEST platform_vulkan_slow_window_vulkan)
     # The test measures again if the load of the computer changes.
     set_tests_properties(platform_vulkan_slow_window_vulkan PROPERTIES TIMEOUT 180)
+    # These tests measure frame rates and CPU time or count frames, as a test with the word ALONE.
+    set_tests_properties(platform_vulkan_slow_window_vulkan platform_vulkan_reset_windows_vulkan platform_vulkan_window_vulkan
+      PROPERTIES RUN_SERIAL ON)
   endif()
   if(TEST platform_vulkan_reset_vulkan)
     # Alone it needs 30 s. Other tests that use the GPU at the same time make each restart slower.

@@ -47,6 +47,7 @@ emp_use_socket_folder(mcp_server)
 # This test opens a window on the monitor. docs/testing.md describes it.
 emp_add_test(mcp_idle
   WINDOW
+  ALONE
   MODULE mcp
   SOURCES test_idle.c ${platform_tests}/cpu_time.c ${platform_tests}/real_window.c
   LIBRARIES empennage::mcp SDL3::SDL3)
@@ -67,5 +68,10 @@ add_dependencies(test_mcp_program empennage_mcp_program mcp_test_app)
 target_compile_definitions(test_mcp_program PRIVATE
   EMP_MCP_PROGRAM="$<TARGET_FILE:empennage_mcp_program>"
   EMP_TEST_APP="$<TARGET_FILE:mcp_test_app>")
-# The test waits for apps that do not run or do not answer.
-set_tests_properties(mcp_program PROPERTIES TIMEOUT 180)
+# The second run of the program has the checks of apps that do not answer.
+emp_add_test_run(mcp_program_failures "test_mcp_program;failures" mcp "SDL_VIDEO_DRIVER=dummy")
+emp_use_socket_folder(mcp_program_failures)
+# The tests wait for apps that do not run or do not answer.
+set_tests_properties(mcp_program mcp_program_failures PROPERTIES TIMEOUT 180)
+# The waits of these tests set the time of a parallel run, thus CTest starts them first.
+set_tests_properties(mcp_program mcp_program_failures mcp_server PROPERTIES COST 20)

@@ -58,8 +58,9 @@ jobs:
       - run: cmake --preset ${{ matrix.configure }} ${{ matrix.options }}
       - run: cmake --build --preset ${{ matrix.preset }}
       - uses: ./.github/actions/save-build-cache
-      # docs/testing.md describes the monitor of each system.
-      - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
+      # docs/testing.md describes the monitor of each system. Without -noreset, the X server starts again after each test, and
+      # it can then refuse the next one.
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
       # docs/testing.md describes the images.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -89,7 +90,7 @@ jobs:
       - run: cmake --build --preset linux-gcc-asan
       - uses: ./.github/actions/save-build-cache
       # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
-      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-asan -L vulkan
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" ctest --preset linux-gcc-asan -L vulkan
       - name: Device report
         run: ctest --preset linux-gcc-asan -R gpu_device_report -V
       - if: failure()
