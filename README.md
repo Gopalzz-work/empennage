@@ -98,11 +98,12 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 | Windows, x64 | MSVC 19.44 (Visual Studio 2022) | CI runs the tests with the software renderer. The Vulkan renderer was tested on one computer with an AMD GPU, but not in CI. |
 | Ubuntu 24.04 with X11, x64 | GCC 13.3, Clang 18.1 | CI runs the tests with the software renderer. |
 | Ubuntu 26.04 with X11, x64 | GCC 15.2 | CI runs the Vulkan tests with the software Vulkan driver of Mesa. |
+| Ubuntu 24.04 with X11, ARM64 | GCC 13.3 | CI runs the tests with the software renderer. Nobody tested a real device, for example a Raspberry Pi. |
 | Linux with Wayland | | Not tested in CI |
 | Windows with MinGW-w64 | GCC, Clang | Not tested in CI |
 | macOS and others | | Not supported |
 
-The Vulkan renderer needs a GPU with Vulkan 1.3. A Vulkan driver that draws with the CPU is not sufficient. Without a GPU, an app uses the software renderer, if it does not ask for Vulkan only. [docs/renderers.md](docs/renderers.md) describes the selection and the differences. [docs/platforms.md](docs/platforms.md) lists what is not tested, and the known limits.
+The Vulkan renderer needs a GPU with Vulkan 1.3. A Raspberry Pi 4 or 5 has it with Mesa 24.3 or later. A Vulkan driver that draws with the CPU is not sufficient. Without a GPU, an app uses the software renderer, if it does not ask for Vulkan only. [docs/renderers.md](docs/renderers.md) describes the selection and the differences. [docs/platforms.md](docs/platforms.md) lists what is not tested, and the known limits.
 
 ## Dependencies
 

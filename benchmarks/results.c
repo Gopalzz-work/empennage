@@ -215,6 +215,7 @@ static bool load_line(results_t *results, bool is_info, char *rest)
     if (separator == NULL || separator == rest || separator - rest >= KEY_SIZE) {
         return false;
     }
+    const size_t key_length = (size_t)(separator - rest);
     *separator = '\0';
     const char *text = separator + 1;
     if (is_info) {
@@ -224,7 +225,7 @@ static bool load_line(results_t *results, bool is_info, char *rest)
         return false;
     }
     summary_t *summary = &results->summaries[results->count];
-    (void)snprintf(summary->key, sizeof(summary->key), "%s", rest);
+    (void)memcpy(summary->key, rest, key_length + 1U);
     results->count++;
     return read_number(&text, &summary->median) && read_number(&text, &summary->percentile99) &&
            read_number(&text, &summary->best) && read_number(&text, &summary->noise) && *text == '\0';
