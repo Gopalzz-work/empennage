@@ -245,6 +245,9 @@ static void check_folder(const char *folder)
 
 int main(void)
 {
+    /* SDL3 prepares its clock at the first call, and two threads must not do this at the same time. In an app, the start of
+     * SDL3 does it. */
+    (void)emp_time_now();
     char folder[EMP_LOCAL_PATH_SIZE] = "";
     const size_t folder_length = SDL_strlcpy(folder, emp_test_empty_socket_folder(), sizeof(folder));
     emp_check(folder_length > 0U && folder_length < sizeof(folder), "the test has a folder with a short path");
