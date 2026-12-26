@@ -1,4 +1,6 @@
-/* Acts as a coding agent: it starts the program empennage_mcp and apps, and speaks MCP with the program. */
+/* Acts as a coding agent: it starts the program empennage_mcp and apps, and speaks MCP with the program. With the argument
+ * "failures" it checks only apps that do not answer. These checks wait for a long time, thus CTest runs them as a second test
+ * at the same time. */
 
 #include "../../platform/tests/socket_folder.h"
 
@@ -268,8 +270,9 @@ static void check_app_failures(void)
     emp_check(has("The app ended during the call") && has("'isError':true"), "an app that ends during a call is an error");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    const bool only_failures = argc > 1 && strcmp(argv[1], "failures") == 0;
     (void)emp_test_empty_socket_folder();
     const char *const arguments[] = {EMP_MCP_PROGRAM, NULL};
     program = SDL_CreateProcess(arguments, true);
@@ -277,11 +280,14 @@ int main(void)
     if (program == NULL) {
         return emp_check_exit_code();
     }
-    check_new_protocol();
-    check_old_protocol();
-    check_errors();
-    check_tools();
-    check_app_failures();
+    if (only_failures) {
+        check_app_failures();
+    } else {
+        check_new_protocol();
+        check_old_protocol();
+        check_errors();
+        check_tools();
+    }
     int exit_code = -1;
     emp_check(SDL_CloseIO(SDL_GetProcessInput(program)), "the agent closes the connection");
     emp_check(SDL_WaitProcess(program, true, &exit_code) && exit_code == 0, "the program ends without an error");

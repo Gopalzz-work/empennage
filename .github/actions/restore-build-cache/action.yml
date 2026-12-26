@@ -1,0 +1,83 @@
+name: Restore the build cache
+description: Gives the job the compiler cache and, if the job wants it, the source code of the dependencies. docs/build.md describes the cache.
+
+inputs:
+  name:
+    description: The name of the compiler cache. Each job has its own.
+    required: true
+  dependencies:
+    description: With "false", CMake downloads the dependencies, as on the computer of a user.
+    default: "true"
+
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        folder=$(cygpath -m "$RUNNER_TEMP")/ccache-program
+        bash .github/install-ccache.sh "$folder"
+        cygpath -w "$folder" >> "$GITHUB_PATH"
+        # MSBuild has no option for a compiler cache. It reads these variables and starts the cache as its cl.exe.
+        mkdir "$folder/msbuild"
+        cp "$folder/ccache.exe" "$folder/msbuild/cl.exe"
+        echo "CLToolPath=$(cygpath -w "$folder/msbuild")" >> "$GITHUB_ENV"
+        echo "UseMultiToolTask=true" >> "$GITHUB_ENV"
+    - id: names
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        SOURCES: ${{ hashFiles('src/**', 'tests/**', 'examples/**', 'benchmarks/**', 'config/**', 'cmake/**', 'CMakeLists.txt', 'CMakePresets.json') }}
+      run: |
+        {
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+          echo "CCACHE_MAXSIZE=500M"
+          # The hash is of the source file and each header, not of the preprocessor output. The preprocessor removes
+          # comments, and -Wimplicit-fallthrough reads them.
+          echo "CCACHE_DEPEND=1"
+          # A new version of the compiler can have new warnings.
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "CCACHE_COMPILERCHECK=content"
+          else
+            echo "CCACHE_COMPILERCHECK=%compiler% -v"
+          fi
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache"
+        } >> "$GITHUB_ENV"
+        # The image has the compiler. Without its version in the key, main would not save the cache for a new compiler.
+        echo "key=ccache-$NAME-$ImageVersion-$SOURCES" >> "$GITHUB_OUTPUT"
+        echo "prefix=ccache-$NAME-" >> "$GITHUB_OUTPUT"
+    - id: ccache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.names.outputs.key }}
+        restore-keys: ${{ steps.names.outputs.prefix }}
+    - id: dependencies
+      if: inputs.dependencies == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/dependencies
+        key: dependencies-${{ runner.os }}-${{ hashFiles('cmake/EmpPins.cmake', '.github/get-dependencies.sh') }}
+    - if: inputs.dependencies == 'true'
+      shell: bash
+      env:
+        HIT: ${{ steps.dependencies.outputs.cache-hit }}
+        KEY: ${{ steps.dependencies.outputs.cache-primary-key }}
+      run: |
+        folder=$RUNNER_TEMP/dependencies
+        # CMake needs a path without backslashes.
+        if [ "$RUNNER_OS" = Windows ]; then folder=$(cygpath -m "$folder"); fi
+        if [ "$HIT" != true ]; then
+          bash .github/get-dependencies.sh "$folder"
+          echo "EMP_DEPENDENCIES_KEY=$KEY" >> "$GITHUB_ENV"
+        fi
+        echo "EMP_DEPS_DIR=$folder" >> "$GITHUB_ENV"
+    - shell: bash
+      env:
+        HIT: ${{ steps.ccache.outputs.cache-hit }}
+        KEY: ${{ steps.names.outputs.key }}
+      run: |
+        if [ "$HIT" != true ]; then echo "EMP_CCACHE_KEY=$KEY" >> "$GITHUB_ENV"; fi
+        ccache --zero-stats

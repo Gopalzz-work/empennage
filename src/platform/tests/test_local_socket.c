@@ -9,6 +9,7 @@
 
 #include <emp_internal/local_socket.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/thread.h>
 #include <empennage/testkit.h>
 
 #include <SDL3/SDL_filesystem.h>
@@ -31,6 +32,16 @@ enum {
 };
 
 static emp_local_server_t server;
+
+/* On Windows, each sleep can take 16 ms. Without the clock, the wait is then almost as long as the time that a client waits
+ * for a server. */
+static void wait_shortly(void)
+{
+    const uint64_t start = emp_time_now();
+    for (int i = 0; i < SHORT_WAIT && emp_time_now() - start < SHORT_WAIT; i++) {
+        emp_test_thread_sleep();
+    }
+}
 
 typedef struct pair {
     emp_local_socket_t client;
@@ -78,9 +89,7 @@ static void send_pieces(void *data)
 {
     sender_t *sender = data;
     const bool is_first_sent = send_text(sender->socket, "hel");
-    for (int i = 0; i < SHORT_WAIT; i++) {
-        emp_test_thread_sleep();
-    }
+    wait_shortly();
     sender->is_sent = send_text(sender->socket, "lo\n") && is_first_sent;
 }
 
@@ -152,9 +161,7 @@ static void check_cancel(void)
     emp_socket_result_t result = EMP_SOCKET_OK;
     emp_test_thread_t thread;
     emp_test_thread_start(&thread, wait_for_client, &result);
-    for (int i = 0; i < SHORT_WAIT; i++) {
-        emp_test_thread_sleep();
-    }
+    wait_shortly();
     emp_local_server_cancel(&server);
     emp_test_thread_join(&thread);
     emp_check(result == EMP_SOCKET_CANCELLED, "a cancel ends the wait for a client");
@@ -186,9 +193,7 @@ static void check_early_client(void)
     early_client_t client;
     emp_test_thread_t thread;
     emp_test_thread_start(&thread, connect_early, &client);
-    for (int i = 0; i < SHORT_WAIT; i++) {
-        emp_test_thread_sleep();
-    }
+    wait_shortly();
     emp_check(emp_local_server_open(&server) == EMP_OK, "the server opens");
     emp_test_thread_join(&thread);
     emp_check(client.result == EMP_SOCKET_OK, "a client waits for a server that starts now");
@@ -240,6 +245,9 @@ static void check_folder(const char *folder)
 
 int main(void)
 {
+    /* SDL3 prepares its clock at the first call, and two threads must not do this at the same time. In an app, the start of
+     * SDL3 does it. */
+    (void)emp_time_now();
     char folder[EMP_LOCAL_PATH_SIZE] = "";
     const size_t folder_length = SDL_strlcpy(folder, emp_test_empty_socket_folder(), sizeof(folder));
     emp_check(folder_length > 0U && folder_length < sizeof(folder), "the test has a folder with a short path");

@@ -64,6 +64,7 @@ endfunction()
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
 #   [WINDOW]                 the test opens a window of the system
+#   [ALONE]                  the test measures time or CPU time, thus CTest runs no other test beside it
 # )
 # Without WINDOW, the test gets the dummy video driver of SDL3. Thus it can call emp_start without a monitor.
 # The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
@@ -71,7 +72,7 @@ endfunction()
 # CTest shows the run on the Vulkan renderer as <name>_vulkan, with the additional label "vulkan". The option
 # EMP_TEST_VULKAN adds these runs. The program always compiles.
 function(emp_add_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY;WINDOW" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY;WINDOW;ALONE" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
   if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES OR (arg_VULKAN AND arg_VULKAN_ONLY))
     message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>... [VULKAN | VULKAN_ONLY]")
   endif()
@@ -94,11 +95,17 @@ function(emp_add_test name)
   if(EMP_TEST_VULKAN AND (arg_VULKAN OR arg_VULKAN_ONLY))
     emp_add_test_run(${name}_vulkan test_${name} "${arg_MODULE};vulkan"
       "${environment};EMP_TEST_RENDERER=vulkan")
+    # A software driver, for example Mesa's, draws with several threads.
+    set_tests_properties(${name}_vulkan PROPERTIES PROCESSORS 2)
   endif()
-  # Windows on one monitor cover each other, and only one of them has the keyboard focus and the mouse.
+  # Windows on one monitor cover each other, and only one of them has the keyboard focus and the mouse. These tests run one
+  # after the other, thus CTest starts them early. A higher COST comes first.
   foreach(run IN ITEMS ${name} ${name}_vulkan)
     if(arg_WINDOW AND TEST ${run})
-      set_tests_properties(${run} PROPERTIES RESOURCE_LOCK emp_monitor)
+      set_tests_properties(${run} PROPERTIES RESOURCE_LOCK emp_monitor COST 10)
+    endif()
+    if(arg_ALONE AND TEST ${run})
+      set_tests_properties(${run} PROPERTIES RUN_SERIAL ON)
     endif()
   endforeach()
 endfunction()

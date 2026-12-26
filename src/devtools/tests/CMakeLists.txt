@@ -33,6 +33,7 @@ emp_add_test(devtools_theme_watch
 set(platform_tests ${PROJECT_SOURCE_DIR}/src/platform/tests)
 emp_add_test(devtools_theme_watch_idle
   WINDOW
+  ALONE
   MODULE devtools
   SOURCES test_theme_watch_idle.c ${platform_tests}/cpu_time.c ${platform_tests}/real_window.c
   LIBRARIES empennage::devtools SDL3::SDL3)

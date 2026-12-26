@@ -81,7 +81,9 @@ A real reset of the driver needs a person. On Windows, open an app with Vulkan a
 
 ## Tests with a real window
 
-Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other.
+Most tests use the windowless app. Only these tests of the platform module and the devtools module open a window of the system. They are short, and only `platform_x11_window` takes the keyboard focus. CTest runs them one after the other, because windows on one monitor disturb each other. Other tests can run beside them.
+
+A test preset runs 4 tests at the same time. A test that measures time or CPU time also has the word `ALONE` in its `emp_add_test` entry. CTest then runs no other test beside it. To run all tests one after the other, add `-j 1` to the command.
 
 | Test | What it proves |
 | --- | --- |
@@ -176,6 +178,8 @@ cmake --preset linux-clang-fuzz -D EMP_FUZZ_SECONDS=60
 cmake --build --preset linux-clang-fuzz
 ctest --preset linux-clang-fuzz
 ```
+
+The test preset runs all fuzz tests at the same time, thus `EMP_FUZZ_SECONDS` is also the time of the full run. If you add a fifth fuzz test, increase `jobs` of the test preset only if the computer has more than 4 processors.
 
 | Test | Input |
 | --- | --- |

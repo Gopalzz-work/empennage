@@ -14,23 +14,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: ${{ matrix.preset }}
+  # .github/plan.sh describes the three modes. If this job fails, its output is empty and all other jobs run.
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: bash .github/plan.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Only documents changed. These are the compilers of the jobs "build" and "vulkan" that compile the code in the documents.
+  docs:
+    name: Documents (${{ matrix.os }}, ${{ matrix.preset }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode == 'docs' }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          # windows-2022 has Visual Studio 2022, the oldest version that Empennage supports.
           - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-debug }
           - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
           - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
           - { os: ubuntu-24.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
           - { os: ubuntu-24.04, configure: linux-clang-asan, preset: linux-clang-asan }
-          # The thread sanitizer runs only the tests that use more than one thread.
-          - os: ubuntu-24.04
-            configure: linux-clang-tsan
-            preset: linux-clang-tsan
-            tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle"
+          - { os: ubuntu-26.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -38,9 +52,60 @@ jobs:
       - if: runner.os == 'Linux'
         run: bash .github/install-linux-packages.sh
       - run: cmake --preset ${{ matrix.configure }}
+      - run: cmake --build --preset ${{ matrix.preset }} --target docs_code docs_component_code
+      - run: ctest --preset ${{ matrix.preset }} -R '^docs_facts$'
+
+  build:
+    name: ${{ matrix.preset }}
+    needs: plan
+    # On main, this job also runs for a tree that passed, because only main fills the caches. It then skips the tests.
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # windows-2022 has Visual Studio 2022, the oldest version that Empennage supports.
+          # The two release jobs use the commands of docs/build.md without a change. The compiler cache cannot keep files
+          # of a precompiled header and debug information in a PDB, thus the other jobs have options.
+          - os: windows-2022
+            configure: windows-msvc
+            preset: windows-msvc-debug
+            ninja: true
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          - os: ubuntu-24.04
+            configure: linux-gcc-asan
+            preset: linux-gcc-asan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+          - os: ubuntu-24.04
+            configure: linux-clang-asan
+            preset: linux-clang-asan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+          # The thread sanitizer runs only the tests that use more than one thread.
+          - os: ubuntu-24.04
+            configure: linux-clang-tsan
+            preset: linux-clang-tsan
+            options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+            tests: -R "platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh ccache
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: ${{ matrix.preset }}
+      - if: matrix.ninja
+        uses: ./.github/actions/msvc-ninja
+      - run: cmake --preset ${{ matrix.configure }} ${{ matrix.options }}
       - run: cmake --build --preset ${{ matrix.preset }}
-      # docs/testing.md describes the monitor of each system.
-      - run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
+      - uses: ./.github/actions/save-build-cache
+      # docs/testing.md describes the monitor of each system. Without -noreset, the X server starts again after each test, and
+      # it can then refuse the next one.
+      - if: needs.plan.outputs.mode != 'none'
+        run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
       # docs/testing.md describes the images.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -52,6 +117,8 @@ jobs:
   # Ubuntu 26.04 has newer versions of the driver and the validation layers than Ubuntu 24.04.
   vulkan:
     name: Vulkan with the Mesa software driver
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     env:
@@ -61,14 +128,19 @@ jobs:
       VK_LOADER_DISABLE_DYNAMIC_LIBRARY_UNLOADING: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash .github/install-linux-packages.sh
-      - run: sudo apt-get install --yes --no-install-recommends libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      - run: bash .github/install-linux-packages.sh ccache libvulkan1 mesa-vulkan-drivers vulkan-validationlayers
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: vulkan
       # No other job runs the Vulkan code, thus this one also has the sanitizers.
-      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON
+      - run: cmake --preset linux-gcc-asan -D EMP_TEST_VULKAN=ON -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
       - run: cmake --build --preset linux-gcc-asan
+      - uses: ./.github/actions/save-build-cache
       # A missing driver or layer is a failed test. The preset makes it an error if no test has the label.
-      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-asan -L vulkan
-      - name: Device report
+      - if: needs.plan.outputs.mode != 'none'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" ctest --preset linux-gcc-asan -L vulkan
+      - if: needs.plan.outputs.mode != 'none'
+        name: Device report
         run: ctest --preset linux-gcc-asan -R gpu_device_report -V
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -79,6 +151,8 @@ jobs:
 
   shaders:
     name: Shaders are equal to their C data
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'none' && needs.plan.outputs.mode != 'docs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -92,9 +166,24 @@ jobs:
       - if: steps.glslc.outputs.cache-hit != 'true'
         run: bash .github/install-glslc.sh build/glslc
       - run: cmake -D CHECK=ON -D GLSLC=build/glslc/glslc -P tools/shaders/compile.cmake
+      # .github/plan.sh looks for this artifact. It counts only if all jobs of this run pass. After 7 days, all jobs run again,
+      # because the computers of GitHub change.
+      - id: tree
+        run: echo "hash=$(git rev-parse --verify 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tree-${{ steps.tree.outputs.hash }}
+          path: .github/plan.sh
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   code-rules:
     name: Code rules (${{ matrix.os }})
+    needs: plan
+    # A pull request can read only its own cache and the cache of main. Thus main always runs this job and fills the cache.
+    if: ${{ !cancelled() && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -110,19 +199,38 @@ jobs:
           sudo apt-get install --yes --no-install-recommends clang-19 clang-tidy-19 ninja-build
           # The default clang-tidy of Ubuntu 24.04 is too old.
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+      # The folder has the headers of the dependencies and a hash for each source file that passed. tools/code-rules/check_file.cmake makes it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/code-rules/keep
+          key: code-rules-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: code-rules-${{ matrix.os }}-
       - run: cmake -P tools/code-rules/check.cmake
+      # Also after a finding, because the folder has only the files that passed.
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/code-rules/keep
+          key: code-rules-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # docs/testing.md describes the fuzz tests.
   fuzz:
     name: Fuzz tests
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash .github/install-linux-packages.sh
-      - run: cmake --preset linux-clang-fuzz -D EMP_FUZZ_SECONDS=120
+      - run: bash .github/install-linux-packages.sh ccache
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: linux-clang-fuzz
+      - run: cmake --preset linux-clang-fuzz -D EMP_FUZZ_SECONDS=120 -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
       - run: cmake --build --preset linux-clang-fuzz
-      - run: ctest --preset linux-clang-fuzz
+      - uses: ./.github/actions/save-build-cache
+      - if: needs.plan.outputs.mode != 'none'
+        run: ctest --preset linux-clang-fuzz
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -132,6 +240,8 @@ jobs:
 
   own-dependencies:
     name: App with its own LVGL and SDL3 (${{ matrix.os }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'none' && needs.plan.outputs.mode != 'docs' }}
     strategy:
       fail-fast: false
       matrix:
@@ -149,6 +259,8 @@ jobs:
   # Each example is a project of its own. It uses the code of this commit and not the code of the main branch.
   examples:
     name: Example ${{ matrix.example }} (${{ matrix.os }}, ${{ matrix.compiler }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -162,7 +274,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
-        run: bash .github/install-linux-packages.sh
+        run: bash .github/install-linux-packages.sh ccache
+      # The job downloads the dependencies, as an app does.
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: example-${{ matrix.example }}-${{ matrix.compiler }}
+          dependencies: false
       # An app needs no shader tools. If a new image has one of them, this job proves nothing.
       - name: No shader tools
         shell: bash
@@ -176,18 +293,19 @@ jobs:
           -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
           ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
       - run: cmake --build build/example --config Release --parallel 4
+      - uses: ./.github/actions/save-build-cache
       # docs/build.md describes the limits.
-      - if: matrix.size
+      - if: matrix.size && needs.plan.outputs.mode != 'none'
         name: Size of the program
         run: >
           cmake -D NAME=${{ matrix.size }}
           ${{ runner.os == 'Linux' && '-D STRIP=strip -D PROGRAM=build/example/hello' || '-D PROGRAM=build/example/Release/hello.exe' }}
           -P tools/size/check.cmake
       # The app must run until the system asks it to end. Its exit code must then be 0.
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && needs.plan.outputs.mode != 'none'
         name: Run the app
         run: xvfb-run --auto-servernum bash .github/run-example.sh build/example/${{ matrix.app }}
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && needs.plan.outputs.mode != 'none'
         name: Run the app
         shell: pwsh
         run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
@@ -196,6 +314,8 @@ jobs:
   # can have errors only in the files that docs/modules.md names.
   newest-lvgl:
     name: Newest LVGL code (does not block a merge)
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'none' && needs.plan.outputs.mode != 'docs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: true
@@ -210,4 +330,4 @@ jobs:
       - run: bash .github/install-linux-packages.sh
       - run: cmake --preset linux-gcc-debug -D FETCHCONTENT_SOURCE_DIR_LVGL=${{ github.workspace }}/build/newest-lvgl
       - run: cmake --build --preset linux-gcc-debug
-      - run: xvfb-run --auto-servernum ctest --preset linux-gcc-debug
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" ctest --preset linux-gcc-debug

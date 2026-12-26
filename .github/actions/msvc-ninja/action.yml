@@ -1,0 +1,21 @@
+name: Use MSVC with Ninja
+description: CMake uses Ninja in place of Visual Studio, with the same presets. Ninja starts the compiler cache, and Visual Studio does not.
+
+runs:
+  using: composite
+  steps:
+    - shell: pwsh
+      run: |
+        $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer"
+        $folder = & "$installer\vswhere.exe" -latest -property installationPath
+        $env:VSCMD_SKIP_SENDTELEMETRY = "1"
+        $lines = cmd /c "`"$folder\VC\Auxiliary\Build\vcvars64.bat`" > nul && set"
+        if ($LASTEXITCODE -ne 0) { throw "vcvars64.bat failed." }
+        foreach ($line in $lines) {
+          $name, $value = $line -split "=", 2
+          if ($name -and [Environment]::GetEnvironmentVariable($name) -cne $value) { "$name=$value" >> $env:GITHUB_ENV }
+        }
+        # The image also has GCC, and CMake would prefer it.
+        "CC=cl" >> $env:GITHUB_ENV
+        "CXX=cl" >> $env:GITHUB_ENV
+        "CMAKE_GENERATOR=Ninja Multi-Config" >> $env:GITHUB_ENV
