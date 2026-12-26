@@ -1,6 +1,6 @@
 # Handoff
 
-2026-12-26, branch `main` after #60
+2026-12-26, branch `main` after #62
 
 ## Done
 
@@ -12,11 +12,12 @@
 - Private vulnerability reports are on in the settings of the repo.
 - An MCP server for coding agents (`docs/mcp.md`), for a release after 1.0. The tools (#59) and the connection (#60) are merged. `docs/plans/2026-12-25-mcp-server.md` has the plan.
 - The maintainer did the manual check of the MCP server on Windows with Claude Code and the gallery on 2026-12-26. All four steps of the example in the spec worked.
-- A click of the inspector on the text of a button selects the button, not the text.
+- A click of the inspector on the text of a button selects the button, not the text (#61).
+- CI has caches, runs 4 tests at the same time, and does not test the same tree two times (#62). `docs/build.md` describes it.
 
 ## In progress
 
-- A faster CI.
+Nothing.
 
 ## Next
 
@@ -35,6 +36,7 @@
 - One benchmark run proves nothing. Compare with plain LVGL in the same run: a busy computer changed its theme time from 125 ms to 182 ms.
 - A client can connect between `bind` and `listen` of a new socket, and the system refuses it. `emp_local_socket_connect` tries again. The error came only under load.
 - `empennage_mcp` stays open while a coding agent runs. On Windows, the next build then cannot replace it. Use a copy outside of the build folder.
+- Only a run on `main` fills the compiler cache of CI. A test that measures time needs the word `ALONE` in its `emp_add_test` entry.
 - CMake 3.28 gives an error for a regular expression that can match an empty text. A newer CMake does not.
 
 ## Unverified
