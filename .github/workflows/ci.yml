@@ -14,6 +14,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # .github/plan.sh describes the three modes. If this job fails, its output is empty and all other jobs run.
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: bash .github/plan.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Only documents changed. These are the compilers of the jobs "build" and "vulkan" that compile the code in the documents.
+  docs:
+    name: Documents (${{ matrix.os }}, ${{ matrix.preset }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode == 'docs' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-debug }
+          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          - { os: ubuntu-24.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
+          - { os: ubuntu-24.04, configure: linux-clang-asan, preset: linux-clang-asan }
+          - { os: ubuntu-26.04, configure: linux-gcc-asan, preset: linux-gcc-asan }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: bash .github/install-linux-packages.sh
+      - run: cmake --preset ${{ matrix.configure }}
+      - run: cmake --build --preset ${{ matrix.preset }} --target docs_code docs_component_code
+      - run: ctest --preset ${{ matrix.preset }} -R '^docs_facts$'
+
   build:
     name: ${{ matrix.preset }}
     strategy:
@@ -102,6 +143,8 @@ jobs:
 
   shaders:
     name: Shaders are equal to their C data
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'none' && needs.plan.outputs.mode != 'docs' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -115,9 +158,24 @@ jobs:
       - if: steps.glslc.outputs.cache-hit != 'true'
         run: bash .github/install-glslc.sh build/glslc
       - run: cmake -D CHECK=ON -D GLSLC=build/glslc/glslc -P tools/shaders/compile.cmake
+      # .github/plan.sh looks for this artifact. It counts only if all jobs of this run pass. After 7 days, all jobs run again,
+      # because the computers of GitHub change.
+      - id: tree
+        run: echo "hash=$(git rev-parse --verify 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tree-${{ steps.tree.outputs.hash }}
+          path: .github/plan.sh
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   code-rules:
     name: Code rules (${{ matrix.os }})
+    needs: plan
+    # A pull request can read only its own cache and the cache of main. Thus main always runs this job and fills the cache.
+    if: ${{ !cancelled() && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     strategy:
       fail-fast: false
       matrix:
@@ -133,7 +191,19 @@ jobs:
           sudo apt-get install --yes --no-install-recommends clang-19 clang-tidy-19 ninja-build
           # The default clang-tidy of Ubuntu 24.04 is too old.
           echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+      # The folder has the headers of the dependencies and a hash for each source file that passed. tools/code-rules/check_file.cmake makes it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/code-rules/keep
+          key: code-rules-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: code-rules-${{ matrix.os }}-
       - run: cmake -P tools/code-rules/check.cmake
+      # Also after a finding, because the folder has only the files that passed.
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/code-rules/keep
+          key: code-rules-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # docs/testing.md describes the fuzz tests.
   fuzz:
