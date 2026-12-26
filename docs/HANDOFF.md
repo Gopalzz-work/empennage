@@ -1,6 +1,6 @@
 # Handoff
 
-2026-12-25, branch `feat/mcp-connection`
+2026-12-26, branch `main` after #60
 
 ## Done
 
@@ -10,16 +10,20 @@
 - CI on `main` passed after #57, except the optional job "Newest LVGL code".
 - The maintainer accepted ADR-0006 and ADR-0008 on 2026-12-25.
 - Private vulnerability reports are on in the settings of the repo.
+- An MCP server for coding agents (`docs/mcp.md`), for a release after 1.0. The tools (#59) and the connection (#60) are merged. `docs/plans/2026-12-25-mcp-server.md` has the plan.
+- The maintainer did the manual check of the MCP server on Windows with Claude Code and the gallery on 2026-12-26. All four steps of the example in the spec worked.
+- A click of the inspector on the text of a button selects the button, not the text.
 
 ## In progress
 
-- An MCP server for coding agents (`docs/mcp.md`). `docs/plans/2026-12-25-mcp-server.md` has the plan. Part A (the tools) is merged (#59). Part B (the connection) is complete on this branch. A person must still do the manual check with Claude Code and the gallery, on Windows and on Linux. It is for a release after 1.0.
+- A faster CI.
 
 ## Next
 
 1. Try the gallery by hand on Windows, with mouse, keyboard and F12.
-2. Work on the tickets for a person: #37 (reference computer, also measure the theme change), #39 (Raspberry Pi), #40 (pilot app).
-3. Then publish release 1.0 (#41). After it, continue with phase 2 of the road map.
+2. Do the manual check of the MCP server on Linux: the four steps of the example in `docs/specs/2026-12-25-mcp-server.md`.
+3. Work on the tickets for a person: #37 (reference computer, also measure the theme change), #39 (Raspberry Pi), #40 (pilot app).
+4. Then publish release 1.0 (#41). After it, continue with phase 2 of the road map.
 
 ## Gotchas
 
@@ -35,7 +39,7 @@
 
 ## Unverified
 
-- The MCP server with a real coding agent. The MCP Inspector and a test client worked with it.
+- The MCP server with a real coding agent on Linux. A test client worked with it there.
 - The theme change on the reference computer of #37. The draft release and the build provenance of the workflow "Release" need a tag.
 - The gallery by hand, a real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
 - Two monitors with different scales, a real touch screen, Wayland, MinGW and Linux ARM64.

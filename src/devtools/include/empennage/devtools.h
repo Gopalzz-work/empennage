@@ -15,7 +15,8 @@ extern "C" {
  *
  * The inspector is open in one window at a time. While it is open, the app does not get the mouse, the wheel and the
  * fingers of this window, thus the hover state stays as it was. The app still gets all other keys.
- * - A click selects the widget at this position. One more click on it selects its parent.
+ * - A click selects the widget at this position. One more click on it selects its parent. For the text of a button or of
+ *   a different widget that the keyboard can reach, the first click selects that widget.
  * - The overlay shows the margin, the border, the padding and the content of the widget.
  * - The panel shows the styles, the final values and the style and the block that supplied each value. The wheel scrolls
  *   the panel.

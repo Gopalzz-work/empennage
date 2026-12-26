@@ -329,6 +329,16 @@ static bool is_in(const lv_obj_t *widget, const lv_obj_t *parent)
     return widget != NULL;
 }
 
+/* Returns the parent of a text if the keyboard can reach the parent, for example a button. If not, returns the widget. A
+ * container is also clickable in LVGL, thus only the focus group shows that the text is a part of a control. */
+static lv_obj_t *owner_of(lv_obj_t *widget)
+{
+    lv_obj_t *parent = lv_obj_get_parent(widget);
+    const bool is_part = parent != NULL && lv_obj_check_type(widget, &lv_label_class) &&
+                         lv_obj_get_group(widget) == NULL && lv_obj_get_group(parent) != NULL;
+    return is_part ? parent : widget;
+}
+
 /* A click on the same place selects the parent, but a mouse can move a little between two clicks. */
 static bool is_same_place(lv_point_t first, lv_point_t second)
 {
@@ -343,12 +353,13 @@ static void select_at(lv_point_t point)
     }
     check_selection();
     lv_obj_t *widget = widget_at(lv_obj_get_display(inspector.overlay.root), point);
-    lv_obj_t *parent = NULL;
+    lv_obj_t *next = widget != NULL ? owner_of(widget) : NULL;
     if (inspector.selected != NULL && is_same_place(point, inspector.last_click) && is_in(widget, inspector.selected)) {
-        parent = selectable_parent(inspector.selected); /* NULL: the selection starts again at the widget. */
+        lv_obj_t *parent = selectable_parent(inspector.selected);
+        next = parent != NULL ? parent : widget; /* The selection starts again at the widget, also at a text. */
     }
     inspector.last_click = point;
-    select_widget(parent != NULL ? parent : widget);
+    select_widget(next);
     lv_obj_scroll_to_y(inspector.overlay.panel, 0, LV_ANIM_OFF);
     request_update();
 }
