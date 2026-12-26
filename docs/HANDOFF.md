@@ -23,7 +23,7 @@ Nothing.
 
 1. Try the gallery by hand on Windows, with mouse, keyboard and F12.
 2. Do the manual check of the MCP server on Linux: the four steps of the example in `docs/specs/2026-12-25-mcp-server.md`.
-3. Work on the tickets for a person: #37 (reference computer, also measure the theme change), #39 (Raspberry Pi), #40 (pilot app).
+3. Work on the tickets for a person: #37 (reference computer, also measure the theme change), #39 (Raspberry Pi: CI builds and tests ARM64, only the checks on a real device are open), #40 (pilot app).
 4. Then publish release 1.0 (#41). After it, continue with phase 2 of the road map.
 
 ## Gotchas
@@ -37,6 +37,7 @@ Nothing.
 - A client can connect between `bind` and `listen` of a new socket, and the system refuses it. `emp_local_socket_connect` tries again. The error came only under load.
 - `empennage_mcp` stays open while a coding agent runs. On Windows, the next build then cannot replace it. Use a copy outside of the build folder.
 - Only a run on `main` fills the compiler cache of CI. A test that measures time needs the word `ALONE` in its `emp_add_test` entry.
+- `empennage_benchmark` stops with "could not show each frame" on Windows if another window covers it fully, for example a maximized one.
 - CMake 3.28 gives an error for a regular expression that can match an empty text. A newer CMake does not.
 
 ## Unverified
@@ -44,4 +45,4 @@ Nothing.
 - The MCP server with a real coding agent on Linux. A test client worked with it there.
 - The theme change on the reference computer of #37. The draft release and the build provenance of the workflow "Release" need a tag.
 - The gallery by hand, a real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
-- Two monitors with different scales, a real touch screen, Wayland, MinGW and Linux ARM64.
+- Two monitors with different scales, a real touch screen, Wayland, MinGW and a real Linux ARM64 device.
