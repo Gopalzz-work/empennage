@@ -6,7 +6,7 @@
 - An LVGL with SDL2 code stops the build (#99, merged with #101): `src/core/emp_lvgl_memory.c`, `docs/build.md`. `emp_add_compile_error_test` can now also test an `#error` of a module.
 - `docs/display-scale.md` tells an app with plain LVGL widgets how to follow the display scale (#100, merged with #102). `src/platform/tests/test_plain_widget_scale.c` runs its example.
 - ADR-0010 and ADR-0011 have the two decisions. The maintainer accepted them on 2026-12-30.
-- The wheel and a finger scroll a page of the gallery at each position, not only above a component (`examples/gallery/gallery.c`, test `gallery_scroll`). The maintainer found the error by hand on Windows, and confirmed the fix, the theme change and the text input on 2026-12-30.
+- The wheel and a finger scroll a page of the gallery at each position, not only above a component (`examples/gallery/gallery.c`, test `gallery_scroll`). The maintainer found the error by hand on Windows, and confirmed the fix, the theme change, the text input and F12 on 2026-12-30.
 - #65 is complete on the branch `ticket/memory-limit`, which waits for release 1.0. It has no review yet.
 - Before: phase 1 of `docs/roadmap.md`, the MCP server (`docs/mcp.md`), the faster theme change, the faster CI and the CI job for ARM64 (#98).
 - `docs/roadmap.md` has the new order of the versions, which the maintainer accepted on 2026-12-26 (#103). #63 is the spec of version 1.1, and #64 to #97 are its tickets.

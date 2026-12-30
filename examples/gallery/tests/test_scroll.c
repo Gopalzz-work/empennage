@@ -33,6 +33,30 @@ static void check_finger(gallery_t *gallery, size_t page, float x, float y)
               "the finger leaves the page");
 }
 
+/* In a low window, the list of the pages scrolls. The position is in its padding, beside the items. */
+static void check_navigation(const gallery_t *gallery)
+{
+    enum { LOW_HEIGHT = 320, MOVES = 20 };
+    emp_check(emp_test_resize(WIDTH, LOW_HEIGHT) == EMP_OK && emp_test_run(1000) == EMP_OK, "the window is low");
+    lv_area_t list;
+    lv_obj_get_coords(gallery->navigation, &list);
+    const float x = (float)(list.x1 + BESIDE);
+    const float y = (float)(list.y1 + lv_area_get_height(&list) / 2);
+    lv_obj_scroll_to_y(gallery->navigation, 0, LV_ANIM_OFF);
+    emp_check(emp_test_mouse_move(x, y) == EMP_OK, "the mouse is beside the items");
+    emp_check(lv_obj_get_scroll_bottom(gallery->navigation) > 0, "the list is higher than the window");
+    emp_check(emp_test_mouse_wheel(-1.0f) == EMP_OK && lv_obj_get_scroll_y(gallery->navigation) > 0,
+              "the wheel scrolls the list");
+    lv_obj_scroll_to_y(gallery->navigation, 0, LV_ANIM_OFF);
+    emp_check(emp_test_touch(1, true, x, y) == EMP_OK, "a finger touches the list");
+    for (int i = 1; i <= MOVES; i++) {
+        emp_check(emp_test_touch(1, true, x, y - (float)(i * BESIDE)) == EMP_OK && emp_test_run(20) == EMP_OK,
+                  "the finger moves up");
+    }
+    emp_check(lv_obj_get_scroll_y(gallery->navigation) > 0, "the list follows the finger");
+    emp_check(emp_test_touch(1, false, x, y - (float)(MOVES * BESIDE)) == EMP_OK, "the finger leaves the list");
+}
+
 int main(void)
 {
     gallery_t gallery;
@@ -60,6 +84,7 @@ int main(void)
                   emp_test_mouse_button(true) == EMP_OK && emp_test_mouse_button(false) == EMP_OK,
               "the user clicks beside the components");
     emp_check(focused_widget(&gallery) == focused, "the component keeps the focus");
+    check_navigation(&gallery);
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }
