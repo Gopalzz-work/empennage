@@ -30,6 +30,7 @@ fi
 
 export WAYLAND_DISPLAY=$socket
 export SDL_VIDEO_DRIVER=wayland # Without a Wayland window, the app then stops and does not use X11.
+export EMP_TEST_SCALE=$scale # platform_real_window compares it with the scale of its window.
 unset DISPLAY
 wlr-randr --output HEADLESS-1 --scale "$scale"
 wlr-randr
