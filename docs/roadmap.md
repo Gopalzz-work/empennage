@@ -1,6 +1,6 @@
 # Road map
 
-Date: 2026-12-30. The maintainer accepted the claim, and on 2026-12-26 this order of the versions. The [open decisions](#open-decisions-for-the-maintainer) are at the end.
+Date: 2026-12-30. The maintainer accepted the claim. On 2026-12-26, the maintainer also accepted this order of the versions. The [open decisions](#open-decisions-for-the-maintainer) are at the end.
 
 This road map has two parts:
 
@@ -25,7 +25,7 @@ It uses the measurements in [size-baseline.md](research/size-baseline.md) and th
 
 **What changed on 2026-12-26:** Version 1.4 is new. Trees and docking move to it from 2.0, and the table columns from 1.2. Long texts move from 1.2 to 1.3. The page for coding agents moves from 1.2 to 1.1. New are the work for coding agents in 1.1, windows and input in 1.2, the drawing area and the 3D view in 2.0, and the desktop. Three items of 2.0 can come after it, see decision 6.
 
-An item keeps its number when it moves to a different phase, because tickets use the number. Thus phase 2 contains item 3.9.
+An item keeps its number when it moves to a different phase, because tickets use the number. Thus phase 2 contains item 3.9. The old item 5.1 has two parts now: 5.1a in version 1.4 and 5.1b in version 2.0.
 
 ## The claim that we can prove
 
@@ -106,7 +106,7 @@ The spec is #63. The MCP server is already on `main` (#59, #60), and this versio
 | --- | --- | --- | --- | --- |
 | 2.1 | Public comparison: one form with a list, made with Empennage, Slint, Dear ImGui, Nuklear, raygui, GTK 4 and Qt. Measure size, memory, start time and idle CPU. | L | A script in a separate repo repeats all values, and `docs/comparison.md` shows them, also the bad ones | #76 to #80 |
 | 2.2 | Build options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` to leave out one renderer | M | CI builds and tests each combination | #67 |
-| 2.3 | Font options: Inter with Latin only (318 KB, not 880 KB), full Inter, or no font. The system font comes with 4.8. | M | Image tests pass for each option with a font | #68 |
+| 2.3 | Font options: Inter with Latin only (318 KB, not 880 KB), full Inter, or no font. The system font comes with 4.8. | M | Image tests pass for the two options with Inter. With no font, an app that adds its own font works. | #68 |
 | 2.4 | Replace the 288 KB static image table with memory that grows | S | The table is not in `.bss`, and a steady frame allocates nothing | #69 |
 | 2.5 | Complete (#55): a theme change with only new colors draws the window again and does not measure the text. [size-baseline.md](research/size-baseline.md#why-a-theme-change-is-slow) has the cause. | M | 50 ms or less for 1,729 widgets | #55 |
 | 2.6 | Faster start: load Vulkan pipelines and fallback fonts only when the app needs them, and keep a pipeline cache | M | The time until the first image is not more than that of plain LVGL plus 10 percent | #71 to #75 |
@@ -172,7 +172,7 @@ AccessKit needs Rust to build. HarfBuzz is C++. Both add size. Thus both must st
 | --- | --- | --- | --- |
 | 5.9 | Lists and trees: one data source for lists, trees and tables, rows with their own design, selection of several rows, a property list | L | A list with 1,000,000 rows makes widgets only for the visible rows and a few more |
 | 3.7 | Table: scroll to the side, sort, change of column width, edit in a cell | L | Tests with 100,000 rows |
-| 5.1 | Components, group B, first part: tree, split view, docking, date and time, on-screen keyboard | L | Each move of a docked panel also works with the keyboard, and 10,000 random moves give no error |
+| 5.1a | Components, group B, first part: tree, split view, docking, date and time, on-screen keyboard | L | Each move of a docked panel also works with the keyboard, and 10,000 random moves give no error |
 | 5.10 | Tabs for documents, groups that open and close, pages, a side panel, and dialogs with steps or progress | M | Each one has image tests, keyboard tests and a docs page |
 | 5.11 | Color picker, font picker, a slider with two handles, and a dial | M | Each one has image tests, keyboard tests and a docs page |
 | 5.12 | Text with styles: a label with links, a view, an editor, a view for code, and Markdown | L | A view with 200 pages scrolls at 60 frames per second |
@@ -191,7 +191,7 @@ A sample app uses the frame, docking, a tree, a property list, document tabs and
 | --- | --- | --- | --- |
 | 6.1 | A drawing area that keeps many thousand shapes in GPU memory: zoom, pan, layers, text, and a click that finds a shape. Paths and gradients for the widgets of an app. | L | A real circuit board with approximately 38,000 tracks, arcs, vias and pads moves with 16.7 ms or less for 99 of 100 frames on the reference computer. A click finds its shape in 10 ms or less. |
 | 6.2 | A 3D view: an app shows its own GPU graphics between the widgets, with Vulkan or OpenGL, see decision 8 | L | An app shows one model with its own Vulkan code and one with Open CASCADE, with menus above both |
-| 5.1 | Components, group B, second part: charts, gauge, status light, trend line | L | 1,000 trend lines in a table stay at 60 frames per second |
+| 5.1b | Components, group B, second part: charts, gauge, status light, trend line | L | 1,000 trend lines in a table stay at 60 frames per second |
 | 5.2 | Charts with live data: 10 lines with 100,000 points each | L | 60 frames per second in the benchmark |
 | 5.3 | Support policy: one long-term version, with a written period for security corrections | S | `docs/support.md` and a branch exist |
 | 5.4 | API and ABI check between releases | M | CI fails after a change that breaks a minor version |

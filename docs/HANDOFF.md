@@ -4,7 +4,7 @@
 
 ## Done
 
-- `docs/roadmap.md` has the plan from release 1.0 to 2.0 and for the desktop, and `docs/research` has its sources. The maintainer accepted the claim, and on 2026-12-26 the new order of the versions.
+- `docs/roadmap.md` has the plan from release 1.0 to 2.0 and for the desktop, and `docs/research` has its sources. The maintainer accepted the claim. On 2026-12-26, the maintainer also accepted the new order of the versions.
 - Version 1.1 has its spec (#63) and its tickets (#64 to #97).
 - Phase 1, all tasks that need no person: #48 to #54 are merged (#56).
 - Task 2.5 of phase 2: a theme with only new colors needs no layout (#55, merged with #57). It needs 4 ms to 7 ms of CPU time, not 109 ms to 126 ms. The code is in `src/style/emp_style_tokens.c` and `src/style/emp_style_refresh.c`.
