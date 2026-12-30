@@ -9,6 +9,7 @@
 - The wheel and a finger scroll a page of the gallery at each position, not only above a component (`examples/gallery/gallery.c`, test `gallery_scroll`). The maintainer found the error by hand on Windows, and confirmed the fix on 2026-12-30.
 - The maintainer tried the gallery by hand on Windows on 2026-12-30, at a scale of 100%: mouse, keyboard, F12, themes and text input work.
 - The reference computer of #37 is the computer of the maintainer: Intel Core i9-10850K, AMD Radeon PRO W6800, 64 GB. Nobody has measured on it without other programs yet.
+- The maintainer did the manual check of the MCP server on Linux on 2026-12-30. The four steps of the example in the spec worked. The gallery and `empennage_mcp` ran in Ubuntu 26.04 in WSL, and Claude Code ran on Windows and started the program with `wsl.exe`.
 - #65 is complete on the branch `ticket/memory-limit`, and #64 on `ticket/wayland-ci`. Both wait for release 1.0 and have no review yet.
 - Before: phase 1 of `docs/roadmap.md`, the MCP server (`docs/mcp.md`), the faster theme change, the faster CI and the CI job for ARM64 (#98).
 - `docs/roadmap.md` has the new order of the versions, which the maintainer accepted on 2026-12-26 (#103). #63 is the spec of version 1.1, and #64 to #97 are its tickets.
@@ -19,7 +20,7 @@ Nothing.
 
 ## Next
 1. A person: try the gallery on a monitor above 100%, and the workaround of `docs/display-scale.md`.
-2. A person: check the MCP server on Linux (`docs/specs/2026-12-25-mcp-server.md`), then #37 (close all other programs and run `empennage_benchmark --runs 10`, also for the theme change), #39 (only the checks on a real Raspberry Pi) and #40 (pilot app).
+2. A person: #37 (close all other programs and run `empennage_benchmark --runs 10`, also for the theme change), #39 (only the checks on a real Raspberry Pi) and #40 (pilot app).
 3. Then publish release 1.0 (#41). After it, review and merge `ticket/memory-limit` (#65) and `ticket/wayland-ci` (#64), then start #66.
 
 ## Gotchas
@@ -38,7 +39,7 @@ Nothing.
 
 ## Unverified
 - The workaround for the display scale on Windows, and plain widgets on a real scaled monitor.
-- The MCP server with a real coding agent on Linux. A test client worked with it there.
+- The MCP server with a coding agent that runs on Linux itself, and on a Linux desktop without WSL.
 - The theme change on the reference computer of #37. The draft release and the build provenance of the workflow "Release" need a tag.
 - A real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
 - Two monitors with different scales, a real touch screen, Wayland, MinGW and a real Linux ARM64 device.
