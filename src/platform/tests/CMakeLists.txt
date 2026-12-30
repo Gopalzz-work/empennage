@@ -9,6 +9,7 @@ emp_add_test(platform_touch MODULE platform SOURCES test_touch.c)
 
 emp_add_test(platform_error_messages MODULE platform SOURCES test_error_messages.c INTERNALS platform)
 emp_add_test(platform_scale MODULE platform SOURCES test_scale.c)
+emp_add_test(platform_plain_widget_scale MODULE platform SOURCES test_plain_widget_scale.c)
 emp_add_test(platform_low_memory MODULE platform SOURCES test_low_memory.c INTERNALS core platform)
 
 # These tests, platform_messages_window and platform_stop_window also run with the thread sanitizer in CI.
