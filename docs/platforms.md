@@ -39,6 +39,10 @@ Nobody tested Empennage on a Raspberry Pi yet (#39). These facts come from the d
 - The select finds an item by its first letters only while the list is open.
 - There is no screen reader support.
 
+**Plain LVGL widgets**
+
+- A plain LVGL widget with a fixed size or a bitmap font does not follow the display scale. See [display-scale.md](display-scale.md).
+
 **Themes and motion**
 
 - Empennage does not follow the light or dark setting of the system.

@@ -125,6 +125,7 @@ CMake downloads these versions, and CI tests only these:
 | Each Tailwind utility and its style field | [docs/tailwind.md](docs/tailwind.md) |
 | Themes, and themes from a file | [docs/themes.md](docs/themes.md), [docs/theme-files.md](docs/theme-files.md) |
 | Components | [docs/using-components.md](docs/using-components.md) |
+| Plain LVGL widgets and the display scale | [docs/display-scale.md](docs/display-scale.md) |
 | Threads | [docs/threads.md](docs/threads.md) |
 | Errors and the log | [docs/errors.md](docs/errors.md) |
 | Fonts | [docs/fonts.md](docs/fonts.md) |
