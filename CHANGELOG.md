@@ -30,6 +30,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 
 ### Fixed
 
+- An app does not crash if a window closes, or if the app stops, while a list still glides after a swipe with a finger.
 - A dialog or an open list learns that its parent was deleted, also if there was no memory for the callback.
 - An app can apply the first style of a widget and delete the widget in the same event.
 - An app can remove the last style of a widget in an event of this widget.
