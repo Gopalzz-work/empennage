@@ -4,7 +4,8 @@
 
 ## Done
 
-- `docs/roadmap.md` has the plan from release 1.0 to 2.0, and `docs/research` has its sources. The maintainer accepted the claim and the order of the phases.
+- `docs/roadmap.md` has the plan from release 1.0 to 2.0 and for the desktop, and `docs/research` has its sources. The maintainer accepted the claim, and on 2026-12-26 the new order of the versions.
+- Version 1.1 has its spec (#63) and its tickets (#64 to #97).
 - Phase 1, all tasks that need no person: #48 to #54 are merged (#56).
 - Task 2.5 of phase 2: a theme with only new colors needs no layout (#55, merged with #57). It needs 4 ms to 7 ms of CPU time, not 109 ms to 126 ms. The code is in `src/style/emp_style_tokens.c` and `src/style/emp_style_refresh.c`.
 - CI on `main` passed after #57, except the optional job "Newest LVGL code".
@@ -24,7 +25,7 @@ Nothing.
 1. Try the gallery by hand on Windows, with mouse, keyboard and F12.
 2. Do the manual check of the MCP server on Linux: the four steps of the example in `docs/specs/2026-12-25-mcp-server.md`.
 3. Work on the tickets for a person: #37 (reference computer, also measure the theme change), #39 (Raspberry Pi: CI builds and tests ARM64, only the checks on a real device are open), #40 (pilot app).
-4. Then publish release 1.0 (#41). After it, continue with phase 2 of the road map.
+4. Then publish release 1.0 (#41). After it, continue with phase 2 of the road map, version 1.1. The first ticket is #64. #93 waits for the decision in #90, and #70 also needs a decision of the maintainer.
 
 ## Gotchas
 
