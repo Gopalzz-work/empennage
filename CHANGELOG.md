@@ -19,6 +19,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 - `empennage_memory`, which measures the memory of each step of a start.
 - An MCP server, with the option `EMP_BUILD_MCP`. A coding agent sees the running app and changes it as a preview.
 - The build stops if the LVGL of the app has `LV_USE_SDL` or `LV_USE_DRAW_SDL` on. This code needs SDL2, which must not be in one program with SDL3.
+- `docs/display-scale.md`: how an app with plain LVGL widgets follows the display scale.
 
 ### Changed
 
