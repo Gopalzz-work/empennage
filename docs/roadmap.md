@@ -53,7 +53,7 @@ The research found no fair comparison. Clay and Slint publish sizes without a me
 
 ## Budgets
 
-CI checks the program size, and a pull request that breaks this budget fails. With #65, CI also checks the memory of the software renderer. CI has no GPU, thus a person measures the other values on the reference computer of #37 before each release.
+CI checks the program size, and a pull request that breaks this budget fails. CI also checks the memory of a small window with the software renderer (#65). On Windows, CI fails above 10 MB, version 1.1 promises 12 MB or less, and the 7 MB in the table is a target that CI does not check. On Linux with X11, CI fails above 9 MB. CI has no GPU, thus a person measures the other values on the reference computer of #37 before each release.
 
 | Value | Today | 1.0 | 1.1 |
 | --- | --- | --- | --- |

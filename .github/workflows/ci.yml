@@ -80,7 +80,7 @@ jobs:
           - os: ubuntu-24.04
             configure: linux-gcc-release
             preset: linux-gcc-release
-            memory: 12
+            memory: 9
             memory-program: build/linux-gcc-release/benchmarks/empennage_memory
           # The processor of the Raspberry Pi 4 and 5 has the same architecture.
           - { name: linux-arm64-gcc-release, os: ubuntu-24.04-arm, configure: linux-gcc-release, preset: linux-gcc-release }

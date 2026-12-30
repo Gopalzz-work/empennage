@@ -16,7 +16,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 - `empennage/version.h` with the version, and `docs/versioning.md` with the public API and the rules for a change.
 - Fuzz tests for theme files, fonts and UTF-8 text.
 - `SECURITY.md`, `CONTRIBUTING.md`, the license list `THIRD_PARTY.md`, an SBOM, and a workflow for releases.
-- `empennage_memory`, which measures the memory of each step of a start.
+- `empennage_memory`, which measures the memory of each step of a start. With `--limit`, it returns an error above a limit, and CI uses it.
 - An MCP server, with the option `EMP_BUILD_MCP`. A coding agent sees the running app and changes it as a preview.
 - The build stops if the LVGL of the app has `LV_USE_SDL` or `LV_USE_DRAW_SDL` on. This code needs SDL2, which must not be in one program with SDL3.
 - `docs/display-scale.md`: how an app with plain LVGL widgets follows the display scale.
