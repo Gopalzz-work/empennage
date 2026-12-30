@@ -6,8 +6,10 @@
 - An LVGL with SDL2 code stops the build (#99, merged with #101): `src/core/emp_lvgl_memory.c`, `docs/build.md`. `emp_add_compile_error_test` can now also test an `#error` of a module.
 - `docs/display-scale.md` tells an app with plain LVGL widgets how to follow the display scale (#100, merged with #102). `src/platform/tests/test_plain_widget_scale.c` runs its example.
 - ADR-0010 and ADR-0011 have the two decisions. The maintainer accepted them on 2026-12-30.
-- The wheel and a finger scroll a page of the gallery at each position, not only above a component (`examples/gallery/gallery.c`, test `gallery_scroll`). The maintainer found the error by hand on Windows, and confirmed the fix, the theme change, the text input and F12 on 2026-12-30.
-- #65 is complete on the branch `ticket/memory-limit`, which waits for release 1.0. It has no review yet.
+- The wheel and a finger scroll a page of the gallery at each position, not only above a component (`examples/gallery/gallery.c`, test `gallery_scroll`). The maintainer found the error by hand on Windows, and confirmed the fix on 2026-12-30.
+- The maintainer tried the gallery by hand on Windows on 2026-12-30, at a scale of 100%: mouse, keyboard, F12, themes and text input work.
+- The reference computer of #37 is the computer of the maintainer: Intel Core i9-10850K, AMD Radeon PRO W6800, 64 GB. Nobody has measured on it without other programs yet.
+- #65 is complete on the branch `ticket/memory-limit`, and #64 on `ticket/wayland-ci`. Both wait for release 1.0 and have no review yet.
 - Before: phase 1 of `docs/roadmap.md`, the MCP server (`docs/mcp.md`), the faster theme change, the faster CI and the CI job for ARM64 (#98).
 - `docs/roadmap.md` has the new order of the versions, which the maintainer accepted on 2026-12-26 (#103). #63 is the spec of version 1.1, and #64 to #97 are its tickets.
 - The maintainer decided #90 and #70 on 2026-12-30. An agent can click and type only if the app allows it (ADR-0012, for #93), and Vulkan stays the default renderer.
@@ -16,9 +18,9 @@
 Nothing.
 
 ## Next
-1. A person: try the gallery on Windows with only the keyboard, and on a monitor above 100%. There, also try the workaround of `docs/display-scale.md`.
-2. A person: check the MCP server on Linux (`docs/specs/2026-12-25-mcp-server.md`), then #37 (reference computer, also the theme change), #39 (only the checks on a real Raspberry Pi) and #40 (pilot app).
-3. Then publish release 1.0 (#41). After it, review and merge `ticket/memory-limit` (#65), then start #64.
+1. A person: try the gallery on a monitor above 100%, and the workaround of `docs/display-scale.md`.
+2. A person: check the MCP server on Linux (`docs/specs/2026-12-25-mcp-server.md`), then #37 (close all other programs and run `empennage_benchmark --runs 10`, also for the theme change), #39 (only the checks on a real Raspberry Pi) and #40 (pilot app).
+3. Then publish release 1.0 (#41). After it, review and merge `ticket/memory-limit` (#65) and `ticket/wayland-ci` (#64), then start #66.
 
 ## Gotchas
 - "Newest LVGL code" always fails, because Empennage does not support LVGL 10. `docs/modules.md` names the files that must change.
@@ -38,5 +40,5 @@ Nothing.
 - The workaround for the display scale on Windows, and plain widgets on a real scaled monitor.
 - The MCP server with a real coding agent on Linux. A test client worked with it there.
 - The theme change on the reference computer of #37. The draft release and the build provenance of the workflow "Release" need a tag.
-- The gallery by hand, a real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
+- A real driver reset, NVIDIA and Intel GPUs. On Windows, Vulkan ran only on one AMD GPU.
 - Two monitors with different scales, a real touch screen, Wayland, MinGW and a real Linux ARM64 device.
