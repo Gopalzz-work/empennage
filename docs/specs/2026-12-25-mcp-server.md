@@ -51,7 +51,7 @@ Claude Code <-- MCP, stdin and stdout --> empennage_mcp <-- local socket --> the
 - AG-UI, a chat panel in the app, an agent server and an API key.
 - A connection from a different computer, and MCP over HTTP.
 - C code from Empennage. The coding agent writes it.
-- Mouse clicks and keys from the agent.
+- Mouse clicks and keys from the agent, in the first version of the server. On 2026-12-30, the maintainer decided that version 1.1 adds them, off until the app allows them (#90). [ADR-0012](../adr/0012-agent-input-only-if-the-app-allows-it.md) has the rules.
 - Callbacks in preview widgets. A preview button does nothing.
 - Use in an app for customers.
 

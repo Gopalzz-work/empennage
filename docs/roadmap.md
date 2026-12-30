@@ -115,7 +115,7 @@ The spec is #63. The MCP server is already on `main` (#59, #60), and this versio
 | 2.9 | CI checks the memory of a small window | S | A test change of +2 MB makes the job fail | #65 |
 | 2.10 | Easier apps and tests: the testkit without the tests of Empennage, a search for a widget by its role and name, a layout container, a default button in a dialog | M | A test of an app finds a widget that a different file made, and it cannot send input that a real window never gets | #81 to #86 |
 | 3.9 | `llms.txt`, a one-page API sheet, a starter app, and a page "From LVGL to Empennage" | L | An AI agent builds a form from the sheet without a failed build | #87 to #89 |
-| 2.11 | More tools for an agent in the running app: values, a short widget tree, the log, and a wait for a result. Clicks and keys, see decision 1. | L | An agent sees the result of each step without a picture | #90 to #96 |
+| 2.11 | More tools for an agent in the running app: values, a short widget tree, the log, and a wait for a result. Clicks and keys, if the app allows them (ADR-0012). | L | An agent sees the result of each step without a picture | #90 to #96 |
 
 #97 is the release 1.1.
 
@@ -138,7 +138,7 @@ The spec is #63. The MCP server is already on `main` (#59, #60), and this versio
 | 3.3 | Prebuilt libraries for Windows and Linux in each release | M | The first example builds without a build of the dependencies |
 | 3.10 | Follow the light or dark setting of the system | S | A change of the setting changes the open app |
 | 3.8 | The gallery in a browser, with the software renderer and Emscripten | M | A public page shows each component and its code |
-| 3.17 | The tools for coding agents know menus, pop-up windows and commands | M | An agent opens a menu and starts a command, if decision 1 allows it |
+| 3.17 | The tools for coding agents know menus, pop-up windows and commands | M | An agent opens a menu and starts a command, if the app allows input |
 
 3.11 and 3.12 come first, because menus and tooltips need them. 3.8, the vcpkg port and the Conan recipe can come after the release, because nothing waits for them.
 
@@ -179,7 +179,7 @@ AccessKit needs Rust to build. HarfBuzz is C++. Both add size. Thus both must st
 | 5.13 | PDF and printing as an optional library, see decision 5 | L | Three PDF viewers open the test files, and a person printed on a real printer |
 | 5.14 | Pen, zoom with two fingers, and drag from the app into another program | M | A person tried a real pen and a real touchpad |
 | 5.15 | Save a widget as a picture, and animated pictures | S | An app without animated pictures does not grow |
-| 5.16 | The tools for coding agents know trees, docking and documents | S | An agent opens a row of a tree and selects a cell, if decision 1 allows it |
+| 5.16 | The tools for coding agents know trees, docking and documents | S | An agent opens a row of a tree and selects a cell, if the app allows input |
 
 A sample app uses the frame, docking, a tree, a property list, document tabs and printing together.
 
@@ -262,12 +262,14 @@ Sizes: S is one module and one ticket. M is several modules or a new test method
 
 - **The claim:** "the lightest complete desktop UI framework", after 2.1 confirms it.
 - **The order of the versions**, on 2026-12-26.
+- **Decision 1, clicks and keys from a coding agent**, on 2026-12-30 (#90): yes, but off until the app allows it. [ADR-0012](adr/0012-agent-input-only-if-the-app-allows-it.md) has the rules.
+- **Decision 2, the default renderer for small apps**, on 2026-12-30 (#70): Vulkan stays the default. With it, a window with one button uses 100 MB, not 8 MB. Thus the first example and the starter app name the software renderer in one line, with the reason.
 - **One spec for each version.** #1 stays the spec of 1.0, and #63 is the spec of 1.1. A later version gets its own spec.
 
 ## Open decisions for the maintainer
 
-1. **Clicks and keys from a coding agent** (#90, before #93). The approved [spec of the MCP server](specs/2026-12-25-mcp-server.md) says no. With them, an agent can open a page or a menu and check its own work, but a click can also start a real action of the app, for example a delete. Recommended: yes, but off until the app allows it.
-2. **The default renderer for small apps** (#70, before 2.7). Today, `EMP_RENDERER_AUTO` selects Vulkan, and a window with one button uses 100 MB, not 8 MB. Recommended: keep Vulkan as the default. The first example and the starter app name the software renderer in one line, with the reason.
+Decisions 1 and 2 are in "Decided". The other decisions keep their numbers.
+
 3. **SDL3 without its jump table.** SDL3 recommends to keep it. Phase 1 removed it (ADR-0007). If you do not agree, delete one line in `cmake/EmpDependencies.cmake`. The program is then approximately 0.5 MB larger.
 4. **Icons and pictures** (before 3.15). In a trial on Linux, the SVG reader of LVGL made a program 665 KB larger, and it needs the C++ linker. PNG added 70 KB. Recommended: SVG icons become C data during the build, and PNG is a build option.
 5. **Printing** (before 5.13). Recommended: yes, as an optional library that writes a PDF and opens the print dialog of the system.

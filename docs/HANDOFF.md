@@ -8,6 +8,7 @@
 - ADR-0010 and ADR-0011 have the two decisions. The maintainer accepted them on 2026-12-30.
 - Before: phase 1 of `docs/roadmap.md`, the MCP server (`docs/mcp.md`), the faster theme change, the faster CI and the CI job for ARM64 (#98).
 - `docs/roadmap.md` has the new order of the versions, which the maintainer accepted on 2026-12-26 (#103). #63 is the spec of version 1.1, and #64 to #97 are its tickets.
+- The maintainer decided #90 and #70 on 2026-12-30. An agent can click and type only if the app allows it (ADR-0012, for #93), and Vulkan stays the default renderer.
 
 ## In progress
 Nothing.
@@ -15,7 +16,7 @@ Nothing.
 ## Next
 1. A person: try the gallery by hand on Windows, with mouse, keyboard and F12. On a monitor above 100%, also try the workaround of `docs/display-scale.md`.
 2. A person: check the MCP server on Linux (`docs/specs/2026-12-25-mcp-server.md`), then #37 (reference computer, also the theme change), #39 (only the checks on a real Raspberry Pi) and #40 (pilot app).
-3. Then publish release 1.0 (#41). After it, start version 1.1 with #64. Two tickets need a decision of the maintainer first: #70, and #90 before #93.
+3. Then publish release 1.0 (#41). After it, start version 1.1 with #64.
 
 ## Gotchas
 - "Newest LVGL code" always fails, because Empennage does not support LVGL 10. `docs/modules.md` names the files that must change.
