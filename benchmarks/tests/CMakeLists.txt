@@ -17,6 +17,10 @@ if(EMP_TEST_VULKAN)
     ENVIRONMENT "BENCHMARK_TEST_VULKAN_TIMER=$<TARGET_FILE:benchmark_vulkan_timer>")
 endif()
 
+add_test(NAME benchmark_memory_limit
+  COMMAND ${CMAKE_COMMAND} -D PROGRAM=$<TARGET_FILE:empennage_memory> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_memory_limit.cmake)
+set_tests_properties(benchmark_memory_limit PROPERTIES LABELS benchmark TIMEOUT 180)
+
 add_test(NAME benchmark_program COMMAND empennage_benchmark --help)
 set_tests_properties(benchmark_program PROPERTIES
   LABELS benchmark TIMEOUT 60 PASS_REGULAR_EXPRESSION "Measures Empennage and plain LVGL")
