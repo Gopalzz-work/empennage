@@ -75,7 +75,7 @@ jobs:
           - os: windows-2022
             configure: windows-msvc
             preset: windows-msvc-release
-            memory: 10
+            memory: 9
             memory-program: build/windows-msvc/benchmarks/Release/empennage_memory
           - os: ubuntu-24.04
             configure: linux-gcc-release

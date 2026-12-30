@@ -132,7 +132,7 @@ With `--limit <MB>`, the modes `vulkan` and `software` compare the memory of the
 
 | System | Result in CI on 2026-12-30 | Limit in CI |
 | --- | --- | --- |
-| Windows | 8.0 MB | 10 MB |
+| Windows | 8.0 MB | 9 MB |
 | Linux with X11 | 7.4 MB | 9 MB |
 
 - The limits are in `.github/workflows/ci.yml`. If a value is above its limit, find the cause first. Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that uses less memory.
