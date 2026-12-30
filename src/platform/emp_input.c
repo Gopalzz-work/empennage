@@ -623,6 +623,11 @@ emp_result_t emp_window_input_start(emp_window_t *window)
 void emp_window_input_stop(emp_window_t *window)
 {
     clear_cancel_widget(&window->keyboard);
+    /* After a swipe, LVGL has an animation for the device, and lv_indev_delete does not delete it. For NULL, lv_anim_delete
+     * deletes all animations. */
+    if (window->pointer.device != NULL) {
+        (void)lv_anim_delete(window->pointer.device, NULL); /* Usually there is none. */
+    }
     lv_indev_delete(window->pointer.device);
     lv_indev_delete(window->keyboard.device);
     lv_group_t *group = window->keyboard.own_group;

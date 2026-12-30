@@ -191,6 +191,8 @@ static bool add_navigation(gallery_t *gallery, lv_obj_t *body)
     }
     gallery->navigation = list;
     lv_obj_set_scrollable(list, true);
+    lv_obj_set_clickable(list, true); /* The wheel and a finger also work between two items. */
+    lv_obj_set_click_focusable(list, false);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_scroll_with_arrow(list, false); /* The arrow keys select a page. */
     bool added = gallery_check(emp_accessibility_set(list, EMP_ROLE_TABS, "Pages")) &&
@@ -244,6 +246,8 @@ static bool add_content(gallery_t *gallery, lv_obj_t *body)
     }
     gallery->content = content;
     lv_obj_set_scrollable(content, true);
+    lv_obj_set_clickable(content, true); /* The wheel and a finger find only a clickable widget. */
+    lv_obj_set_click_focusable(content, false);
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
     return gallery_check(emp_style_apply_part(content, LV_PART_SCROLLBAR, &scrollbar_style)) &&
            gallery_check(emp_focus_join(content));
