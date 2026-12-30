@@ -14,7 +14,7 @@ A click starts the real action of the app, for example a delete or a payment. Th
 
 Version 1.1 gets tools that click, press keys, type and scroll (#93). These rules apply:
 
-1. **Off by default.** `emp_mcp_start` stays as it is and allows no input. The developer must allow input in the C code of the app, in the call that starts the server. The agent cannot turn it on.
+1. **Off by default.** `emp_mcp_start` stays as it is and allows no input. A new function starts the server with a descriptor, and only a field of this descriptor allows input. Its value 0 means no input. The agent cannot turn it on.
 2. **Visible.** The log of the app says when input is on.
 3. **Same access as before.** Only the same user of the computer can connect, and there is no network port.
 4. **Only the app.** The input goes to a window of the app, not to the system. No tool reads a file, starts a program or uses the clipboard.
