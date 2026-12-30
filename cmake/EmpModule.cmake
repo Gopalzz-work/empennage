@@ -140,13 +140,16 @@ function(emp_use_socket_folder name)
   set_property(TEST ${name} APPEND PROPERTY ENVIRONMENT "EMP_MCP_FOLDER=${folder}")
 endfunction()
 
-# emp_add_compile_error_test(<name> MODULE <module> SOURCE <file>)
+# emp_add_compile_error_test(<name> MODULE <module> SOURCE <file> [DEFINITIONS <name=value>... TEXT <text>])
 # The test passes if the compiler reports the line with the comment "expect an error". A warning is an error here.
 # The program must be correct in all other lines.
+# With TEXT, the source needs no comment: the compiler must report this text. Use it for an #error in a source file of the
+# module, which DEFINITIONS makes active.
 function(emp_add_compile_error_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE;SOURCE" "")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "" "MODULE;SOURCE;TEXT" "DEFINITIONS")
   if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCE)
-    message(FATAL_ERROR "emp_add_compile_error_test(${name}): use MODULE <module> SOURCE <file>")
+    message(FATAL_ERROR
+      "emp_add_compile_error_test(${name}): use MODULE <module> SOURCE <file> [DEFINITIONS <name=value>... TEXT <text>]")
   endif()
   add_library(compile_error_${name} OBJECT EXCLUDE_FROM_ALL ${arg_SOURCE})
   emp_target_defaults(compile_error_${name})
@@ -154,13 +157,15 @@ function(emp_add_compile_error_test name)
   set_target_properties(compile_error_${name} PROPERTIES
     COMPILE_WARNING_AS_ERROR ON
     EXPORT_COMPILE_COMMANDS OFF)
-  target_link_libraries(compile_error_${name} PRIVATE empennage::empennage)
+  target_link_libraries(compile_error_${name} PRIVATE empennage::empennage empennage::${arg_MODULE}_headers)
+  target_compile_definitions(compile_error_${name} PRIVATE ${arg_DEFINITIONS})
   add_test(NAME compile_error_${name} COMMAND ${CMAKE_COMMAND}
     -D "SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/${arg_SOURCE}"
     -D "BUILD_DIR=${CMAKE_BINARY_DIR}"
     -D "TARGET=compile_error_${name}"
     -D "CONFIG=$<CONFIG>"
     -D "GENERATOR=${CMAKE_GENERATOR}"
+    -D "TEXT=${arg_TEXT}"
     -P "${PROJECT_SOURCE_DIR}/cmake/EmpExpectCompileError.cmake")
   # Two builds cannot use the same build folder at the same time.
   set_tests_properties(compile_error_${name} PROPERTIES

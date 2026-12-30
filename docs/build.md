@@ -149,7 +149,10 @@ Your LVGL must obey these rules:
 - It is version 9.6.1 or later.
 - It is a static library.
 - Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
+- Its `lv_conf.h` sets `LV_USE_SDL` and `LV_USE_DRAW_SDL` to 0, or does not set them. The build stops if one of them is on, because this code of LVGL needs SDL2.
 - Its `lv_conf.h` sets `LV_DRAW_LAYER_SIMPLE_BUF_SIZE` to `(128 * 1024 * 1024)`. An app with a smaller value works, but a large widget with `opacity` is slow: LVGL draws the widget in many strips. A widget with 1920 x 1080 pixels has 360 strips with the default value of LVGL. The value must be 4 bytes or more for each pixel in the width of the largest window.
+
+Do not link SDL2 (or `sdl2-compat`) and SDL3 into one program. Both have public functions with the same names and different arguments, for example `SDL_CreateRenderer`. The linker gives no warning, and the order of the libraries selects the function. The program can then crash. Empennage needs SDL3, thus remove SDL2 from the app. The build cannot find an app that links SDL2 itself: it examines only the configuration of LVGL.
 
 `tests/consumer` is a full example, and CI builds it.
 
@@ -203,6 +206,8 @@ emp_add_compile_error_test(style_color_in_number
   MODULE style
   SOURCE compile_error/color_in_number.c)
 ```
+
+For an `#error` in a source file of a module, use `DEFINITIONS` and `TEXT` and no comment. `src/core/tests/CMakeLists.txt` has an example.
 
 Tests of the build are in `tests/`, examples are in `examples/`, and the benchmark is in `benchmarks/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
 
