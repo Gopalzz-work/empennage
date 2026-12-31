@@ -1,62 +1,8 @@
-# Tests
+# Tests of Empennage
+
+This page is for a developer of Empennage. [testing-apps.md](testing-apps.md) is for the developer of an app. Read it first: its rules for time, input, geometry and the keyboard also apply here.
 
 A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract.
-
-## Test an app
-
-`examples/app_with_test` is a small app with one test and one golden image. Copy its structure: `ui.c` makes the widgets, `main.c` shows them in a window, and `test_ui.c` tests them without a window. This is the main part of the test:
-
-<!-- code: part of examples/app_with_test/test_ui.c -->
-```c
-    emp_check(emp_test_click(button) == EMP_OK && emp_test_run(1000) == EMP_OK, "the user clicks the button");
-    emp_check(strcmp(emp_accessibility_name(label), "Saved") == 0, "the label has the new text");
-    emp_check_image("saved");
-```
-
-The option `EMP_BUILD_TESTKIT` builds the library `empennage::testkit`. It does not build the tests of Empennage, thus `ctest` lists only the tests of the app. Set it before you add Empennage:
-
-<!-- code: part of examples/app_with_test/CMakeLists.txt -->
-```cmake
-set(EMP_BUILD_TESTKIT ON) # The library empennage::testkit, without the tests of Empennage
-add_subdirectory("${EMPENNAGE_DIR}" empennage)
-```
-
-Then add the test:
-
-<!-- code: part of examples/app_with_test/CMakeLists.txt -->
-```cmake
-add_executable(test_ui test_ui.c ui.c)
-target_link_libraries(test_ui PRIVATE empennage::testkit)
-set_target_properties(app_with_test test_ui PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
-
-enable_testing()
-add_test(NAME ui COMMAND test_ui)
-set_tests_properties(ui PROPERTIES ENVIRONMENT
-  "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-images")
-```
-
-The folder is a project of its own. These commands build it and run its test:
-
-```sh
-cmake -S examples/app_with_test -B build/app_with_test
-cmake --build build/app_with_test --config Debug
-ctest --test-dir build/app_with_test -C Debug --output-on-failure
-```
-
-The first run of a new test fails, because its golden image is missing. This command makes the image. Look at it before you commit it:
-
-```sh
-cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --test-dir build/app_with_test -C Debug
-```
-
-The testkit reads these environment variables:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
-| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |
-| `EMP_TEST_UPDATE_IMAGES` | `1` writes the golden images that are missing or different | `0` |
-| `EMP_TEST_RENDERER` | `software` or `vulkan`. See [Renderers](#renderers). | `software` |
 
 ## Write a test
 
@@ -77,11 +23,7 @@ The testkit reads these environment variables:
     return emp_check_exit_code();
 ```
 
-- **Time** moves only in `emp_test_run`. Each frame is 10 ms or less, and each frame draws the changes.
-- **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
-- **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
-- **Keyboard:** a widget receives keys only if it is in the focus group of its window and has the focus. In a new window, no widget has the focus: press Tab, click the widget, or call `lv_group_focus_obj`. A component adds itself to the group. For a plain LVGL widget, use `emp_focus_join`. To hold a key, use `emp_test_hold_text`.
 
 `docs/build.md` describes the test list.
 
@@ -167,6 +109,7 @@ A test preset runs 4 tests at the same time. A test that measures time or CPU ti
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `mcp_idle` | An idle app with an MCP server obeys the same limits. |
 | `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
+| `platform_wayland_image` | Wayland only. The process loads no OpenGL library. A steady frame allocates nothing, and each window has one block of shared memory. The test stops the compositor for a short time: the app continues, and the last image appears later. A window closes while LVGL draws it. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
@@ -184,7 +127,7 @@ What each system proves:
 | System | Proves | Does not prove |
 | --- | --- | --- |
 | Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | A window manager, monitors with different scales |
-| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1 and of 1.5. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
+| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1, 1.5 and 2. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
@@ -193,6 +136,8 @@ What each system proves:
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
+- `platform_wayland_image` needs the process number of the compositor, thus it runs only with `.github/run-wayland.sh`. Without it, the test is skipped.
+- On Wayland, `SDL_GetWindowSurface` does not have the image of the software renderer. A test reads the image with `window_image.h`.
 - To test Wayland as CI does, install `labwc` and `wlr-randr`, then run this command. The number is the display scale. `ci.yml` has the list of the tests.
 
   ```sh
@@ -209,7 +154,7 @@ What each system proves:
   | `platform_drag` | It is only for Windows. |
 
 - A new test with a window that does not need X11 must be in the `TESTS` value of the Wayland job in `ci.yml`.
-- The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
+- The address sanitizer finds memory that libX11 does not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
 - A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
 
 ### Test with two monitors

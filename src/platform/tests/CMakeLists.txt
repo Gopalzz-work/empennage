@@ -54,7 +54,8 @@ emp_add_test(platform_real_window
   NEEDS_SOFTWARE
   WINDOW
   MODULE platform
-  SOURCES test_real_window.c real_window.c
+  SOURCES test_real_window.c real_window.c window_image.c
+  INTERNALS platform
   LIBRARIES SDL3::SDL3)
 emp_add_test(platform_event_loop
   NEEDS_SOFTWARE
@@ -94,7 +95,8 @@ emp_add_test(platform_real_windows
   NEEDS_SOFTWARE
   WINDOW
   MODULE platform
-  SOURCES test_real_windows.c real_window.c
+  SOURCES test_real_windows.c real_window.c window_image.c
+  INTERNALS platform
   LIBRARIES SDL3::SDL3)
 
 emp_add_test(platform_pixel_order
@@ -107,6 +109,19 @@ emp_add_test(platform_pixel_order
 list(APPEND window_tests platform_pixel_order)
 if(NOT WIN32)
   target_compile_definitions(test_platform_pixel_order PRIVATE _POSIX_C_SOURCE=200809L) # The test uses setenv.
+endif()
+
+# The test reads the memory map of its process, and it stops the compositor for a short time.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  emp_add_test(platform_wayland_image
+    NEEDS_SOFTWARE
+    WINDOW
+    MODULE platform
+    SOURCES test_wayland_image.c real_window.c window_image.c
+    INTERNALS core platform
+    LIBRARIES SDL3::SDL3)
+  target_compile_definitions(test_platform_wayland_image PRIVATE _POSIX_C_SOURCE=200809L) # The test sends signals.
+  list(APPEND window_tests platform_wayland_image)
 endif()
 
 # A second X11 program acts as the user.

@@ -12,6 +12,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* --- emp_text_input.c --- */
+
+/* Returns false for a text input without on_submit. A widget that is not a text input of Empennage can use the key. */
+bool emp_text_input_uses_enter(const lv_obj_t *widget);
+
 /* --- emp_text_input_content.c: the text, the cursor and the selection --- */
 
 /* A text with a counter of its users. While a callback of the app reads the text, the callback can change the content or

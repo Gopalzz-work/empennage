@@ -43,7 +43,9 @@ A stored result is valid only for the computer that made it. Thus the repo conta
 
 The comparison stops with an error if the CPU, the GPU, the size of the window or the present mode is different. It shows each other difference, for example a new driver.
 
-The comparison checks the CPU time and the GPU time of a frame, the startup time, the memory, and the time for new buttons. The other values only show where the time goes. Only a value of Empennage is a regression. If plain LVGL is also slower, the cause can be the computer, the renderer or LVGL.
+The comparison accepts a stored result of an older version. It ignores each value that only one of the two results has.
+
+The comparison checks the CPU time and the GPU time of a frame, the startup time, the memory, and the time for new buttons. The other values only show where the time goes, for example the parts of the startup time. Only a value of Empennage is a regression. If plain LVGL is also slower, the cause can be the computer, the renderer or LVGL.
 
 ### The limit
 
@@ -87,12 +89,39 @@ Both versions use the event loop, the fonts and the Vulkan renderer of Empennage
 | Private memory | The memory that only this process uses. On Windows, it includes memory of the driver. |
 | 1000 new buttons | The CPU time to create them, and to calculate their first layout |
 
+### The parts of the startup time
+
+The report has four steps between the start of `main` and the first image. Two of them have parts:
+
+| Step or part | From | Until |
+| --- | --- | --- |
+| **Start of the library** | The start of `main` | The end of `emp_start` |
+| SDL3 | `SDL_InitSubSystem` | Its end |
+| LVGL and fonts | The end of SDL3 | The first call of a Vulkan function. FreeType then knows the Inter font. |
+| Vulkan device | The first call of a Vulkan function | The end of `vkCreateDevice`. The system also loads the driver of the GPU. |
+| Pipelines | | The sum of all calls that make shaders, layouts and pipelines during `emp_start` |
+| Other parts | | The rest: before SDL3, and after the device without the pipelines, for example the memory of the GPU, the styles and the theme |
+| **Window** | The end of `emp_start` | The window is open. |
+| **New widgets** | The window is open. | The page exists. The styles select their fonts here. |
+| **First image** | The page exists. | The GPU completed the image. |
+| First layout | The page exists. | LVGL calculated all positions. |
+| First frame | The end of the first layout | The call that gives the image to the window. It includes the images of the letters and the work of the driver for the first draw. |
+| Image on the screen | The call that gives the image to the window | The GPU completed the image. |
+
+- All values are the time on a clock, not the CPU time.
+- In one run, the parts of a step are always equal to the step. But each row shows the median of its own values. If other programs make a different part slow in each run, the sum of the medians is different. The report says so if the difference is more than 5 percent. Then close other programs or use more runs.
+- A pipeline that is made after `emp_start` is not in the row "Pipelines". Its time is a part of the first frame.
+- The benchmark starts SDL3 itself, directly before `emp_start`. The work and the full time are the same.
+- Without the Vulkan library of the benchmark (see "GPU time" below), only the parts SDL3 and first layout are available.
+
+### How it measures
+
 - Each time is the median and the 99th percentile of the frames of all runs.
 - Each run is a new process, and the two versions take turns.
 - LVGL gets a clock that moves by 16 ms in each frame. Thus each run draws the same images.
 - The program ignores the mouse and the keyboard.
 
-**GPU time:** `vulkan_timer.c` is a small Vulkan library next to the program. It gives all calls to the library of the system, writes the timestamps and measures the calls. Thus the renderer has no code for the benchmark. If the library is missing, or if the GPU has no timestamps, the report shows "not available" for these values.
+**GPU time:** `vulkan_timer.c` is a small Vulkan library next to the program. It gives all calls to the library of the system, writes the timestamps and measures the calls. It also keeps the times of the first call, the device, the pipelines and the first image. Thus the renderer has no code for the benchmark. If the library is missing, or if the GPU has no timestamps, the report shows "not available" for these values.
 
 **Present mode:** the program asks for `EMP_PRESENT_IMMEDIATE`, and the report names the active mode. If the system has only vertical sync, the program stops with an error.
 
@@ -130,14 +159,15 @@ Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 
 
 With `--limit <MB>`, the modes `vulkan` and `software` compare the memory of the step "First images with a button" with a limit. Above it, the exit code is 2. CI does this in two release jobs with the software renderer:
 
-| System | Result in CI on 2026-12-30 | Limit in CI |
+| System | Result | Limit in CI |
 | --- | --- | --- |
-| Windows | 8.0 MB | 9 MB |
-| Linux with X11 | 7.4 MB | 9 MB |
+| Windows | 8.0 MB in CI on 2026-12-30 | 9 MB |
+| Linux with X11 | 7.4 MB in CI on 2026-12-30 | 9 MB |
+| Linux with Wayland | 6.5 MB in a container of Ubuntu 24.04 on 2026-12-31 | 12 MB |
 
 - The limits are in `.github/workflows/ci.yml`. If a value is above its limit, find the cause first. Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that uses less memory.
-- On Linux, the value does not include shared memory, for example the image that SDL3 shares with the X server.
-- CI does not measure Wayland. #66 adds it.
+- On Linux, the value does not include shared memory, for example the image that a window shares with the X server or with the Wayland compositor.
+- With OpenGL, the same window on Wayland used 43 MB (#66). ADR-0014 has the details.
 
 ## CI
 
@@ -147,7 +177,8 @@ CI builds the program and runs its tests, but it does not measure the time. A co
 | --- | --- |
 | `benchmark_scene` | The two versions look equal and have more than 1,000 visible widgets. |
 | `benchmark_cases` | Each case draws its frames and gives all values. |
+| `benchmark_report` | The parts of the startup time are complete, the report says if their medians are not, and the comparison accepts an older result. |
 | `benchmark_results` | The median, the noise, the limit and the result file are correct. |
-| `benchmark_vulkan_timer_vulkan` | The Vulkan library measures each frame, and the validation layers report no error. |
+| `benchmark_vulkan_timer_vulkan` | The Vulkan library measures each frame and the parts of the start, and the validation layers report no error. |
 | `benchmark_memory_limit` | `empennage_memory` returns an error above its limit, and refuses a wrong limit. |
 | `benchmark_program` | The program starts. |

@@ -3,6 +3,7 @@ emp_add_test(testkit_app MODULE testkit SOURCES test_app.c INTERNALS core platfo
 emp_add_test(testkit_button_click MODULE testkit SOURCES test_button_click.c VULKAN)
 emp_add_test(testkit_drawing MODULE testkit SOURCES test_drawing.c VULKAN)
 emp_add_test(testkit_exit_code MODULE testkit SOURCES test_exit_code.c)
+emp_add_test(testkit_find MODULE testkit SOURCES test_find.c)
 emp_add_test(testkit_second_renderer NEEDS_SOFTWARE MODULE testkit SOURCES test_second_renderer.c INTERNALS platform)
 
 # These tests need golden images that fail. An update of the golden images must not repair them, and CI must not upload

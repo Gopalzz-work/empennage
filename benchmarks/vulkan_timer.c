@@ -44,6 +44,9 @@ static PFN_vkWaitSemaphores real_wait_semaphores;
 static PFN_vkCreateSwapchainKHR real_create_swapchain;
 static PFN_vkAcquireNextImageKHR real_acquire;
 static PFN_vkQueuePresentKHR real_present;
+static PFN_vkCreateShaderModule real_create_shader;
+static PFN_vkCreatePipelineLayout real_create_layout;
+static PFN_vkCreateGraphicsPipelines real_create_pipelines;
 /* The app does not use these functions. */
 static PFN_vkCreateQueryPool create_queries;
 static PFN_vkDestroyQueryPool destroy_queries;
@@ -68,6 +71,19 @@ static PFN_vkGetInstanceProcAddr load_library(void)
 static uint64_t now(void)
 {
     return timer.clock != NULL ? timer.clock() : 0U;
+}
+
+static uint64_t wall_now(void)
+{
+    return timer.wall_clock != NULL ? timer.wall_clock() : 0U;
+}
+
+/* Keeps the first time only. */
+static void keep_first(uint64_t *time)
+{
+    if (*time == 0U) {
+        *time = wall_now();
+    }
 }
 
 /* --- Timestamps --- */
@@ -146,6 +162,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_device(VkPhysicalDevice physical_de
     if (result != VK_SUCCESS) {
         return result;
     }
+    keep_first(&timer.device_made);
     device_of_app = *device;
     timer.has_gpu_time = false;
     (void)memset(slots, 0, sizeof(slots));
@@ -167,6 +184,36 @@ static VKAPI_ATTR void VKAPI_CALL destroy_device(VkDevice device, const VkAlloca
     }
     device_of_app = VK_NULL_HANDLE;
     real_destroy_device(device, allocator);
+}
+
+/* --- Pipelines --- */
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_shader(VkDevice device, const VkShaderModuleCreateInfo *info,
+                                                    const VkAllocationCallbacks *allocator, VkShaderModule *shader)
+{
+    const uint64_t start = wall_now();
+    const VkResult result = real_create_shader(device, info, allocator, shader);
+    timer.pipeline_time += wall_now() - start;
+    return result;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_layout(VkDevice device, const VkPipelineLayoutCreateInfo *info,
+                                                    const VkAllocationCallbacks *allocator, VkPipelineLayout *layout)
+{
+    const uint64_t start = wall_now();
+    const VkResult result = real_create_layout(device, info, allocator, layout);
+    timer.pipeline_time += wall_now() - start;
+    return result;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL create_pipelines(VkDevice device, VkPipelineCache cache, uint32_t count,
+                                                       const VkGraphicsPipelineCreateInfo *infos,
+                                                       const VkAllocationCallbacks *allocator, VkPipeline *pipelines)
+{
+    const uint64_t start = wall_now();
+    const VkResult result = real_create_pipelines(device, cache, count, infos, allocator, pipelines);
+    timer.pipeline_time += wall_now() - start;
+    return result;
 }
 
 /* --- Commands --- */
@@ -241,6 +288,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL acquire_image(VkDevice device, VkSwapchain
 
 static VKAPI_ATTR VkResult VKAPI_CALL present_image(VkQueue queue, const VkPresentInfoKHR *info)
 {
+    keep_first(&timer.first_present);
     const uint64_t start = now();
     const VkResult result = real_present(queue, info);
     timer.call_time += now() - start;
@@ -273,6 +321,9 @@ static const replacement_t device_replacements[] = {
     {"vkCreateSwapchainKHR", (PFN_vkVoidFunction)create_swapchain, &real_create_swapchain},
     {"vkAcquireNextImageKHR", (PFN_vkVoidFunction)acquire_image, &real_acquire},
     {"vkQueuePresentKHR", (PFN_vkVoidFunction)present_image, &real_present},
+    {"vkCreateShaderModule", (PFN_vkVoidFunction)create_shader, &real_create_shader},
+    {"vkCreatePipelineLayout", (PFN_vkVoidFunction)create_layout, &real_create_layout},
+    {"vkCreateGraphicsPipelines", (PFN_vkVoidFunction)create_pipelines, &real_create_pipelines},
 };
 
 /* Keeps the address of the real function, and returns the function of this file if there is one. */
@@ -299,6 +350,7 @@ vulkan_timer_t *benchmark_vulkan_timer(void);
 
 VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance instance, const char *name)
 {
+    keep_first(&timer.first_call);
     if (real_instance_function == NULL) {
         real_instance_function = load_library();
     }

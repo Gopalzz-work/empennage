@@ -16,7 +16,7 @@ endif()
 
 # The program and its tests use these sources.
 add_library(benchmark_parts OBJECT
-  cases.c ${computer} report.c results.c scene.c scene_empennage.c scene_lvgl.c)
+  cases.c ${computer} report.c results.c scene.c scene_empennage.c scene_lvgl.c startup.c)
 emp_target_defaults(benchmark_parts)
 target_include_directories(benchmark_parts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(benchmark_parts PUBLIC

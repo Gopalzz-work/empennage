@@ -82,6 +82,7 @@ jobs:
             preset: linux-gcc-release
             memory: 9
             memory-program: build/linux-gcc-release/benchmarks/empennage_memory
+            wayland-memory: 12
           # The processor of the Raspberry Pi 4 and 5 has the same architecture.
           - { name: linux-arm64-gcc-release, os: ubuntu-24.04-arm, configure: linux-gcc-release, preset: linux-gcc-release }
           - os: ubuntu-24.04
@@ -103,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: runner.os == 'Linux'
-        run: bash .github/install-linux-packages.sh ccache
+        run: bash .github/install-linux-packages.sh ccache ${{ matrix.wayland-memory && 'labwc wlr-randr' || '' }}
       - uses: ./.github/actions/restore-build-cache
         with:
           name: ${{ matrix.name || matrix.preset }}
@@ -121,6 +122,9 @@ jobs:
         name: Memory of a small window
         shell: bash
         run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }} ${{ matrix.memory-program }} software --limit ${{ matrix.memory }}
+      - if: matrix.wayland-memory && needs.plan.outputs.mode != 'none'
+        name: Memory of a small window on Wayland
+        run: bash .github/run-wayland.sh 1 ${{ matrix.memory-program }} software --limit ${{ matrix.wayland-memory }}
       # docs/testing.md describes the images.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -206,9 +210,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      TESTS: ^(platform_(real_window|real_windows|real_input|real_focus|event_loop|messages_window|stop_window|pixel_order)|devtools_theme_watch_idle|mcp_idle)$
+      TESTS: ^(platform_(real_window|real_windows|real_input|real_focus|event_loop|messages_window|stop_window|pixel_order|wayland_image)|devtools_theme_watch_idle|mcp_idle)$
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # platform_wayland_image proves that an app loads no OpenGL library, thus this computer must have these libraries.
       - run: bash .github/install-linux-packages.sh ccache labwc wlr-randr grim libegl1 libgles2 libgl1-mesa-dri
       # The job "build" has the same preset and options, and it saves this cache.
       - uses: ./.github/actions/restore-build-cache
@@ -220,6 +225,9 @@ jobs:
       - if: ${{ !cancelled() }}
         name: A display scale of 1.5
         run: bash .github/run-wayland.sh 1.5 ctest --preset linux-gcc-asan -R "$TESTS"
+      - if: ${{ !cancelled() }}
+        name: A display scale of 2
+        run: bash .github/run-wayland.sh 2 ctest --preset linux-gcc-asan -R "$TESTS"
       - if: ${{ !cancelled() }}
         name: Run the gallery
         env:

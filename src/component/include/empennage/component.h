@@ -62,8 +62,9 @@ emp_result_t emp_accessibility_set(lv_obj_t *widget, emp_role_t role, const char
 /* Returns EMP_ROLE_NONE for a widget without a role. */
 emp_role_t emp_accessibility_role(const lv_obj_t *widget);
 
-/* Returns an empty text for a widget without a name. The pointer is valid until the name changes or LVGL deletes the
- * widget. */
+/* The name of a component is accessible_name of its descriptor. If this is NULL, it is the visible text, for example the
+ * text of a label. Returns an empty text for a widget without a name. The pointer is valid until the name changes or LVGL
+ * deletes the widget. */
 const char *emp_accessibility_name(const lv_obj_t *widget);
 
 /* Puts a widget that is not a component of Empennage, for example an LVGL button, at the end of the Tab order of its

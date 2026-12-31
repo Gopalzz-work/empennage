@@ -150,6 +150,61 @@ static void check_escape(emp_window_t *window)
     emp_check(emp_display_set_cancel_widget(NULL, NULL) == EMP_ERROR_INVALID_ARGUMENT, "a missing display is an error");
 }
 
+static void count_enter(lv_event_t *event)
+{
+    unsigned int *enters = lv_event_get_user_data(event);
+    *enters += lv_event_get_key(event) == LV_KEY_ENTER ? 1U : 0U;
+}
+
+static void clear_enter_widget(lv_event_t *event)
+{
+    if (lv_event_get_key(event) == LV_KEY_ENTER) {
+        const emp_result_t result = emp_display_set_enter_widget(lv_event_get_user_data(event), NULL);
+        emp_check(result == EMP_OK, "a callback removes the widget for Enter");
+    }
+}
+
+/* Enter also reaches a dialog in which no widget has the focus. */
+static void check_enter(emp_window_t *window)
+{
+    unsigned int enters = 0;
+    unsigned int clicks = 0;
+    lv_obj_t *screen = emp_window_screen(window);
+    lv_display_t *display = lv_obj_get_display(screen);
+    lv_obj_t *dialog = lv_obj_create(screen);
+    emp_check(lv_obj_add_event_cb(dialog, count_enter, LV_EVENT_KEY, &enters) != NULL, "the dialog has a callback");
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && enters == 0U, "Enter goes to no widget at the start");
+    emp_check(emp_display_set_enter_widget(display, dialog) == EMP_OK &&
+                  emp_display_set_cancel_widget(display, dialog) == EMP_OK,
+              "one widget can have both keys");
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && enters == 1U, "Enter reaches the widget without the focus");
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, true);
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(enters == 2U, "a held Enter key is one event");
+    const emp_input_t held = {.kind = EMP_INPUT_KEY, .key = LV_KEY_ENTER, .pressed = true, .repeated = true};
+    emp_check(emp_window_input(window, &held) == EMP_OK && enters == 2U, "a repeat without a new press has no effect");
+    send_key(window, LV_KEY_ENTER, false);
+    emp_check(emp_test_key(LV_KEY_ESC, 0) == EMP_OK && emp_test_text("a") == EMP_OK && enters == 2U,
+              "other keys have no effect");
+    emp_check(emp_display_set_cancel_widget(display, NULL) == EMP_OK && emp_test_key(LV_KEY_ENTER, 0) == EMP_OK &&
+                  enters == 3U,
+              "the widget keeps Enter without Escape");
+
+    lv_obj_t *button = make_button(window, 0, &clicks);
+    lv_group_focus_obj(button);
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && enters == 4U && clicks == 1U,
+              "the widget with the focus also gets Enter");
+    emp_check(lv_obj_add_event_cb(button, clear_enter_widget, LV_EVENT_KEY, display) != NULL,
+              "the button accepts a callback");
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && enters == 4U, "the widget with the focus gets Enter first");
+    lv_obj_delete(button);
+
+    emp_check(emp_display_set_enter_widget(display, dialog) == EMP_OK, "the platform accepts the widget again");
+    lv_obj_delete(dialog);
+    emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && enters == 4U, "a deleted widget gets no event");
+}
+
 static void check_leave(emp_window_t *window)
 {
     unsigned int clicks = 0;
@@ -214,6 +269,7 @@ int main(void)
     check_fast_text(window);
     check_dialog_group(window);
     check_escape(window);
+    check_enter(window);
     check_leave(window);
     check_canceled_touch(window);
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
