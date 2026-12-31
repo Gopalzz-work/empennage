@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* Starts FreeType and loads the Inter font. Only emp_start calls it. */
+/* Starts FreeType and loads the Inter font, if the library has it. Only emp_start calls it. */
 emp_result_t emp_text_start(const emp_config_t *config);
 
 /* Releases all fonts and stops FreeType. */
@@ -19,7 +19,8 @@ void emp_text_stop(void);
  * software renderer can draw it. The font contains the fallback fonts and a visible replacement character. The face of a
  * fallback font opens when LVGL measures the first character that needs it.
  * Equal arguments give the same pointer, and the pointer is valid until emp_text_stop. For an unknown family, the
- * function writes a warning to the log and uses Inter. If 1024 different fonts or 256 different faces exist, it writes a
+ * function writes a warning to the log and uses Inter. If the library has no font (the CMake option EMP_FONT is none), the first
+ * font of the app replaces Inter. Before the app adds one, the text has the font of LVGL, and the log has an error. If 1024 different fonts or 256 different faces exist, it writes a
  * warning and gives the most similar font that exists, thus text never disappears.
  * Returns EMP_ERROR_INVALID_ARGUMENT for a weight or a size outside the range. */
 emp_result_t emp_text_font(const char *family, uint32_t weight, int32_t size, const lv_font_t **font);
@@ -49,8 +50,8 @@ emp_result_t emp_text_glyph_image(const lv_font_t *font, uint32_t glyph, emp_gly
                                   emp_glyph_image_t *image);
 
 typedef struct emp_placed_glyph {
-    /* The font that has the glyph. It is NULL only if emp_text_font did not make the first font and no font has the
-     * character. LVGL then draws a rectangle. A font of emp_text_font gives the replacement character. */
+    /* The font that has the glyph. It is NULL only if no font has the character, and emp_text_font did not make the first
+     * font or the app has no font. LVGL then draws a rectangle. A font of emp_text_font gives the replacement character. */
     const lv_font_t *font;
     uint32_t glyph;
     uint32_t text_offset;  /* the first byte of the character in the text */

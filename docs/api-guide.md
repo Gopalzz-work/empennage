@@ -664,5 +664,6 @@ EMP_BUILD_DEVTOOLS (OFF): Build the devtools module
 EMP_BUILD_MCP (OFF): Build the MCP server for coding agents. It needs EMP_BUILD_DEVTOOLS
 EMP_RENDERER_VULKAN (ON): Build the Vulkan renderer
 EMP_RENDERER_SOFTWARE (ON): Build the software renderer of LVGL
+EMP_FONT (full): The font in the library: full (Inter), latin (Inter with Latin characters only) or none
 ```
 <!-- end -->
