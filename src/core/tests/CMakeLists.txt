@@ -5,7 +5,11 @@ emp_add_test(core_system NEEDS_SOFTWARE MODULE core SOURCES test_system.c INTERN
 emp_add_test(core_ui_thread NEEDS_SOFTWARE MODULE core SOURCES test_ui_thread.c INTERNALS core LIBRARIES SDL3::SDL3)
 
 # An LVGL with SDL2 code must not compile together with Empennage, which uses SDL3.
-foreach(option IN ITEMS LV_USE_SDL LV_USE_DRAW_SDL)
+set(sdl_options LV_USE_SDL)
+if(EMP_RENDERER_SOFTWARE)
+  list(APPEND sdl_options LV_USE_DRAW_SDL) # LVGL itself rejects this option without its software renderer.
+endif()
+foreach(option IN LISTS sdl_options)
   string(TOLOWER "${option}" name)
   emp_add_compile_error_test(core_${name}
     MODULE core
