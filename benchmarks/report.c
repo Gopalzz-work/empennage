@@ -1,6 +1,7 @@
 #include "report.h"
 #include "cases.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,9 +24,24 @@ static const char *const frame_names[PART_COUNT] = {
 };
 
 static const row_t startup_rows[] = {
-    {"total", "Until the first image"}, {"start", "  start of the library"}, {"window", "  window"},
-    {"create", "  new widgets"},        {"image", "  first image"},
+    {"total", "Until the first image"},
+    {"start", "  start of the library"},
+    {"start.sdl", "    SDL3"},
+    {"start.fonts", "    LVGL and fonts"},
+    {"start.device", "    Vulkan device"},
+    {"start.pipelines", "    pipelines"},
+    {"start.other", "    other parts"},
+    {"window", "  window"},
+    {"create", "  new widgets"},
+    {"image", "  first image"},
+    {"image.layout", "    first layout"},
+    {"image.frame", "    first frame"},
+    {"image.screen", "    image on the screen"},
 };
+enum { STARTUP_ROW_COUNT = sizeof(startup_rows) / sizeof(startup_rows[0]) };
+
+/* The largest permitted difference between a step of the start and its parts */
+#define PARTS_DIFFERENCE_MAX 0.05
 
 static const row_t memory_rows[] = {{"start", "After the first image"}, {"end", "After all cases"}};
 
@@ -72,6 +88,46 @@ static void write_table(FILE *file, const results_t *results, const char *group,
     }
 }
 
+/* Each run has complete parts, but each row shows its own median. If a different part is slow in each run, the medians of
+ * the parts do not have the time of the step. */
+static void write_missing_part(FILE *file, const results_t *results, size_t scene, const row_t *step)
+{
+    const summary_t *all = find(results, scene, "startup", step->key);
+    const size_t length = strlen(step->key);
+    double sum = 0.0;
+    for (size_t i = 0; i < STARTUP_ROW_COUNT; i++) {
+        const row_t *row = &startup_rows[i];
+        if (strncmp(row->key, step->key, length) == 0 && row->key[length] == '.') {
+            const summary_t *part = find(results, scene, "startup", row->key);
+            if (part == NULL) {
+                return;
+            }
+            sum += part->median;
+        }
+    }
+    if (all == NULL || all->median <= 0.0 || sum <= 0.0) { /* A step without parts has the sum 0. */
+        return;
+    }
+    const double difference = sum / all->median - 1.0;
+    if (fabs(difference) > PARTS_DIFFERENCE_MAX) {
+        (void)fprintf(file, "%s: the parts of \"%s\" are %.1f %% %s than its value, because a different part was slow in "
+                            "each run. Close other programs or use more runs.\n",
+                      scenes[scene]->key, step->name + strspn(step->name, " "), fabs(difference) * 100.0,
+                      difference < 0.0 ? "less" : "more");
+    }
+}
+
+static void write_startup(FILE *file, const results_t *results)
+{
+    write_head(file, "Startup", "ms");
+    write_table(file, results, "startup", startup_rows, STARTUP_ROW_COUNT);
+    for (size_t scene = 0; scene < SCENE_COUNT; scene++) {
+        for (size_t i = 0; i < STARTUP_ROW_COUNT; i++) {
+            write_missing_part(file, results, scene, &startup_rows[i]);
+        }
+    }
+}
+
 static void write_frame_rate(FILE *file, const results_t *results, const char *group)
 {
     (void)fprintf(file, "%-27s", "Frames in one second");
@@ -105,8 +161,7 @@ void report_write(FILE *file, const results_t *results)
             }
         }
     }
-    write_head(file, "Startup", "ms");
-    write_table(file, results, "startup", startup_rows, sizeof(startup_rows) / sizeof(startup_rows[0]));
+    write_startup(file, results);
     write_head(file, "Private memory of the process", "MB");
     write_table(file, results, "memory", memory_rows, sizeof(memory_rows) / sizeof(memory_rows[0]));
     write_head(file, "1000 new buttons, CPU time", "ms");
