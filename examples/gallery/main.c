@@ -30,7 +30,9 @@ static emp_result_t run(gallery_t *gallery)
     }
 #endif
 #ifdef GALLERY_MCP
-    (void)emp_mcp_start("Empennage gallery"); /* After an error, the gallery continues, and the log has the reason. */
+    /* The gallery has no real actions, thus an agent can also click and type. After an error, the gallery continues, and the log
+     * has the reason. */
+    (void)emp_mcp_start_with(&(emp_mcp_desc_t){.name = "Empennage gallery", .allow_input = true});
 #endif
     result = gallery_create(gallery, emp_window_screen(window));
     return result == EMP_OK ? emp_run() : result;

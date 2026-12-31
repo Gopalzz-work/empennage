@@ -49,6 +49,12 @@ emp_add_test(mcp_preview_widget
 
 # The connection. Each test has its own folder for the sockets.
 set(platform_tests ${PROJECT_SOURCE_DIR}/src/platform/tests)
+emp_add_test(mcp_input
+  MODULE mcp
+  SOURCES test_input.c agent.c ${platform_tests}/socket_folder.c
+  INTERNALS mcp
+  LIBRARIES empennage::mcp empennage::devtools SDL3::SDL3)
+emp_use_socket_folder(mcp_input)
 emp_add_test(mcp_server
   MODULE mcp
   SOURCES test_server.c ${platform_tests}/socket_folder.c ${platform_tests}/test_thread.c
@@ -82,7 +88,7 @@ target_link_libraries(mcp_test_app PRIVATE empennage::mcp empennage::mcp_headers
 emp_add_test(mcp_program
   NEEDS_SOFTWARE
   MODULE mcp
-  SOURCES test_program.c ${platform_tests}/socket_folder.c
+  SOURCES test_program.c program_client.c ${platform_tests}/socket_folder.c
   LIBRARIES SDL3::SDL3)
 emp_use_socket_folder(mcp_program)
 add_dependencies(test_mcp_program empennage_mcp_program mcp_test_app)

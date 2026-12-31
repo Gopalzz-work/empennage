@@ -39,27 +39,21 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 7, .format = VK_FORMAT_R32_UINT, .offset = offsetof(item_t, flags)},
 };
 
-static emp_gpu_pipeline_t *pipeline;
-
-emp_result_t emp_draw_images_start(void)
-{
-    return emp_draw_pipeline_create(
-        (emp_gpu_pipeline_desc_t){
-            .vertex = {image_vert, sizeof(image_vert)},
-            .fragment = {image_frag, sizeof(image_frag)},
-            .instance_size = sizeof(item_t),
-            .attributes = attributes,
-            .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .blend = EMP_GPU_BLEND_ALPHA,
-        },
-        &pipeline);
-}
+static emp_draw_pipeline_t pipeline = {
+    .desc = {
+        .vertex = {image_vert, sizeof(image_vert)},
+        .fragment = {image_frag, sizeof(image_frag)},
+        .instance_size = sizeof(item_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_ALPHA,
+    },
+};
 
 void emp_draw_images_stop(void)
 {
     emp_draw_image_store_stop();
-    emp_gpu_pipeline_destroy(pipeline);
-    pipeline = NULL;
+    emp_draw_pipeline_destroy(&pipeline);
 }
 
 /* Returns the area of the changed image, as LVGL calculates it. LVGL refreshes only this area if the image changes. */
@@ -163,7 +157,7 @@ void emp_draw_pixels(emp_draw_frame_t *frame, const emp_draw_pixels_t *pixels, c
         write_round_corners(&item, frame, image);
     }
     if (emp_draw_visible(&bounds, clip, item.area)) {
-        emp_draw_add(frame, pipeline, pixels->texture, &item, sizeof(item));
+        emp_draw_add(frame, &pipeline, pixels->texture, &item, sizeof(item));
     }
 }
 

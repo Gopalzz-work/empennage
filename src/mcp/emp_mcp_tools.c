@@ -99,9 +99,59 @@ static const emp_mcp_tool_t tools[] = {
        "error returns only errors. warning returns errors and warnings. Without it, the result has all levels."}}},
 };
 
+#define INPUT_NOTE \
+    " It is a real action of the app, for example a delete. It works only if the developer allows input. The result has the " \
+    "value of the widget after the action. Use get_widget_tree to see other changes."
+
+static const emp_mcp_tool_t input_tools[] = {
+    {"click",
+     "Clicks the center of a widget, as a user does. If the widget is outside of the visible part of a list or a page, it "
+     "scrolls into view first. To move a slider, use press_key." INPUT_NOTE,
+     false,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."}}},
+    {"press_key",
+     "Gives the focus to a widget, then presses and releases a key. In a dialog, the focus does not move: Enter selects the "
+     "default button, and Escape closes the dialog if this is possible. For letters and digits, use type_text." INPUT_NOTE,
+     false,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget that gets the key."},
+      {"key", EMP_MCP_TEXT, true,
+       "Enter, Escape, Tab, Space, Backspace, Delete, Up, Down, Left, Right, Home, End, PageUp, PageDown, or F1 to F12. With "
+       "control, also A, which selects the full text of a text_input."},
+      {"shift", EMP_MCP_BOOL, false, "Holds Shift during the key."},
+      {"control", EMP_MCP_BOOL, false, "Holds Ctrl during the key."},
+      {"alt", EMP_MCP_BOOL, false, "Holds Alt during the key."}}},
+    {"type_text",
+     "Gives the focus to a widget, then types a text at the cursor. To replace the content of a text_input, first use press_key "
+     "with the key A and control." INPUT_NOTE,
+     false,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget that gets the text."},
+      {"text", EMP_MCP_TEXT, true, "The text, with 4095 bytes or less. Line ends have no effect: use press_key with Enter."}}},
+    {"scroll",
+     "Turns the mouse wheel above the center of a widget. The result has the distance in logical pixels. The distance 0 means "
+     "that the content is at its end or does not scroll." INPUT_NOTE,
+     false,
+     {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."},
+      {"down", EMP_MCP_NUMBER, false, "Steps of the wheel. One step is 100 logical pixels. A negative number scrolls up."},
+      {"right", EMP_MCP_NUMBER, false, "Steps to the right. A negative number scrolls to the left."}}},
+};
+
+enum { TOOL_COUNT = sizeof(tools) / sizeof(tools[0]), INPUT_TOOL_COUNT = sizeof(input_tools) / sizeof(input_tools[0]) };
+
 const emp_mcp_tool_t *emp_mcp_tool_at(size_t index)
 {
-    return index < sizeof(tools) / sizeof(tools[0]) ? &tools[index] : NULL;
+    if (index < TOOL_COUNT) {
+        return &tools[index];
+    }
+    return index - TOOL_COUNT < INPUT_TOOL_COUNT ? &input_tools[index - TOOL_COUNT] : NULL;
+}
+
+bool emp_mcp_is_input_tool(const emp_mcp_tool_t *tool)
+{
+    bool is_input = false;
+    for (size_t i = 0; i < INPUT_TOOL_COUNT; i++) {
+        is_input = is_input || tool == &input_tools[i];
+    }
+    return is_input;
 }
 
 const emp_mcp_tool_t *emp_mcp_find_tool(const char *name)

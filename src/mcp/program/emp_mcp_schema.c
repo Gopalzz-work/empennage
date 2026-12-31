@@ -78,8 +78,9 @@ static void write_tool(emp_json_writer_t *json, const emp_mcp_tool_t *tool)
     emp_json_write_object(json);
     emp_json_write_key(json, "readOnlyHint");
     emp_json_write_bool(json, tool->only_reads);
-    emp_json_write_key(json, "destructiveHint"); /* A preview changes no file, and remove_preview removes it. */
-    emp_json_write_bool(json, false);
+    /* A preview changes no file, and remove_preview removes it. But a click can start each action of the app. */
+    emp_json_write_key(json, "destructiveHint");
+    emp_json_write_bool(json, emp_mcp_is_input_tool(tool));
     emp_json_write_key(json, "openWorldHint");
     emp_json_write_bool(json, false);
     emp_json_write_object_end(json);
