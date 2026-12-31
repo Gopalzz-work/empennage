@@ -103,6 +103,9 @@ lv_obj_t *emp_mcp_find_widget(const emp_mcp_search_t *search, lv_obj_t *root, lv
 emp_role_t emp_mcp_role_of(const lv_obj_t *widget);
 const char *emp_mcp_name_of(const lv_obj_t *widget);
 
+/* Returns true if the widget or a widget around it is hidden. */
+bool emp_mcp_is_hidden(const lv_obj_t *widget);
+
 /* The name of a role for the agent. NULL for EMP_ROLE_NONE. */
 const char *emp_mcp_role_name(emp_role_t role);
 
@@ -134,7 +137,7 @@ void emp_mcp_log_stop(void);
 /* Returns true if the server runs and the app allows an agent to click and type. */
 bool emp_mcp_allows_input(void);
 
-/* --- The tools. Each function writes the answer or an error. --- */
+/* --- The tools. Each function writes the answer or an error, or it sets is_waiting of the answer and writes nothing. --- */
 
 void emp_mcp_get_widget_tree(emp_mcp_call_t *call);
 void emp_mcp_get_theme(emp_mcp_call_t *call);
@@ -144,6 +147,7 @@ void emp_mcp_get_screenshot(emp_mcp_call_t *call);
 void emp_mcp_set_style(emp_mcp_call_t *call);
 void emp_mcp_create_widget(emp_mcp_call_t *call);
 void emp_mcp_remove_preview(emp_mcp_call_t *call);
+void emp_mcp_wait_for(emp_mcp_call_t *call);
 void emp_mcp_get_log(emp_mcp_call_t *call);
 void emp_mcp_click(emp_mcp_call_t *call);
 void emp_mcp_press_key(emp_mcp_call_t *call);

@@ -71,6 +71,22 @@ static const emp_mcp_tool_t tools[] = {
      "Removes the changes of set_style and create_widget. Call it before the developer starts to use the app again.",
      false,
      {{"widget", EMP_MCP_WIDGET, false, "Removes only the changes of this widget. Without it, removes all changes."}}},
+    {"wait_for",
+     "Waits until the app shows a result, for example after it loads data, or before get_screenshot. \"result\" is condition_true, "
+     "or time_over if the condition was not true in time. \"milliseconds\" is the time of the wait. A hidden widget does not "
+     "exist for this tool.",
+     true,
+     {{"until", EMP_MCP_TEXT, true,
+       "exists: a widget with the role and the name is visible. gone: no such widget is visible. value: such a widget has the "
+       "value. no_transition: no transition of a style runs in the app."},
+      {"role", EMP_MCP_TEXT, false,
+       "The role of the widget as in get_widget_tree. Each condition except no_transition needs a role, a name or both."},
+      {"name", EMP_MCP_TEXT, false, "The full name of the widget as in get_widget_tree."},
+      {"value", EMP_MCP_TEXT, false,
+       "Only for the condition value, always as a text: \"true\" or \"false\" for a checkbox or a switch, the number of a slider, "
+       "the content of a text_input, the text of the selected item of a select or tabs, the number of rows of a table, or the "
+       "text of a label."},
+      {"milliseconds", EMP_MCP_NUMBER, false, "The longest time of the wait, from 0 to 8000. Default: 8000."}}},
     {"get_log",
      "Returns messages of Empennage, the oldest first, each with its number, its level and its text. A wrong call of the app "
      "writes its reason here. Call this tool after a change of the code, or if a widget is missing or looks wrong. The output of "

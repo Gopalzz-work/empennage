@@ -10,6 +10,12 @@ emp_add_test(mcp_short_tree
   INTERNALS mcp
   LIBRARIES empennage::mcp)
 
+emp_add_test(mcp_wait_for
+  MODULE mcp
+  SOURCES test_wait_for.c agent.c
+  INTERNALS mcp
+  LIBRARIES empennage::mcp)
+
 # The test compares the answers with the panel of the inspector.
 set(devtools_tests ${PROJECT_SOURCE_DIR}/src/devtools/tests)
 emp_add_test(mcp_describe
@@ -95,7 +101,7 @@ emp_use_socket_folder(mcp_program_failures)
 if(NOT EMP_RENDERER_SOFTWARE)
   set_tests_properties(mcp_program_failures PROPERTIES DISABLED ON)
 endif()
-# The tests wait for apps that do not run or do not answer.
-set_tests_properties(mcp_program mcp_program_failures PROPERTIES TIMEOUT 180)
+# The tests wait for apps that do not run or do not answer, and for the full time of a call.
+set_tests_properties(mcp_program mcp_program_failures mcp_server PROPERTIES TIMEOUT 180)
 # The waits of these tests set the time of a parallel run, thus CTest starts them first.
 set_tests_properties(mcp_program mcp_program_failures mcp_server PROPERTIES COST 20)

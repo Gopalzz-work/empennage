@@ -55,6 +55,7 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `set_style` | Changes the style of a widget as a preview |
 | `create_widget` | Makes a component or a container as a preview |
 | `remove_preview` | Removes one preview or all of them |
+| `wait_for` | Waits until the app shows a result, or until the time is over |
 | `get_log` | The last messages that Empennage wrote to the log |
 | `click` | Clicks a widget. Only if the app allows input, as for the next three tools |
 | `press_key` | Gives the focus to a widget and presses a key, for example Enter, Tab or Down |
@@ -97,6 +98,29 @@ The value of a component is the same in both forms:
 The first item and the first row have the index 0.
 
 If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
+
+### Wait for a result
+
+An agent takes an image too early if the app loads data or shows a transition. `wait_for` waits for one of these conditions:
+
+| `until` | The condition is true if |
+| --- | --- |
+| `exists` | A visible widget has the `role` and the `name`. One of the two is sufficient. |
+| `gone` | No visible widget has them |
+| `value` | A visible widget has them and the `value` |
+| `no_transition` | No transition of a style runs in the app. An animation that the app made with LVGL does not count. |
+
+- **Hidden widgets:** a hidden widget, or a widget in a hidden one, does not exist for this tool. The search in `get_widget_tree` finds it.
+- **`value`** is always a text: `"true"` for a checkbox or a switch, `"40"` for a slider, the content of a text input, the text of the selected item of a select or tabs, the number of rows of a table, or the text of a label.
+- **`milliseconds`** is the longest time of the wait, from 0 to 8000. The default is 8000. If the UI thread was busy before the tool started, the wait is shorter, because a call has 10 seconds in total.
+- **The answer** has the `condition` and the `result`: `condition_true` or `time_over`. It also has the time of the wait, and the number and the value of the widget if one is visible:
+
+```json
+{"condition":"value","result":"time_over","milliseconds":3000,"widget":12,"value":false}
+```
+
+- The tool does not block the UI thread. The app draws and accepts input during the wait. The tool looks every 20 milliseconds, thus it can miss a shorter state.
+- **All other calls to this app wait** until `wait_for` ends, also the calls of a different agent. During this time, `list_apps` shows the app without its name, and only its process number selects it.
 
 ### The log
 
@@ -150,8 +174,8 @@ A tool returns an error and does nothing if a user cannot reach the widget:
 
 - Preview widgets do nothing if the agent or a user clicks them.
 - The agent has only the left mouse button. It cannot drag, and it cannot click a place in a widget. To move a slider, it uses `press_key`.
-- An answer has the value directly after the event. If the app needs more time, the agent reads the widget tree again.
-- An app has one server, which handles one call after the other.
+- An answer has the value directly after the event. If the app needs more time, the agent calls `wait_for`.
+- An app has one server, which handles one call after the other. A `wait_for` can thus delay the next call by up to 8 seconds.
 - The program supports MCP `2026-07-28` and `2025-11-25`.
 
 ## An app without the server
