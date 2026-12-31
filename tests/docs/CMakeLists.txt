@@ -140,3 +140,6 @@ endif()
 
 add_test(NAME docs_facts COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/check_facts.cmake")
 set_tests_properties(docs_facts PROPERTIES LABELS build TIMEOUT 60)
+add_test(NAME docs_api_guide COMMAND ${CMAKE_COMMAND} -D "WORK=${CMAKE_CURRENT_BINARY_DIR}/api_guide"
+  -P "${CMAKE_CURRENT_SOURCE_DIR}/check_api_guide.cmake")
+set_tests_properties(docs_api_guide PROPERTIES LABELS build TIMEOUT 300)

@@ -56,6 +56,20 @@ cmake -P tools/shaders/compile.cmake
 - A new shader needs no entry in a list. `box.vert` gives the file `box_vert.h` with the array `box_vert`.
 - A shader that only a test uses is in `src/<module>/tests/shaders`.
 
+## Change a public header or a build option
+
+`docs/api-guide.md` has lists of the public functions, fields and values, and of the build options for an app. After a change in a public header or an option, run this command and commit the page together with the change:
+
+```sh
+cmake -P tools/api-guide/update.cmake
+```
+
+- It needs only CMake. It changes only the lists, which are between the comments `<!-- list: ... -->` and `<!-- end -->`. Do not edit them.
+- The test `docs_api_guide` fails if a list is old. `-D CHECK=ON` before `-P` does the same check without a build.
+- A new header gets a list at the end of the page. Move the list to its subject, and write a short example for a new component.
+- The page must have 30,000 bytes or less, because a coding agent reads it at one time. The test `docs_facts` checks this.
+- After a merge conflict in a list, keep one of the two sides and run the command again.
+
 ## Build options
 
 | Option | Meaning |
