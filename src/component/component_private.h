@@ -112,8 +112,8 @@ void emp_component_release_text(const emp_component_t *component);
 emp_result_t emp_component_set_styles(lv_obj_t *widget, const emp_component_type_t *type,
                                       const emp_style_t *const *styles, size_t count, const emp_style_t *app_style);
 
-/* LVGL cuts the children of a widget at its edge. After this call, a child at the edge shows its full focus ring. Do not call
- * it for a widget that scrolls: its content would also be visible outside of the edge. */
+/* LVGL cuts the children of a widget at its edge. After this call, a child at the edge shows its full focus ring. Do not
+ * call it for a widget that scrolls: its content would also be visible outside of the edge. */
 emp_result_t emp_component_show_child_rings(lv_obj_t *widget);
 
 /* The focus ring. A component with a ring on a different widget applies it there itself. */

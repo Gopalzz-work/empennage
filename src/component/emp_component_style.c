@@ -12,7 +12,8 @@ const emp_style_t emp_focus_ring = {
     .focus = {.outline = 2, .outline_offset = 2, .outline_color = EMP_RING},
 };
 
-/* The ring has 2 logical pixels and a distance of 2 from its widget. LVGL sends the event also after a change of the scale. */
+/* The ring has 2 logical pixels and a distance of 2 from its widget. LVGL also sends the event after a change of the
+ * display scale. */
 static void add_ring_space(lv_event_t *event)
 {
     const lv_display_t *display = lv_obj_get_display(lv_event_get_current_target_obj(event));
