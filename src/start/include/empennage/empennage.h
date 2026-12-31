@@ -3,6 +3,7 @@
 #ifndef EMPENNAGE_EMPENNAGE_H
 #define EMPENNAGE_EMPENNAGE_H
 
+#include <empennage/box.h>
 #include <empennage/button.h>
 #include <empennage/checkbox.h>
 #include <empennage/clipboard.h>
