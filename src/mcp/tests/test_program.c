@@ -141,7 +141,8 @@ static void check_new_protocol(void)
     emp_check(has("'id':1,'result':{'resultType':'complete',") && has("'tools':[{'name':'list_apps',") && has("'cacheScope':'public'"),
               "the list of the tools starts with the tool of the program");
     static const char *const tools[] = {"get_widget_tree", "get_selected_widget", "describe_widget", "get_theme",
-                                        "get_screenshot",  "set_style",           "create_widget",   "remove_preview"};
+                                        "get_screenshot",  "set_style",           "create_widget",   "remove_preview",
+                                        "wait_for"};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
         emp_check(has(tools[i]), "the list has each tool");
     }
@@ -222,6 +223,10 @@ static void check_tools(void)
     emp_check(succeeds("set_style", "{'widget':1,'style':{'pad':4}}"), "the agent changes a style");
     emp_check(succeeds("create_widget", "{'parent':1,'type':'label','text':'New \\'text\\''}"), "the agent makes a widget");
     emp_check(succeeds("get_widget_tree", "{}") && has("New "), "the new widget is in the app");
+    emp_check(succeeds("wait_for", "{'until':'exists','role':'label','name':'New \\'text\\''}") && has("condition_true"),
+              "the agent waits for a widget");
+    emp_check(succeeds("wait_for", "{'until':'gone','role':'button','milliseconds':300}") && has("time_over"),
+              "the time of a wait ends while the app is idle");
     emp_check(succeeds("remove_preview", "{}"), "the agent removes the previews");
     send_line("{'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'get_theme'}}");
     read_answer();

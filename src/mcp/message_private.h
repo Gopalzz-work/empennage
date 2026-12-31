@@ -20,7 +20,8 @@ enum {
     EMP_MCP_TOOL_NAME_SIZE = 64,
     EMP_MCP_REQUEST_MAX = 256 * 1024,      /* bytes */
     EMP_MCP_ANSWER_MAX = 32 * 1024 * 1024, /* An image of 1,600 x 1,600 pixels in base64 needs 14 MB or less. */
-    EMP_MCP_ANSWER_TIME = 10000            /* milliseconds. The UI thread must complete a call in this time. */
+    EMP_MCP_ANSWER_TIME = 10000,           /* milliseconds. The UI thread must complete a call in this time. */
+    EMP_MCP_WAIT_TIME_MAX = 8000           /* milliseconds. A tool that waits ends before EMP_MCP_ANSWER_TIME. */
 };
 
 /* A value in a JSON text */
