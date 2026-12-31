@@ -63,6 +63,7 @@ ctest --test-dir build/app_with_test -C Debug --output-on-failure
 - **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
 - **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Keyboard:** a widget receives keys only if it is in the focus group of its window and has the focus. In a new window, no widget has the focus: press Tab, click the widget, or call `lv_group_focus_obj`. A component adds itself to the group. For a plain LVGL widget, use `emp_focus_join`. To hold a key, use `emp_test_hold_text`.
+- **Shortcuts:** `emp_test_key` has the rules of a real window. Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A are commands. A window ignores each other character with Ctrl, for example Ctrl+S. The function then returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the key. To type a character, use `emp_test_text`.
 - **Result:** the program passes if `main` returns `emp_check_exit_code()` and all checks are true. A test without a check fails.
 - **Limits:** a windowless app does not test the window of the system. [platforms.md](platforms.md) lists what Empennage cannot do yet.
 

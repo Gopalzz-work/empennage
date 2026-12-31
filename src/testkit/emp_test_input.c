@@ -4,9 +4,11 @@
 
 #include <emp_internal/log.h>
 #include <empennage/display.h>
+#include <empennage/key.h>
 #include <empennage/testkit.h>
 
 #include <stddef.h>
+#include <stdio.h>
 
 /* Sends an event with a position in logical pixels. */
 static emp_result_t send_at(emp_input_t input, float x, float y)
@@ -63,9 +65,31 @@ emp_result_t emp_test_touch(uint32_t finger, bool pressed, float x, float y)
     return send_at((emp_input_t){.kind = EMP_INPUT_TOUCH, .contact = finger, .pressed = pressed}, x, y);
 }
 
+/* The message names the key as a user does, for example Ctrl+S. */
+static void log_ignored_key(const emp_input_t *input)
+{
+    char name[16];
+    if (input->key == ' ') {
+        (void)snprintf(name, sizeof(name), "Space");
+    } else if (input->key > ' ' && input->key < LV_KEY_DEL) {
+        const bool is_letter = input->key >= 'a' && input->key <= 'z';
+        (void)snprintf(name, sizeof(name), "%c", (int)(is_letter ? input->key - 'a' + 'A' : input->key));
+    } else {
+        (void)snprintf(name, sizeof(name), "0x%X", (unsigned int)input->key);
+    }
+    emp_log(EMP_LOG_ERROR, "A window ignores the key %s%s%s%s. For a character, use emp_test_text.",
+            (input->modifiers & EMP_MODIFIER_CONTROL) != 0U ? "Ctrl+" : "",
+            (input->modifiers & EMP_MODIFIER_ALT) != 0U ? "Alt+" : "",
+            (input->modifiers & EMP_MODIFIER_SHIFT) != 0U ? "Shift+" : "", name);
+}
+
 emp_result_t emp_test_key(uint32_t key, uint32_t modifiers)
 {
-    emp_input_t input = {.kind = EMP_INPUT_KEY, .key = key, .modifiers = modifiers, .pressed = true};
+    emp_input_t input = {.pressed = true};
+    if (!emp_input_set_key(&input, key, modifiers)) {
+        log_ignored_key(&input);
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
     const emp_result_t result = emp_test_send(&input);
     if (result != EMP_OK) {
         return result;

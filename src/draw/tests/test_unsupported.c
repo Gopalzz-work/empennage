@@ -61,7 +61,7 @@ static void check_drawing(void)
     static unsigned int error_count;
     emp_log_set(count_error, &error_count);
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 160, .height = 120}) == EMP_OK, "the test app starts");
-    emp_log_watch(NULL, NULL);
+    emp_log_unwatch(NULL, NULL);
     lv_obj_t *canvas = add_canvas();
     emp_check_image("unsupported");
     emp_check(error_count == (unsigned int)REPORTS, "a debug build writes one error for each reason");

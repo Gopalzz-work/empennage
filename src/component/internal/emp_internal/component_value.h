@@ -28,4 +28,8 @@ const char *emp_tabs_selected_text(const lv_obj_t *tabs);
 
 uint32_t emp_table_row_count(const lv_obj_t *table);
 
+/* Returns the newest dialog or open list of the window. It gets all input, and all widgets that are not in it get none. NULL:
+ * there is none. emp_component_role returns EMP_ROLE_DIALOG for a dialog. */
+lv_obj_t *emp_component_overlay(const lv_display_t *display);
+
 #endif

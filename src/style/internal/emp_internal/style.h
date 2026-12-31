@@ -44,6 +44,9 @@ emp_result_t emp_color_value(emp_color_t color, lv_color32_t *value);
  *   have the earlier styles of the list either. */
 emp_result_t emp_style_apply_list(lv_obj_t *widget, const emp_style_t *const *styles, size_t count);
 
+/* Returns true if a transition of a widget runs now or waits for its delay. */
+bool emp_style_has_transition(void);
+
 typedef enum emp_style_block {
     EMP_BLOCK_BASE,
     EMP_BLOCK_SM,

@@ -82,25 +82,8 @@ static void update_pixel_order(emp_window_t *window)
                        });
 }
 
-/* Returns the key of a text command such as Ctrl+C, or 0. */
-static uint32_t to_command(SDL_Keycode key)
-{
-    switch (key) {
-    case SDLK_C:
-        return EMP_KEY_COPY;
-    case SDLK_X:
-        return EMP_KEY_CUT;
-    case SDLK_V:
-        return EMP_KEY_PASTE;
-    case SDLK_A:
-        return EMP_KEY_SELECT_ALL;
-    default:
-        return 0;
-    }
-}
-
-/* Returns a value of lv_key_t or emp_key_t. Returns 0 for a key without a special meaning, for example a letter: SDL3
- * sends its character in a separate event. */
+/* Returns a key for emp_input_set_key: a value of lv_key_t or emp_key_t, or the character on the key. SDL3 uses the
+ * character as the code of such a key. */
 static uint32_t to_key(const SDL_KeyboardEvent *event)
 {
     static const struct {
@@ -125,30 +108,20 @@ static uint32_t to_key(const SDL_KeyboardEvent *event)
     if (event->key >= SDLK_F1 && event->key <= SDLK_F12) {
         return (uint32_t)EMP_KEY_F1 + (event->key - SDLK_F1) * 0x100U;
     }
-    /* AltGr of some keyboards is Ctrl and Alt together. It makes characters and not commands. */
-    if ((event->mod & SDL_KMOD_CTRL) != 0U && (event->mod & SDL_KMOD_ALT) == 0U && to_command(event->key) != 0U) {
-        return to_command(event->key);
-    }
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
         if (keys[i].code == event->key) {
             return keys[i].key;
         }
     }
-    return 0;
+    return event->key >= SDLK_SPACE ? event->key : 0U; /* A smaller code could be a value of lv_key_t. */
 }
 
 static void send_key(emp_window_t *window, const SDL_KeyboardEvent *event)
 {
     window->key_repeats = event->down && event->repeat;
-    const uint32_t key = to_key(event);
-    if (key != 0U) {
-        send_input(window, &(emp_input_t){
-                               .kind = EMP_INPUT_KEY,
-                               .key = key,
-                               .pressed = event->down,
-                               .modifiers = to_modifiers(event->mod),
-                               .repeated = window->key_repeats,
-                           });
+    emp_input_t input = {.pressed = event->down, .repeated = window->key_repeats};
+    if (emp_input_set_key(&input, to_key(event), to_modifiers(event->mod))) {
+        send_input(window, &input);
     }
 }
 

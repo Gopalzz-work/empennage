@@ -64,16 +64,39 @@ static void check_log_watch(void)
     received_t received = {0};
     received_t watched = {0};
     emp_log_set(receive, &received);
-    emp_log_watch(receive, &watched);
+    emp_check(emp_log_watch(receive, &watched), "the log accepts a watch function");
     emp_log(EMP_LOG_ERROR, "%d", 7);
     emp_check(watched.count == 1U && watched.level == EMP_LOG_ERROR && strcmp(watched.message, "7") == 0,
               "a watch function gets the message");
     emp_check(received.count == 1U, "the log function of the app gets the same message");
 
-    emp_log_watch(NULL, NULL);
+    emp_log_unwatch(receive, &watched);
     emp_log(EMP_LOG_ERROR, "%d", 8);
     emp_check(watched.count == 1U && received.count == 2U, "a removed watch function gets no message");
     emp_log_set(NULL, NULL);
+}
+
+static void check_more_watches(void)
+{
+    received_t first = {0};
+    received_t second = {0};
+    emp_check(emp_log_watch(receive, &first) && emp_log_watch(receive, &second), "the log accepts two watch functions");
+    emp_check(emp_log_watch(receive, &first), "the same watch function again has no effect");
+    emp_log(EMP_LOG_INFO, "%d", 1);
+    emp_check(first.count == 1U && second.count == 1U, "each watch function gets the message one time");
+
+    emp_log_unwatch(receive, &first);
+    emp_log(EMP_LOG_INFO, "%d", 2);
+    emp_check(first.count == 1U && second.count == 2U, "the other watch function stays");
+
+    received_t more[EMP_LOG_WATCHES_MAX] = {0};
+    for (int i = 0; i < EMP_LOG_WATCHES_MAX - 1; i++) {
+        emp_check(emp_log_watch(receive, &more[i]), "a place that is free again accepts a watch function");
+    }
+    emp_check(!emp_log_watch(receive, &more[EMP_LOG_WATCHES_MAX - 1]), "the number of watch functions has a limit");
+    emp_log_unwatch(NULL, NULL);
+    emp_log(EMP_LOG_INFO, "%d", 3);
+    emp_check(second.count == 2U && more[0].count == 0U, "NULL removes all watch functions");
 }
 
 static void check_last_error(void)
@@ -87,6 +110,7 @@ int main(void)
     check_result_text();
     check_log();
     check_log_watch();
+    check_more_watches();
     check_last_error();
     return emp_check_exit_code();
 }

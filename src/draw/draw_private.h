@@ -90,9 +90,23 @@ enum { EMP_DRAW_PUSH_CONSTANTS_SIZE = 8 };
 
 emp_result_t emp_draw_batch_start(void);
 
-/* Makes a pipeline. The caller sets the shaders, the attributes and the blend mode. The function adds the values that all pipelines
- * of this module share. */
-emp_result_t emp_draw_pipeline_create(emp_gpu_pipeline_desc_t desc, emp_gpu_pipeline_t **pipeline);
+/* A pipeline that the first frame with an item for it makes */
+typedef struct emp_draw_pipeline {
+    /* The file with the pipeline sets the shaders, the attributes and the blend mode. The other values are equal for all
+     * pipelines of this module, and emp_draw_pipeline_make adds them. */
+    emp_gpu_pipeline_desc_t desc;
+    emp_gpu_pipeline_t *made; /* NULL: no frame used the pipeline since the start or the last driver reset. */
+    emp_result_t error;       /* the result of the last try */
+    uint32_t failed_frame;    /* the frame of the error */
+} emp_draw_pipeline_t;
+
+/* Makes the pipeline if it does not exist. A call in a pass is permitted. emp_draw_add calls it, thus a file calls it only
+ * if it must know the result before it draws. After an error in a frame, the function returns the same error until the end of
+ * the frame, and the renderer then draws the frame again. */
+emp_result_t emp_draw_pipeline_make(emp_draw_pipeline_t *pipeline);
+
+/* The next use makes the pipeline again. */
+void emp_draw_pipeline_destroy(emp_draw_pipeline_t *pipeline);
 
 /* Starts to draw into the image. If clear is true, its area is transparent first. No other pass is active. */
 void emp_draw_pass_begin(emp_draw_frame_t *frame, const emp_draw_surface_t *surface, bool clear);
@@ -106,8 +120,9 @@ void emp_draw_pass_resume(emp_draw_frame_t *frame);
 
 /* Draws one item in the active pass, after all earlier items. item is the instance data of the pipeline. texture is NULL
  * if the shader reads none. The function copies the item, and one draw command draws all items that follow each other
- * with the same pipeline and texture. */
-void emp_draw_add(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture,
+ * with the same pipeline and texture. The first item makes the pipeline. After an error, the item is not visible in this
+ * frame. */
+void emp_draw_add(emp_draw_frame_t *frame, emp_draw_pipeline_t *pipeline, const emp_gpu_texture_t *texture,
                   const void *item, size_t size);
 
 /* Records the draw command for the items that wait. emp_draw_add and emp_draw_pass_end call it. */
@@ -140,6 +155,7 @@ bool emp_draw_gradient(const lv_grad_dsc_t *gradient, const lv_area_t *area, lv_
 
 /* --- Boxes, borders and shadows, in emp_draw_box.c --- */
 
+/* Makes the pipeline of the boxes. The background of a window is a box, thus each app needs it. */
 emp_result_t emp_draw_boxes_start(void);
 void emp_draw_boxes_stop(void);
 
@@ -164,7 +180,6 @@ void emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask,
 
 /* --- Lines, arcs and triangles, in emp_draw_line.c --- */
 
-emp_result_t emp_draw_lines_start(void);
 void emp_draw_lines_stop(void);
 
 /* The points in these descriptors are positions on the display. */
@@ -175,10 +190,9 @@ void emp_draw_triangle(emp_draw_frame_t *frame, const lv_draw_triangle_dsc_t *tr
 
 /* --- Blur, in emp_draw_blur.c --- */
 
-emp_result_t emp_draw_blur_start(void);
 void emp_draw_blur_stop(void);
 
-/* Blurs the pixels that are already in the image of the layer. */
+/* Blurs the pixels that are already in the image of the layer. If a pipeline is missing after an error, they do not change. */
 void emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, const lv_area_t *area,
                    const lv_area_t *clip);
 
@@ -194,7 +208,6 @@ typedef struct emp_draw_pixels {
     bool has_color; /* false: only the alpha is valid. The image gets the color of the LVGL descriptor. */
 } emp_draw_pixels_t;
 
-emp_result_t emp_draw_images_start(void);
 void emp_draw_images_stop(void);
 
 void emp_draw_image(emp_draw_frame_t *frame, const lv_draw_image_dsc_t *image, const lv_area_t *area,
