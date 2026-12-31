@@ -36,6 +36,21 @@ This table compares the software renderer with lavapipe, the CPU driver of Mesa.
 
 Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubuntu in WSL 2 on an Intel Core i9-10850K with 20 threads, and X11 windows. The UI has 60 cards (12 cards in the small window), each with a border, a shadow, a label and a button.
 
+## A build with one renderer
+
+The CMake options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` leave out one of the renderers. `docs/build.md` describes them and gives the sizes.
+
+| `emp_renderer_t` | Build with the software renderer only | Build with Vulkan only |
+| --- | --- | --- |
+| `EMP_RENDERER_AUTO` | The software renderer, without a warning | Vulkan on a GPU, without a fallback |
+| `EMP_RENDERER_VULKAN` | `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`. The log names `EMP_RENDERER_VULKAN`. | Vulkan on a GPU |
+| `EMP_RENDERER_SOFTWARE` | The software renderer | `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`. The log names `EMP_RENDERER_SOFTWARE`. |
+
+A build without the software renderer loses two functions:
+
+- **The fallback:** on a computer without a usable GPU, the app does not start. `emp_start` returns the error of Vulkan, for example `EMP_ERROR_NO_VULKAN`. If Vulkan cannot show images in the first window, `emp_window_open` returns the error. The log contains the reason. Use such a build only if you know the computers of your users.
+- **The drawing of a canvas of LVGL:** nobody draws into the memory of the app. After `lv_canvas_init_layer` and `lv_canvas_finish_layer`, the pixels are as before, and a debug build writes one error to the log. `lv_canvas_fill_bg`, `lv_canvas_set_px` and a canvas whose pixels the app writes itself still work.
+
 ## Differences
 
 | Item | Software | Vulkan |
@@ -87,7 +102,7 @@ LVGL divides a frame into draw tasks. This table contains all types of version 9
 
 The styles and components of Empennage do not use the parts that are not supported.
 
-**Canvas:** the software renderer draws all that an app draws into its own memory, for example with `lv_canvas_init_layer`. The app can read these pixels immediately. The Vulkan renderer then shows the canvas as an image.
+**Canvas:** the software renderer draws all that an app draws into its own memory, for example with `lv_canvas_init_layer`. A build without this renderer cannot draw it, see "A build with one renderer". The app can read these pixels immediately. The Vulkan renderer then shows the canvas as an image.
 
 ## Images
 

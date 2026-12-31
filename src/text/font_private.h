@@ -117,6 +117,9 @@ bool emp_font_files_find(const char *family, uint32_t weight, size_t *index);
 /* Returns the face of a file for a weight. The pointer is valid until emp_font_faces_stop. */
 emp_result_t emp_font_face_get(size_t file, uint32_t weight, font_face_t **face);
 
+/* Returns the open face of a file with the closest weight, or NULL if the file has no open face. */
+font_face_t *emp_font_face_find_similar(size_t file, uint32_t weight);
+
 /* Loads the outline of a glyph into the glyph slot of the face. */
 bool emp_font_face_load(font_face_t *face, int32_t size, uint32_t glyph);
 

@@ -6,7 +6,9 @@
 #include <ft2build.h>
 #include <lvgl.h>
 #include <mimalloc.h>
+#if EMP_HAS_VULKAN
 #include <vulkan/vulkan_core.h>
+#endif
 
 #include FT_FREETYPE_H
 
@@ -29,8 +31,10 @@ int main(void)
               "LVGL is 9.6.1 or later");
     emp_check(SDL_GetVersion() >= SDL_VERSIONNUM(3, 4, 22), "SDL3 is 3.4.22 or later");
     emp_check(mi_version() >= 30703, "mimalloc is 3.7.3 or later");
+#if EMP_HAS_VULKAN
     emp_check(VK_HEADER_VERSION_COMPLETE >= VK_MAKE_API_VERSION(0, 1, 4, 372),
               "the Vulkan headers are 1.4.372 or later");
+#endif
     check_freetype();
     return emp_check_exit_code();
 }

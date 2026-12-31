@@ -29,7 +29,8 @@ if (emp_font_add(&font) != EMP_OK) {
 - The file is a TrueType or OpenType file (`.ttf`, `.otf`), or the first font of a collection (`.ttc`). It must have outlines and a table of Unicode characters. Compressed files (`.woff`, `.woff2`) are not supported.
 - **Weights:** add one variable font, or one file for each weight with the same family name. If a weight does not exist, the text uses the closest one. The order is that of CSS. Empennage does not make a font bold itself. Of two files with the same weight, the app gets the last one.
 - **Fallback:** a font with `.fallback = true` also supplies the characters that a different family does not have. The order is: the family of the text, the fallback fonts in the order of `emp_font_add`, Inter, and the default font of LVGL, which has the `LV_SYMBOL` characters. If no font has a character, the text shows a rectangle with the word "MISSING".
-- **Damaged files:** `emp_font_add` compares the checksum of each table in the file, because FreeType accepts a font with damaged outlines. The one exception is the table `head`, because some good fonts have a wrong checksum there. A test with 796 fonts of Windows found no other difference.
+- **Open at the first use:** the face of a fallback font opens when a text has a character that the fonts before it do not have. LVGL measures a text before it draws it, thus the first frame has the correct letters. An app with only Latin text in Inter opens no fallback font. An `LV_SYMBOL` character or a character that no font has opens all of them, because Empennage must look in each one. The test `text_open_faces` proves it.
+- **Damaged files:** `emp_font_add` reads and checks the file at once, also for a fallback font. It compares the checksum of each table in the file, because FreeType accepts a font with damaged outlines. The one exception is the table `head`, because some good fonts have a wrong checksum there. A test with 796 fonts of Windows found no other difference.
 - **Memory:** Empennage reads a file into memory one time and keeps it until `emp_stop`.
 
 ### Text that is visible already
@@ -87,7 +88,7 @@ Sources:
 | --- | --- | --- |
 | Font files of the app | 32 | `emp_font_add` returns `EMP_ERROR_LIMIT_REACHED` |
 | Different fonts: family, weight and size | 1024 | The log has one warning, and new text uses the most similar font that exists |
-| Faces: one font file with one weight | 256 | The log has one warning, and text with a new weight uses the most similar font that exists. Each new weight needs one face of its family, one of Inter and one of each fallback font. An app reaches the limit only with many variable fallback fonts. |
+| Faces: one font file with one weight | 256 | The log has one warning, and text with a new weight uses the most similar font that exists. Each new weight needs one face of its family, one of Inter and one of each fallback font that a text needs. A fallback font without a free face uses its open face with the closest weight. An app reaches the limit only with many variable fallback fonts. |
 | Text size | 1 to 1024 display pixels | `EMP_ERROR_INVALID_ARGUMENT` |
 | Glyph images in the cache | 8192 images and 16 MB | The cache removes the image that was not used for the longest time |
 

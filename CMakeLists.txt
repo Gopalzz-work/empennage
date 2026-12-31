@@ -16,12 +16,28 @@ option(EMP_BUILD_DEVTOOLS "Build the devtools module" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_MCP "Build the MCP server for coding agents. It needs EMP_BUILD_DEVTOOLS" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_TEST_VULKAN "Also run the tests on the Vulkan renderer. It needs a Vulkan 1.3 driver and the validation layers" OFF)
+option(EMP_RENDERER_VULKAN "Build the Vulkan renderer" ON)
+option(EMP_RENDERER_SOFTWARE "Build the software renderer of LVGL" ON)
 option(EMP_BUILD_FUZZERS "Build the fuzz tests. It needs Clang and EMP_SANITIZE" OFF)
 set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
 
+if(NOT EMP_RENDERER_VULKAN AND NOT EMP_RENDERER_SOFTWARE)
+  message(FATAL_ERROR "EMP_RENDERER_VULKAN and EMP_RENDERER_SOFTWARE are both off. Turn on one of them.")
+endif()
+if(EMP_TEST_VULKAN AND NOT EMP_RENDERER_VULKAN)
+  message(FATAL_ERROR "EMP_TEST_VULKAN needs EMP_RENDERER_VULKAN.")
+endif()
+
 if(EMP_BUILD_TESTS)
   set(EMP_BUILD_TESTKIT ON)
+  if(NOT EMP_RENDERER_SOFTWARE)
+    set(EMP_TEST_VULKAN ON) # The tests have no other renderer.
+  endif()
 endif()
+
+# The start module and the tests see the options with these names, because core.h has values with the names of the options.
+set(emp_renderer_definitions
+  EMP_HAS_VULKAN=$<BOOL:${EMP_RENDERER_VULKAN}> EMP_HAS_SOFTWARE=$<BOOL:${EMP_RENDERER_SOFTWARE}>)
 
 include(cmake/EmpCompiler.cmake)
 include(cmake/EmpDependencies.cmake)
@@ -48,7 +64,10 @@ else()
 endif()
 
 # A module comes after the modules that it depends on.
-set(emp_modules core platform gpu text draw style theme component start)
+set(emp_modules core platform text draw style theme component start)
+if(EMP_RENDERER_VULKAN)
+  list(INSERT emp_modules 2 gpu)
+endif()
 if(EMP_BUILD_DEVTOOLS)
   list(APPEND emp_modules devtools)
 endif()

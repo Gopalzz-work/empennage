@@ -24,7 +24,7 @@ if (button == NULL) {
 | `EMP_ERROR_ALREADY_STARTED` | Empennage or LVGL runs already | Call `emp_start` one time, and do not call `lv_init` |
 | `EMP_ERROR_NOT_STARTED` | `emp_start` did not run or did not end yet, or the app stops | |
 | `EMP_ERROR_OUT_OF_MEMORY` | The system or the GPU has no more memory | Stop the app |
-| `EMP_ERROR_NOT_SUPPORTED` | This version or this system does not have the function | |
+| `EMP_ERROR_NOT_SUPPORTED` | This version, this build or this system does not have the function | For `emp_start`: turn on the build option that the log names |
 | `EMP_ERROR_INVALID_ARGUMENT` | A mistake in the app, for example a wrong value in a style | Read the log and correct the code |
 | `EMP_ERROR_WRONG_THREAD` | The caller is not the UI thread | Use `emp_post`. See [threads.md](threads.md). |
 | `EMP_ERROR_LIMIT_REACHED` | A value or a number of objects is above a fixed limit | `limits.h` has the limits |

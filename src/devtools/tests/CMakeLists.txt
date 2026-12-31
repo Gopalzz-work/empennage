@@ -32,6 +32,7 @@ emp_add_test(devtools_theme_watch
 # This test opens a window on the monitor. docs/testing.md describes it.
 set(platform_tests ${PROJECT_SOURCE_DIR}/src/platform/tests)
 emp_add_test(devtools_theme_watch_idle
+  NEEDS_SOFTWARE
   WINDOW
   ALONE
   MODULE devtools
