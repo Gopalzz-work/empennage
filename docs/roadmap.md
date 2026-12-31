@@ -1,6 +1,6 @@
 # Road map
 
-Date: 2026-12-30. The maintainer accepted the claim. On 2026-12-26, the maintainer also accepted this order of the versions. The [open decisions](#open-decisions-for-the-maintainer) are at the end.
+Date: 2026-12-31. The maintainer accepted the claim. On 2026-12-26, the maintainer also accepted the order of the versions. On 2026-12-31, the maintainer asked for two versions, one for 2D and one for 3D. The [open decisions](#open-decisions-for-the-maintainer) are at the end.
 
 This road map has two parts:
 
@@ -15,17 +15,20 @@ It uses the measurements in [size-baseline.md](research/size-baseline.md) and th
 | --- | --- | --- | --- |
 | 1 | 1.0 | A tagged release to build on | #37, #39, #40, #41 |
 | 2 | 1.1 | Small and fast apps, also on Wayland, and all that a coding agent needs | Spec #63, tickets #64 to #97 |
-| 3 | 1.2 | Apps that behave as people expect on a desktop: pop-up windows, right click, shortcuts, menus, file dialogs, icons | later |
-| 4 | 1.3 | Apps for each person and each language, with long texts and the frame of a large app | later |
-| 5 | 1.4 | Large apps: trees, tables with editors, docking, styled text, printing | later |
-| 6 | 2.0 | The hardest apps: a drawing area, a 3D view and charts, with long support | later |
+| 3 | 1.2 | Apps that behave as people expect on a desktop: pop-up windows, right click, shortcuts, menus, file dialogs, icons | Spec #116, tickets #117 to #177 |
+| 4 | 1.3 | Apps for each person and each language, with long texts and the frame of a large app | Spec #178, tickets #179 to #211 |
+| 5 | 1.4 | Large apps: trees, tables with editors, docking, styled text, printing | Spec #212, tickets #213 to #255 |
+| 6 | 1.5 | 2D: a drawing area for boards, plans and maps, and charts with live data | Spec #257, tickets #258 to #287 |
+| 7 | 2.0 | 3D: a view for the app's own 3D graphics. No part of a UI framework is missing, and this version has long support. | Spec #288, tickets #289 to #305 |
 | | Desktop | A Linux desktop on Wayland, in its own repo | later |
 
-"Later" means that the version gets its spec and its tickets on GitHub before its work starts. Details of a later version can still change.
+"Later" means that the work gets its spec and its tickets on GitHub before it starts. Details of versions 1.2 and later can still change.
 
-**What changed on 2026-12-26:** Version 1.4 is new. Trees and docking move to it from 2.0, and the table columns from 1.2. Long texts move from 1.2 to 1.3. The page for coding agents moves from 1.2 to 1.1. New are the work for coding agents in 1.1, windows and input in 1.2, the drawing area and the 3D view in 2.0, and the desktop. Three items of 2.0 can come after it, see decision 6.
+**What changed on 2026-12-31:** Version 1.5 is new. The drawing area, the charts and the circuit board viewer move to it from 2.0. The 3D view stays in 2.0. Known speed tests for 2D and 3D are new (6.6 and 6.7).
 
-An item keeps its number when it moves to a different phase, because tickets use the number. Thus phase 2 contains item 3.9. The old item 5.1 has two parts now: 5.1a in version 1.4 and 5.1b in version 2.0.
+**What changed on 2026-12-26:** Version 1.4 is new. Trees and docking move to it from 2.0, and the table columns from 1.2. Long texts move from 1.2 to 1.3. The page for coding agents moves from 1.2 to 1.1. New are the work for coding agents in 1.1, windows and input in 1.2, the drawing area and the 3D view, and the desktop. Three items of 2.0 can come after it, see decision 6.
+
+An item keeps its number when it moves to a different phase, because tickets use the number. Thus phase 2 contains item 3.9. Three old items have two parts now: 5.1a in version 1.4 and 5.1b in version 1.5, and 5.7 and 6.3 with one part in version 1.5 and one in version 2.0.
 
 ## The claim that we can prove
 
@@ -166,7 +169,7 @@ AccessKit needs Rust to build. HarfBuzz is C++. Both add size. Thus both must st
 
 ## Phase 5: version 1.4, large apps
 
-**Goal:** an app with many panels, long lists and large documents. This version is new. It keeps 2.0 for the drawing area, the 3D view and the charts.
+**Goal:** an app with many panels, long lists and large documents. The drawing area, the charts and the 3D view come later.
 
 | # | Work | Size | Done when |
 | --- | --- | --- | --- |
@@ -183,20 +186,33 @@ AccessKit needs Rust to build. HarfBuzz is C++. Both add size. Thus both must st
 
 A sample app uses the frame, docking, a tree, a property list, document tabs and printing together.
 
-## Phase 6: version 2.0, for the hardest apps and for industry
+## Phase 6: version 1.5, 2D drawings and charts
 
-**Goal:** no part of a UI framework is missing, and a company can use Empennage in a product for many years. An app such as a circuit board editor or a CAD program brings only its own data, geometry and 3D code.
+**Goal:** an app can show a drawing with many thousand shapes, and charts with live data. An app such as a circuit board editor, a map or a control room can use Empennage for its complete UI.
 
 | # | Work | Size | Done when |
 | --- | --- | --- | --- |
-| 6.1 | A drawing area that keeps many thousand shapes in GPU memory: zoom, pan, layers, text, and a click that finds a shape. Paths and gradients for the widgets of an app. | L | A real circuit board with approximately 38,000 tracks, arcs, vias and pads moves with 16.7 ms or less for 99 of 100 frames on the reference computer. A click finds its shape in 10 ms or less. |
-| 6.2 | A 3D view: an app shows its own GPU graphics between the widgets, with Vulkan or OpenGL, see decision 8 | L | An app shows one model with its own Vulkan code and one with Open CASCADE, with menus above both |
+| 6.1 | A drawing area that keeps many thousand shapes in GPU memory: zoom, pan, layers, pictures, text, and a click that finds a shape. Paths and gradients for the widgets of an app. | L | A real circuit board with approximately 38,000 tracks, arcs, vias and pads moves with 16.7 ms or less for 99 of 100 frames on the reference computer. A click finds its shape in 10 ms or less. |
 | 5.1b | Components, group B, second part: charts, gauge, status light, trend line | L | 1,000 trend lines in a table stay at 60 frames per second |
 | 5.2 | Charts with live data: 10 lines with 100,000 points each | L | 60 frames per second in the benchmark |
+| 5.4 | API check between releases, and an ABI check if there is a shared library | M | CI fails after a change that breaks a minor version |
+| 5.7a | Tests of the drawings and the charts on real AMD, NVIDIA and Intel hardware, and a live chart for 7 days without a stop | M | The results are in `docs/platforms.md` |
+| 6.3a | A test app in its own repo: a circuit board viewer | L | The viewer has no workaround for an error of Empennage |
+| 6.6 | Three speed tests that other frameworks know: the 40,000 chips of Qt, a map of Paris next to Vello, and the number of moving shapes at 60 frames per second (the method of MotionMark) | L | A script repeats each value, and the page also shows where Empennage is slower |
+
+The map comes from OpenStreetMap data, because nobody names the license of the usual test file `paris-30k.svg`. The files of all tests stay outside of this repo.
+
+## Phase 7: version 2.0, 3D and the complete framework
+
+**Goal:** no part of a UI framework is missing, and a company can use Empennage in a product for many years. An app such as a CAD program or a simulator brings only its own data, geometry and 3D code.
+
+| # | Work | Size | Done when |
+| --- | --- | --- | --- |
+| 6.2 | A 3D view: an app shows its own GPU graphics between the widgets, with Vulkan or OpenGL, see decision 8. A view for video and other pictures that the app makes. | L | An app shows one model with its own Vulkan code and one with Open CASCADE, with menus above both |
+| 6.7 | Two 3D speed tests: machine parts of NIST (5,000 parts with 10,000,000 triangles, Open CASCADE), and the street of Amazon Bistro (2,832,120 triangles, own Vulkan code) | L | 99 of 100 frames with Empennage need at most 1 ms more than the same frames without it |
 | 5.3 | Support policy: one long-term version, with a written period for security corrections | S | `docs/support.md` and a branch exist |
-| 5.4 | API and ABI check between releases | M | CI fails after a change that breaks a minor version |
-| 5.7 | GPU tests on real AMD, NVIDIA and Intel hardware, and a test of 7 days without a stop | M | The results are in `docs/platforms.md` |
-| 6.3 | Two test apps in their own repos: a circuit board viewer, and a view of a large 3D model | L | The viewer has no workaround for an error of Empennage |
+| 5.7b | Tests of the 3D view on real AMD, NVIDIA and Intel hardware, and the complete gallery for 7 days without a stop | M | The results are in `docs/platforms.md` |
+| 6.3b | An example with a 3D model, a tree of its parts and a property list | S | The example has less than 400 lines, and CI builds it |
 | 6.4 | A guide from Qt to Empennage, and a check of the usual classes of Qt | M | Each class has its replacement in Empennage, or a reason and a library to use |
 | 6.5 | Limits for very large apps: 20,000 widgets, 10 windows and 100 panels | M | The test app starts in 1 second or less on the reference computer |
 
@@ -238,13 +254,14 @@ Free open-source software that nobody sells is not in the scope. A company that 
 ## Order
 
 ```
-Phase 1 (1.0) -> Phase 2 (1.1) -> Phase 3 (1.2) -> Phase 4 (1.3) -> Phase 5 (1.4) -> Phase 6 (2.0)
+Phase 1 (1.0) -> Phase 2 (1.1) -> Phase 3 (1.2) -> Phase 4 (1.3) -> Phase 5 (1.4) -> Phase 6 (1.5) -> Phase 7 (2.0)
                                               \
                                                -> Desktop preview ---------------> Desktop 1.0
 
 3.2 can start now, because 1.6 is complete.
 4.1 can start after 1.0, because it can change the component base.
 6.1 and 6.2 start with an experiment directly after 1.0. They are the largest risk, and their answers can change the gpu module.
+Phase 7 needs little of phase 6: only the guide from Qt, the test of 7 days and the check at the end use its parts.
 ```
 
 Sizes: S is one module and one ticket. M is several modules or a new test method. L needs several tickets, and it can need its own spec.
@@ -261,10 +278,10 @@ Sizes: S is one module and one ticket. M is several modules or a new test method
 ## Decided
 
 - **The claim:** "the lightest complete desktop UI framework", after 2.1 confirms it.
-- **The order of the versions**, on 2026-12-26.
+- **The order of the versions**, on 2026-12-26. On 2026-12-31, the maintainer asked for one version for 2D and one for 3D.
 - **Decision 1, clicks and keys from a coding agent**, on 2026-12-30 (#90): yes, but off until the app allows it. [ADR-0012](adr/0012-agent-input-only-if-the-app-allows-it.md) has the rules.
 - **Decision 2, the default renderer for small apps**, on 2026-12-30 (#70): Vulkan stays the default. With it, a window with one button uses 100 MB, not 8 MB. Thus the first example and the starter app name the software renderer in one line, with the reason.
-- **One spec for each version.** #1 stays the spec of 1.0, and #63 is the spec of 1.1. A later version gets its own spec.
+- **One spec for each version.** #1 stays the spec of 1.0. #63, #116, #178, #212, #257 and #288 are the specs of 1.1 to 1.5 and of 2.0. A later version gets its own spec.
 
 ## Open decisions for the maintainer
 
@@ -273,7 +290,7 @@ Decisions 1 and 2 are in "Decided". The other decisions keep their numbers.
 3. **SDL3 without its jump table.** SDL3 recommends to keep it. Phase 1 removed it (ADR-0007). If you do not agree, delete one line in `cmake/EmpDependencies.cmake`. The program is then approximately 0.5 MB larger.
 4. **Icons and pictures** (before 3.15). In a trial on Linux, the SVG reader of LVGL made a program 665 KB larger, and it needs the C++ linker. PNG added 70 KB. Recommended: SVG icons become C data during the build, and PNG is a build option.
 5. **Printing** (before 5.13). Recommended: yes, as an optional library that writes a PDF and opens the print dialog of the system.
-6. **Three items after 2.0** (before the spec of 2.0): the MISRA report, the trace table and the kiosk. Recommended: yes. They show nothing new to a user, and a first customer can start them.
-7. **The systems of 2.0** (before the spec of 2.0). Recommended: only Windows and Linux. Look at macOS after it, because macOS has no Vulkan of its own.
+6. **Three items after 2.0** (before the work on 2.0 starts): the MISRA report, the trace table and the kiosk. Recommended: yes. They show nothing new to a user, and a first customer can start them.
+7. **The systems of 2.0** (before the work on 2.0 starts). Recommended: only Windows and Linux. Look at macOS after it, because macOS has no Vulkan of its own.
 8. **Vulkan in the public interface** (after the experiment for 6.2). An app needs it to show its own 3D graphics without a slow copy. Empennage can then not change to a different GPU interface without a new major version. Recommended: yes, in one optional header.
 9. **The desktop** (before its first ticket). Recommended: the compositor labwc places the windows at first, the desktop has its own repo, and it runs only on Wayland.
