@@ -23,7 +23,7 @@ typedef struct app {
     lv_obj_t *second;
 } app_t;
 
-static const emp_dialog_button_t one_button[] = {{"OK", EMP_BUTTON_PRIMARY}};
+static const emp_dialog_button_t one_button[] = {{.text = "OK", .variant = EMP_BUTTON_PRIMARY}};
 
 static bool act(lv_obj_t *dialog, uint32_t index, void *user_data)
 {
