@@ -16,6 +16,10 @@ _Avoid_: Control, element
 A ready-made UI part, such as a dialog, that has behavior and variants. It contains one or more widgets.
 _Avoid_: Control, custom widget
 
+**Box**:
+A component that only arranges the widgets in it. It has no role, and without a style it is not visible.
+_Avoid_: Panel, plain widget
+
 **Variant**:
 A named appearance of a component, such as small or danger.
 _Avoid_: Style type, flavor
