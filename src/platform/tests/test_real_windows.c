@@ -1,6 +1,7 @@
 /* An app uses many windows of the system at the same time. The events of SDL3 reach only their own window. */
 
 #include "real_window.h"
+#include "window_image.h"
 
 #include <empennage/display.h>
 #include <empennage/empennage.h>
@@ -59,12 +60,10 @@ static void open_item(item_t *item, int number)
 
 static bool shows_its_color(const item_t *item)
 {
-    SDL_Surface *surface = SDL_GetWindowSurface(item->system_window);
-    Uint8 red = 0;
-    Uint8 green = 0;
-    Uint8 blue = 0;
-    return surface != NULL && SDL_ReadSurfacePixel(surface, surface->w - 1, surface->h - 1, &red, &green, &blue, NULL) &&
-           ((uint32_t)red << 16U | (uint32_t)green << 8U | blue) == item->color;
+    int width = 0;
+    int height = 0;
+    return SDL_GetWindowSizeInPixels(item->system_window, &width, &height) &&
+           emp_test_window_shows(item->window, item->system_window, width - 1, height - 1, item->color);
 }
 
 /* --- The user --- */
