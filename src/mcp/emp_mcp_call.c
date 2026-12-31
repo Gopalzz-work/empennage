@@ -25,7 +25,7 @@ static const handler_t handlers[] = {
     {"describe_widget", emp_mcp_describe_widget}, {"get_theme", emp_mcp_get_theme},
     {"get_screenshot", emp_mcp_get_screenshot},   {"set_style", emp_mcp_set_style},
     {"create_widget", emp_mcp_create_widget},     {"remove_preview", emp_mcp_remove_preview},
-    {"wait_for", emp_mcp_wait_for},
+    {"wait_for", emp_mcp_wait_for},               {"get_log", emp_mcp_get_log},
 };
 
 /* --- Arguments --- */

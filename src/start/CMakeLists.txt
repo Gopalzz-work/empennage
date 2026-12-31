@@ -2,5 +2,6 @@
 emp_add_module(start
   SOURCES
     emp_start.c
-  DEPENDS core platform text gpu draw style theme component
-  LIBRARIES lvgl::lvgl Vulkan::Headers)
+  DEPENDS core platform text draw style theme component
+  LIBRARIES lvgl::lvgl)
+target_compile_definitions(empennage_start PRIVATE ${emp_renderer_definitions})

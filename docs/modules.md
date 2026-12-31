@@ -10,7 +10,7 @@ This document describes the interfaces between the modules and the reasons for t
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h`, `local_socket.h`, `thread.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
-| draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
+| draw | core, platform, text, and gpu for the Vulkan renderer | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
 | component | core, platform, style | `component.h` and one header for each component | `component_value.h` |
@@ -34,7 +34,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
 3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module. A build can leave out one of the two drivers, and its pointer in `emp_start.c` is then `NULL`.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
@@ -47,7 +47,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 ## How the modules work together
 
-**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_log_watch` sends each message also to the testkit. A message of the Vulkan validation layers starts with `EMP_VALIDATION_PREFIX`, and a message about a draw task that Vulkan cannot draw starts with `EMP_UNSUPPORTED_PREFIX`. The testkit makes both a failed check. `emp_assert` is only for invariants of Empennage.
+**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_log_watch` sends each message also to the testkit and, while the MCP server runs, to `emp_mcp_log.c`, which keeps the last messages for the tool `get_log`. A message must not contain a text that the user typed, because a coding agent can read it. A message of the Vulkan validation layers starts with `EMP_VALIDATION_PREFIX`, and a message about a draw task that Vulkan cannot draw starts with `EMP_UNSUPPORTED_PREFIX`. The testkit makes both a failed check. `emp_assert` is only for invariants of Empennage.
 
 **Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit gets the driver from `emp_platform_renderer` and reads the frames through the same interface. Thus a test does not know its renderer.
 
@@ -112,7 +112,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. For a dialog with a default button, `emp_display_set_enter_widget` does the same for Enter: the dialog gets `LV_EVENT_KEY` after the widget with the focus. `uses_enter` in `emp_dialog.c` then finds out if that widget uses Enter itself. `docs/components.md` describes the steps for a component.
 
-**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
+**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. A new font opens only the face of its family and the face of Inter, which has the replacement character. `open_slot` in `emp_text.c` opens the face of a fallback font at the first character that needs it. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `docs/renderers.md` describes the behavior for the user.
 
