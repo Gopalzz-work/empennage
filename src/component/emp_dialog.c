@@ -202,14 +202,6 @@ static void release(void *data)
 
 /* --- Create --- */
 
-/* LVGL cuts the children at the edge of the part. A widget at the edge needs space for its focus ring: 2 logical pixels
- * and a distance of 2. */
-static void add_ring_space(lv_event_t *event)
-{
-    const lv_display_t *display = lv_obj_get_display(lv_event_get_current_target_obj(event));
-    lv_event_set_ext_draw_size(event, (int32_t)ceilf(4.0f * emp_display_scale(display)));
-}
-
 /* Makes a part of the panel. A click on it goes to the panel. */
 static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_t **part)
 {
@@ -218,12 +210,8 @@ static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     emp_component_make_part(*part);
-    lv_obj_set_overflow_visible(*part, true);
-    if (lv_obj_add_event_cb(*part, add_ring_space, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL) == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
-    lv_obj_refresh_ext_draw_size(*part);
-    return emp_style_apply(*part, style);
+    const emp_result_t result = emp_component_show_child_rings(*part);
+    return result == EMP_OK ? emp_style_apply(*part, style) : result;
 }
 
 static emp_result_t add_label(lv_obj_t *parent, const char *text, const emp_style_t *style)

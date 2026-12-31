@@ -10,7 +10,7 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | --- | --- |
 | `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data, adds callbacks, and prepares a widget that is a part of the component |
 | `emp_component_text.c` | Copies texts, shows the visible text, and adds labels for other texts |
-| `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app |
+| `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app. It also shows the focus ring of a child at the edge of a part. |
 | `emp_component_focus.c` | Puts the widget into the focus group of its window or its dialog |
 | `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
@@ -200,7 +200,7 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 - **New callback in an event:** LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. If your component adds a callback to a widget of the app, do it when no widget handles an event. `end_callbacks` in `emp_overlay.c` shows how.
 - **Tab:** LVGL sends no `LV_EVENT_KEY` for Tab. To close an overlay with Tab, put the overlay itself into its Tab order and close it in `LV_EVENT_FOCUSED`. `emp_select_list.c` shows how.
 - **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
-- **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.
+- **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a part without padding, a part of its ring is missing. Call `emp_component_show_child_rings` for this part, as `emp_dialog.c` and `emp_box.c` do. In a gallery page or an app, use a box.
 - The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
 
 A component does not handle the start of the focus. In a new window or a new dialog, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
