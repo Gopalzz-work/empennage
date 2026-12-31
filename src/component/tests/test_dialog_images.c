@@ -4,8 +4,14 @@
 
 #include <stdio.h>
 
-static const emp_dialog_button_t save_buttons[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Save", EMP_BUTTON_PRIMARY}};
-static const emp_dialog_button_t delete_buttons[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Delete", EMP_BUTTON_DANGER}};
+static const emp_dialog_button_t save_buttons[] = {
+    {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+    {.text = "Save", .variant = EMP_BUTTON_PRIMARY},
+};
+static const emp_dialog_button_t delete_buttons[] = {
+    {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+    {.text = "Delete", .variant = EMP_BUTTON_DANGER},
+};
 
 typedef struct picture {
     const char *name;

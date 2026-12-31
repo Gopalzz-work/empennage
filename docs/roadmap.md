@@ -60,7 +60,7 @@ CI checks the program size, and a pull request that breaks this budget fails. CI
 | `hello.exe`, Windows x64, Release | 2.69 MB (before phase 1: 4.47 MB) | 2.8 MB | 2.2 MB |
 | The same, software renderer only, no font | not measured | measured | 1.8 MB |
 | Private memory, software renderer, Windows | 8.4 MB | 8.5 MB | 7 MB |
-| The same, Linux with Wayland | 43 MB in a trial on a computer without a GPU (#66) | no limit | 12 MB |
+| The same, Linux with Wayland | 6.5 MB on a computer without a GPU (before #66: 43 MB) | no limit | 12 MB |
 | Private memory, Vulkan renderer | 100 MB, 32 MB of them from Empennage (before: 196 MB) | 100 MB | set after 1.0 |
 | CPU for each frame, 1,153 widgets | 3.3 ms to 5.4 ms, with much noise | 4 ms on the reference computer | 3.5 ms |
 | CPU for one theme change, only colors, 1,729 widgets | 4 ms to 7 ms (before: 109 ms to 126 ms) | 10 ms | 10 ms |
@@ -93,7 +93,7 @@ Do 1.2, 1.3 and 1.6 before the release. They change the build and the API, and a
 
 **Risks**
 
-- SDL3 without its render module cannot show the software renderer on Wayland. Thus only the Windows build leaves it out.
+- SDL3 without its render module cannot show the software renderer on Wayland. Version 1.0 thus leaves it out only on Windows. Since #66, own code shows the image on Wayland (ADR-0014), and Linux does not need the module.
 - SDL3 without its jump table: a user cannot replace SDL3 in a finished app. An app that needs this supplies its own SDL3 target.
 
 ## Phase 2: version 1.1, small, fast and ready for coding agents

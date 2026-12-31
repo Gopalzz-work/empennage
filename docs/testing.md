@@ -157,6 +157,7 @@ A test preset runs 4 tests at the same time. A test that measures time or CPU ti
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `mcp_idle` | An idle app with an MCP server obeys the same limits. |
 | `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
+| `platform_wayland_image` | Wayland only. The process loads no OpenGL library. A steady frame allocates nothing, and each window has one block of shared memory. The test stops the compositor for a short time: the app continues, and the last image appears later. A window closes while LVGL draws it. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
@@ -174,7 +175,7 @@ What each system proves:
 | System | Proves | Does not prove |
 | --- | --- | --- |
 | Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | A window manager, monitors with different scales |
-| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1 and of 1.5. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
+| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1, 1.5 and 2. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
@@ -183,6 +184,8 @@ What each system proves:
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
+- `platform_wayland_image` needs the process number of the compositor, thus it runs only with `.github/run-wayland.sh`. Without it, the test is skipped.
+- On Wayland, `SDL_GetWindowSurface` does not have the image of the software renderer. A test reads the image with `window_image.h`.
 - To test Wayland as CI does, install `labwc` and `wlr-randr`, then run this command. The number is the display scale. `ci.yml` has the list of the tests.
 
   ```sh
@@ -199,7 +202,7 @@ What each system proves:
   | `platform_drag` | It is only for Windows. |
 
 - A new test with a window that does not need X11 must be in the `TESTS` value of the Wayland job in `ci.yml`.
-- The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
+- The address sanitizer finds memory that libX11 does not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
 - A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
 
 ### Test with two monitors

@@ -94,7 +94,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 | Case | Result |
 | --- | --- |
-| New window or new dialog | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
+| New window, or new dialog without a default button | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
 | A click, or `lv_group_focus_obj` | The widget has the focus, and Tab continues from there. |
 | The widget with the focus is deleted or hidden, or a parent is hidden, or a different screen is active | No widget has the focus, and no widget gets a key. Tab continues from the old place. |
 | The widget with the focus is disabled | It keeps the focus and gets no key. Tab continues from there. |
@@ -106,7 +106,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - If the app removes the focused widget from its group with `lv_group_remove_obj`, LVGL gives the focus to the previous widget.
 - `emp_focus_group_delete` can run in a callback for the focus. LVGL still reads the group after such a callback, thus the platform module releases the group after the current event.
 
-**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. For a dialog with a default button, `emp_display_set_enter_widget` does the same for Enter: the dialog gets `LV_EVENT_KEY` after the widget with the focus. `uses_enter` in `emp_dialog.c` then finds out if that widget uses Enter itself. `docs/components.md` describes the steps for a component.
 
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
@@ -213,7 +213,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
 | Components | `component/emp_<component>*.c` and one header for each component. `emp_component*.c` and `emp_accessibility.c` are the shared parts of all components, `emp_toggle.c` is the shared part of the checkbox and the switch, and `emp_overlay.c` is that of the dialog and the select. `docs/components.md` shows how to add a component. |
-| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
+| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c`, and `emp_wayland_image.c` for Wayland |
 | More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | Messages | `platform/emp_post.c`, `post_private.h` |
 | Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
@@ -242,6 +242,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 - **Text input:** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
 - **First letters:** a select finds an item by the first letters that the user types. `emp_select_search.c` decodes the UTF-8 bytes of the key with `emp_internal/utf8.h`. It has its own table for upper and lower case, only for Latin letters.
 - **Window system:** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
+- **Images on Wayland:** `emp_wayland_image.c` shows the image of the software renderer through shared memory (ADR-0014). `emp_sdl_show_rows` returns false while the compositor reads all buffers. `emp_software_driver.c` then keeps the rows, and the compositor starts `emp_software_show_again` when it releases a buffer. This runs while SDL3 handles its events, thus it must not call a callback of the app.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
 - **Clipboard:** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.

@@ -159,14 +159,15 @@ Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 
 
 With `--limit <MB>`, the modes `vulkan` and `software` compare the memory of the step "First images with a button" with a limit. Above it, the exit code is 2. CI does this in two release jobs with the software renderer:
 
-| System | Result in CI on 2026-12-30 | Limit in CI |
+| System | Result | Limit in CI |
 | --- | --- | --- |
-| Windows | 8.0 MB | 9 MB |
-| Linux with X11 | 7.4 MB | 9 MB |
+| Windows | 8.0 MB in CI on 2026-12-30 | 9 MB |
+| Linux with X11 | 7.4 MB in CI on 2026-12-30 | 9 MB |
+| Linux with Wayland | 6.5 MB in a container of Ubuntu 24.04 on 2026-12-31 | 12 MB |
 
 - The limits are in `.github/workflows/ci.yml`. If a value is above its limit, find the cause first. Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that uses less memory.
-- On Linux, the value does not include shared memory, for example the image that SDL3 shares with the X server.
-- CI does not measure Wayland. #66 adds it.
+- On Linux, the value does not include shared memory, for example the image that a window shares with the X server or with the Wayland compositor.
+- With OpenGL, the same window on Wayland used 43 MB (#66). ADR-0014 has the details.
 
 ## CI
 
