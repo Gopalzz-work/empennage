@@ -1,8 +1,10 @@
 # MCP server for coding agents
 
-A coding agent such as Claude Code can see your running app and change it as a preview, through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You write "Why is this button too wide?", and the agent reads the styles of the button.
+A coding agent such as Claude Code can see your running app, change it as a preview, and use it if you allow this, through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You write "Why is this button too wide?", and the agent reads the styles of the button.
 
 **The agent gets the texts and the images of your app, and sends them to its model provider.** Do not show private data in the app while an agent uses it. Do not give an app with `empennage::mcp` to a customer.
+
+**If you allow input, a click of the agent starts the real action of your app, for example a delete or a payment.** The agent can make a mistake, and a text in the app can mislead it. Input is off until the app allows it. Use test data while it is on.
 
 ## Setup
 
@@ -13,6 +15,15 @@ A coding agent such as Claude Code can see your running app and change it as a p
 ```c
 /* Include <empennage/devtools.h> and <empennage/mcp.h>. */
 if (emp_inspector_start(0) != EMP_OK || emp_mcp_start("My app") != EMP_OK) {
+    /* The app continues. The log has the reason. */
+}
+```
+
+   The agent can then see the app, but it cannot click or type. To allow this, use `emp_mcp_start_with` in place of `emp_mcp_start`. The log then has a warning that input is on.
+
+<!-- code: in a function -->
+```c
+if (emp_mcp_start_with(&(emp_mcp_desc_t){.name = "My app", .allow_input = true}) != EMP_OK) {
     /* The app continues. The log has the reason. */
 }
 ```
@@ -44,6 +55,10 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `set_style` | Changes the style of a widget as a preview |
 | `create_widget` | Makes a component or a container as a preview |
 | `remove_preview` | Removes one preview or all of them |
+| `click` | Clicks a widget. Only if the app allows input, as for the next three tools |
+| `press_key` | Gives the focus to a widget and presses a key, for example Enter, Tab or Down |
+| `type_text` | Gives the focus to a widget and types a text |
+| `scroll` | Turns the mouse wheel above a widget |
 
 The widget tree has the value of each component that has one:
 
@@ -56,6 +71,22 @@ The widget tree has the value of each component that has one:
 | Table | `"rows":5000,"selected_row":7`. Without a selection, `"selected_row":null`. |
 
 The first item and the first row have the index 0.
+
+### Input
+
+The app gets the same events as from a user. The agent names a widget by its number and not by a position. If the widget is outside of the visible part of a page or a list, it scrolls into view first. Each answer has the number of the widget and its new value, or `"deleted":true` if the action deleted the widget. `scroll` also returns the distance in logical pixels.
+
+A tool returns an error and does nothing if a user cannot reach the widget:
+
+| Error | Cause |
+| --- | --- |
+| This app does not allow input from an agent | `allow_input` of `emp_mcp_desc_t` is not set |
+| The widget is hidden | The widget, a widget around it or its screen is not visible |
+| The widget is disabled | A user cannot use the widget now |
+| The widget is behind a dialog, or behind an open list | The answer names the dialog or the list. The agent must use or close it first. |
+| A different widget covers the center | A user would click the other widget |
+| A different widget is in the center | The agent named a container, and a click would press for example a button in it |
+| The inspector is open | The inspector gets the mouse. Close it with F12. |
 
 If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 
@@ -71,12 +102,16 @@ If more than one app runs, the agent selects one with the argument `app`. Withou
 
 - The app opens a Unix domain socket, and no network port. A web page or a different computer cannot connect.
 - The socket is in `%LOCALAPPDATA%\empennage-mcp` on Windows and in `/tmp/empennage-mcp-<user number>` on Linux. Only the same user can open this folder. The environment variable `EMP_MCP_FOLDER` selects a different folder for the app and the program. The path must be short, because the path of a socket has 107 bytes or fewer.
-- Each program of the same user can connect.
-- No tool reads a file, starts a program or uses the clipboard.
+- Each program of the same user can connect. If the app allows input, each of them can also click in the app.
+- Only the app can allow input. The agent cannot turn it on.
+- The input goes only to a window of the app, not to the system.
+- No tool reads a file, starts a program or uses the clipboard. `press_key` refuses Ctrl+C, Ctrl+X and Ctrl+V. But a button of the app can do each of these things.
 
 ## Limits
 
-- The agent cannot click or write in the app. Preview widgets do nothing.
+- Preview widgets do nothing if the agent or a user clicks them.
+- The agent has only the left mouse button. It cannot drag, and it cannot click a place in a widget. To move a slider, it uses `press_key`.
+- An answer has the value directly after the event. If the app needs more time, the agent reads the widget tree again.
 - An app has one server, which handles one call after the other.
 - The program supports MCP `2026-07-28` and `2025-11-25`.
 
