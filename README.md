@@ -89,7 +89,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 
 **With a copy of the source code**, for example a git submodule: use `add_subdirectory`. CMake downloads the dependencies.
 
-[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
+[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing.md](docs/testing.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
 
 ## Platforms
 
