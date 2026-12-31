@@ -48,7 +48,7 @@ cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --test-dir build -C Debug
 cmake --build build --config Debug --target mcp_program
 ```
 
-Start the app, then use `get_widget_tree` and `get_screenshot`. Only the debug build has the server. `docs/mcp.md` describes the tools.
+Start the app, then use `get_widget_tree` and `get_screenshot`. Only the debug build has the server. The tools that click and type need `allow_input` in `main.c`: see `docs/mcp.md`. Ask the person before you set it, because a click starts the real action of the app.
 
 ## Rules
 
