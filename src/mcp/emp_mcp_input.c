@@ -42,18 +42,11 @@ static bool is_in(const lv_obj_t *widget, const lv_obj_t *parent)
     return widget != NULL;
 }
 
-/* Returns true if the widget, a parent of it or its screen is hidden. */
-static bool is_hidden(const lv_obj_t *widget, lv_display_t *display)
+static bool is_on_visible_screen(const lv_obj_t *widget, lv_display_t *display)
 {
-    const lv_obj_t *screen = widget;
-    for (const lv_obj_t *place = widget; place != NULL; place = lv_obj_get_parent(place)) {
-        if (lv_obj_is_hidden(place)) {
-            return true;
-        }
-        screen = place;
-    }
-    return screen != lv_display_get_screen_active(display) && screen != lv_display_get_layer_top(display) &&
-           screen != lv_display_get_layer_sys(display);
+    const lv_obj_t *screen = lv_obj_get_screen(widget);
+    return screen == lv_display_get_screen_active(display) || screen == lv_display_get_layer_top(display) ||
+           screen == lv_display_get_layer_sys(display);
 }
 
 static bool fail_disabled(emp_mcp_call_t *call, uint32_t number)
@@ -68,7 +61,7 @@ static bool check_target(emp_mcp_call_t *call, const target_t *target)
     if (target->window == NULL) {
         return emp_mcp_fail(call, "The widget %u is not in a window of Empennage.", number);
     }
-    if (is_hidden(target->widget, target->display)) {
+    if (emp_mcp_is_hidden(target->widget) || !is_on_visible_screen(target->widget, target->display)) {
         return emp_mcp_fail(call, "The widget %u is hidden. It, a widget around it or its screen is not visible.", number);
     }
     lv_obj_t *overlay = emp_component_overlay(target->display);
@@ -146,6 +139,12 @@ static bool send(emp_mcp_call_t *call, const target_t *target, const emp_input_t
     return result == EMP_OK || emp_mcp_fail(call, "The app did not accept the input: %s", emp_result_text(result));
 }
 
+/* The first event of a pair can close the window. The second one then has no receiver, and this is no error. */
+static bool send_release(emp_mcp_call_t *call, const target_t *target, const emp_input_t *input)
+{
+    return emp_window_of_display(target->display) != target->window || send(call, target, input);
+}
+
 static bool move_mouse(emp_mcp_call_t *call, const target_t *target)
 {
     return send(call, target, &(emp_input_t){.kind = EMP_INPUT_MOUSE_MOVE, .x = (float)target->center.x,
@@ -185,6 +184,34 @@ static lv_obj_t *widget_at_mouse(emp_mcp_call_t *call, const target_t *target)
     return widget_at_center(call, target);
 }
 
+/* Returns true if the visible part of the target is at the old center, where the mouse is. */
+static bool is_at_mouse(const target_t *target)
+{
+    lv_area_t area;
+    lv_obj_get_coords(target->widget, &area);
+    return lv_obj_area_is_visible(target->widget, &area) && target->center.x >= area.x1 && target->center.x <= area.x2 &&
+           target->center.y >= area.y1 && target->center.y <= area.y2;
+}
+
+/* Moves the mouse to the target. A hover callback of the app can delete, hide or move the widget, and the next event would then
+ * go to a different one. Call the checks of the tool again after this function. */
+static bool hover(emp_mcp_call_t *call, target_t *target)
+{
+    if (!move_mouse(call, target)) {
+        return false;
+    }
+    target->widget = emp_mcp_lay_out(target->number);
+    if (target->widget == NULL) {
+        return fail_deleted(call, target->number);
+    }
+    const bool is_in_window = lv_obj_get_display(target->widget) == target->display;
+    if (is_in_window && !check_target(call, target)) {
+        return false;
+    }
+    return (is_in_window && is_at_mouse(target)) ||
+           emp_mcp_fail(call, "The widget %u moved away from the mouse.", (unsigned int)target->number);
+}
+
 /* --- Click --- */
 
 /* A container can have a button in its center. A click there would start an action that the agent did not name. */
@@ -200,26 +227,28 @@ static bool check_parts(emp_mcp_call_t *call, const target_t *target, lv_obj_t *
     return true;
 }
 
+/* Returns false and an error if a click at the center of the target is not a click on the target. */
+static bool can_click(emp_mcp_call_t *call, const target_t *target)
+{
+    lv_obj_t *clicked = widget_at_mouse(call, target);
+    if (clicked == NULL) {
+        return false;
+    }
+    if (lv_obj_has_state(clicked, LV_STATE_DISABLED)) {
+        return fail_disabled(call, emp_mcp_number_of(clicked));
+    }
+    return !is_in(clicked, target->widget) || check_parts(call, target, clicked);
+}
+
 void emp_mcp_click(emp_mcp_call_t *call)
 {
     target_t target;
-    if (!find_target(call, &target)) {
+    if (!find_target(call, &target) || !can_click(call, &target) || !hover(call, &target) || !can_click(call, &target)) {
         return;
     }
-    lv_obj_t *clicked = widget_at_mouse(call, &target);
-    if (clicked == NULL) {
-        return;
-    }
-    if (lv_obj_has_state(clicked, LV_STATE_DISABLED)) {
-        (void)fail_disabled(call, emp_mcp_number_of(clicked));
-        return;
-    }
-    if (is_in(clicked, target.widget) && !check_parts(call, &target, clicked)) {
-        return;
-    }
-    if (move_mouse(call, &target) &&
-        send(call, &target, &(emp_input_t){.kind = EMP_INPUT_MOUSE_BUTTON, .pressed = true}) &&
-        send(call, &target, &(emp_input_t){.kind = EMP_INPUT_MOUSE_BUTTON, .pressed = false})) {
+    /* LVGL sends the release only to the widget that got the press, also if a callback hides or moves it. */
+    if (send(call, &target, &(emp_input_t){.kind = EMP_INPUT_MOUSE_BUTTON, .pressed = true}) &&
+        send_release(call, &target, &(emp_input_t){.kind = EMP_INPUT_MOUSE_BUTTON, .pressed = false})) {
         write_answer(call, &target);
     }
 }
@@ -295,7 +324,7 @@ static bool focus(emp_mcp_call_t *call, const target_t *target, bool is_optional
     return true;
 }
 
-/* Returns 0 for a key that is not in the list. Space is a character and not a key. */
+/* Returns the key for emp_input_set_key, or 0 for a key that is not in the list. Space and A are characters. */
 static uint32_t key_of(const char *name)
 {
     static const struct {
@@ -307,6 +336,7 @@ static uint32_t key_of(const char *name)
         {"Left", LV_KEY_LEFT},           {"Right", LV_KEY_RIGHT},   {"Home", LV_KEY_HOME},
         {"End", LV_KEY_END},             {"Delete", LV_KEY_DEL},    {"Backspace", LV_KEY_BACKSPACE},
         {"PageUp", EMP_KEY_PAGE_UP},     {"PageDown", EMP_KEY_PAGE_DOWN},
+        {"A", 'a'},                      {"a", 'a'},
     };
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
         if (strcmp(name, keys[i].name) == 0) {
@@ -330,27 +360,27 @@ static bool read_key(emp_mcp_call_t *call, emp_input_t *input)
     if (!emp_mcp_read_text(call, "key", name, sizeof(name))) {
         return false;
     }
-    *input = (emp_input_t){.kind = EMP_INPUT_KEY, .key = key_of(name), .pressed = true};
-    input->modifiers = (emp_mcp_read_bool(call, "shift") ? (uint32_t)EMP_MODIFIER_SHIFT : 0U) |
-                       (emp_mcp_read_bool(call, "control") ? (uint32_t)EMP_MODIFIER_CONTROL : 0U) |
-                       (emp_mcp_read_bool(call, "alt") ? (uint32_t)EMP_MODIFIER_ALT : 0U);
-    const bool is_command = (input->modifiers & (uint32_t)EMP_MODIFIER_CONTROL) != 0U && strlen(name) == 1U;
-    if (is_command && strchr("CXVcxv", name[0]) != NULL) {
+    const uint32_t key = key_of(name);
+    const uint32_t modifiers = (emp_mcp_read_bool(call, "shift") ? (uint32_t)EMP_MODIFIER_SHIFT : 0U) |
+                               (emp_mcp_read_bool(call, "control") ? (uint32_t)EMP_MODIFIER_CONTROL : 0U) |
+                               (emp_mcp_read_bool(call, "alt") ? (uint32_t)EMP_MODIFIER_ALT : 0U);
+    if ((modifiers & (uint32_t)EMP_MODIFIER_CONTROL) != 0U && strlen(name) == 1U && strchr("CXVcxv", name[0]) != NULL) {
         return emp_mcp_fail(call, "No tool uses the clipboard. Read a text with get_widget_tree and write it with type_text.");
     }
-    if (is_command && (name[0] == 'A' || name[0] == 'a')) {
-        input->key = EMP_KEY_SELECT_ALL;
-    }
-    if (input->key == 0U) {
+    if (key == 0U) {
         return emp_mcp_fail(call, "There is no key \"%s\". The keys are Enter, Escape, Tab, Space, Backspace, Delete, Up, Down, "
                                   "Left, Right, Home, End, PageUp, PageDown, F1 to F12, and A with control. For characters, use "
                                   "type_text.", name);
     }
-    if (input->key == ' ') {
-        input->kind = EMP_INPUT_TEXT;
+    *input = (emp_input_t){.pressed = true};
+    if (key == ' ' && (modifiers & ~(uint32_t)EMP_MODIFIER_SHIFT) == 0U) {
+        input->kind = EMP_INPUT_TEXT; /* A window gets the character of the key. */
         input->text = " ";
+        input->modifiers = modifiers;
+        return true;
     }
-    return true;
+    return emp_input_set_key(input, key, modifiers) ||
+           emp_mcp_fail(call, "A window ignores the key \"%s\" with these modifiers. For characters, use type_text.", name);
 }
 
 void emp_mcp_press_key(emp_mcp_call_t *call)
@@ -366,7 +396,7 @@ void emp_mcp_press_key(emp_mcp_call_t *call)
         return;
     }
     input.pressed = false;
-    if (input.kind != EMP_INPUT_KEY || send(call, &target, &input)) {
+    if (input.kind != EMP_INPUT_KEY || send_release(call, &target, &input)) {
         write_answer(call, &target);
     }
 }
@@ -415,7 +445,7 @@ void emp_mcp_scroll(emp_mcp_call_t *call)
         return;
     }
     target_t target;
-    if (!find_target(call, &target)) {
+    if (!find_target(call, &target) || widget_at_mouse(call, &target) == NULL || !hover(call, &target)) {
         return;
     }
     lv_obj_t *place = widget_at_mouse(call, &target);
@@ -424,7 +454,7 @@ void emp_mcp_scroll(emp_mcp_call_t *call)
     }
     const uint32_t number = emp_mcp_number_of(place);
     const lv_point_t before = scroll_position(number);
-    if (!move_mouse(call, &target) || !send(call, &target, &wheel)) {
+    if (!send(call, &target, &wheel)) {
         return;
     }
     const bool exists = emp_mcp_widget_of(number) != NULL;
