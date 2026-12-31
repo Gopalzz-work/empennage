@@ -1,7 +1,12 @@
 #include <emp_internal/file.h>
 
+#include <emp_internal/memory.h>
+
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_iostream.h>
+
+#include <stdio.h>
+#include <string.h>
 
 emp_file_state_t emp_file_state(const char *path)
 {
@@ -39,4 +44,41 @@ emp_result_t emp_file_read(const char *path, char *buffer, size_t capacity, size
     }
     *length = used;
     return EMP_OK;
+}
+
+static bool write_file(const char *path, const void *data, size_t size)
+{
+    SDL_IOStream *stream = SDL_IOFromFile(path, "wb");
+    if (stream == NULL) {
+        return false;
+    }
+    /* Without the flush, a power failure can leave the new name with an empty file. */
+    const bool is_written = SDL_WriteIO(stream, data, size) == size && SDL_FlushIO(stream);
+    const bool is_closed = SDL_CloseIO(stream);
+    if (!is_written || !is_closed) {
+        (void)SDL_RemovePath(path);
+        return false;
+    }
+    return true;
+}
+
+emp_result_t emp_file_replace(const char *path, const void *data, size_t size)
+{
+    static const char ending[] = ".tmp";
+    const size_t capacity = strlen(path) + sizeof(ending);
+    char *temporary = emp_alloc(capacity);
+    if (temporary == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    (void)snprintf(temporary, capacity, "%s%s", path, ending);
+    emp_result_t result = EMP_ERROR_FILE;
+    if (write_file(temporary, data, size)) {
+        if (SDL_RenamePath(temporary, path)) {
+            result = EMP_OK;
+        } else {
+            (void)SDL_RemovePath(temporary);
+        }
+    }
+    emp_free(temporary);
+    return result;
 }

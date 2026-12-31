@@ -1,5 +1,5 @@
-/* Files for the devtools. Only a build with EMP_BUILD_DEVTOOLS has these functions, thus the app of a customer does not
- * contain them. They use SDL3, and only the platform module calls SDL3. A path is UTF-8. */
+/* Files for the pipeline cache of the gpu module and for the devtools. A build without the Vulkan renderer and without the
+ * devtools does not have these functions. They use SDL3, and only the platform module calls SDL3. A path is UTF-8. */
 
 #ifndef EMP_INTERNAL_FILE_H
 #define EMP_INTERNAL_FILE_H
@@ -24,5 +24,10 @@ emp_file_state_t emp_file_state(const char *path);
  * Returns EMP_ERROR_LIMIT_REACHED if the file is larger than capacity, and EMP_ERROR_FILE if the system cannot read it,
  * for example because a different program writes it. After an error, length is 0. */
 emp_result_t emp_file_read(const char *path, char *buffer, size_t capacity, size_t *length);
+
+/* Gives the file a new content in one step, or makes the file. After an error or a crash, the file has its full old content.
+ * The new content is first in the file "<path>.tmp". A crash can leave this file, and the next call replaces it.
+ * Returns EMP_ERROR_FILE if the system cannot write the file, for example because its folder does not exist. */
+emp_result_t emp_file_replace(const char *path, const void *data, size_t size);
 
 #endif

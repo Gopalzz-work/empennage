@@ -35,6 +35,11 @@ if(EMP_BUILD_MCP)
   emp_use_socket_folder(platform_local_socket)
 endif()
 
+# A build has the code of file.h only if a module uses it. The test also runs with the thread sanitizer in CI.
+if(EMP_RENDERER_VULKAN OR EMP_BUILD_DEVTOOLS)
+  emp_add_test(platform_file MODULE platform SOURCES test_file.c INTERNALS platform LIBRARIES SDL3::SDL3)
+endif()
+
 # The testkit has no function for these events of a user, thus the tests send them to emp_window_input.
 emp_add_test(platform_held_input MODULE platform SOURCES test_held_input.c INTERNALS platform)
 emp_add_test(platform_windows MODULE platform SOURCES test_windows.c INTERNALS platform)
