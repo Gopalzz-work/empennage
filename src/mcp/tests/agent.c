@@ -63,6 +63,17 @@ bool agent_has(const char *text)
     return has_text;
 }
 
+const char *agent_text(void)
+{
+    static char text[32768];
+    emp_json_failure_t failure = {.result = EMP_OK};
+    emp_json_t json = emp_json_open(json_text(), strlen(json_text()), 0, &failure);
+    if (!emp_json_next(&json) || json.kind != EMP_JSON_STRING || !emp_json_copy_text(&json, json.start, text, sizeof(text))) {
+        text[0] = '\0';
+    }
+    return text;
+}
+
 static uint32_t number_at(const char *place)
 {
     return (uint32_t)strtoul(place, NULL, 10);
@@ -71,7 +82,7 @@ static uint32_t number_at(const char *place)
 uint32_t agent_find(const char *text)
 {
     static const char key[] = "{\"widget\":";
-    if (!agent_call("get_widget_tree", "{}") || !agent_has(text)) {
+    if (!agent_call("get_widget_tree", "{'all':true}") || !agent_has(text)) {
         return 0;
     }
     char expected[TEXT_MAX];

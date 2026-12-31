@@ -7,6 +7,7 @@ emp_add_module(mcp
     emp_mcp_message.c
     emp_mcp_preview.c
     emp_mcp_screenshot.c
+    emp_mcp_search.c
     emp_mcp_server.c
     emp_mcp_tools.c
     emp_mcp_tree.c

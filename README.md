@@ -121,6 +121,8 @@ CMake downloads these versions, and CI tests only these:
 
 | Subject | Page |
 | --- | --- |
+| All functions, fields and values on one page | [docs/api-guide.md](docs/api-guide.md) |
+| For a developer who knows LVGL | [docs/from-lvgl.md](docs/from-lvgl.md) |
 | Styles, states, layout and transitions | [docs/styles.md](docs/styles.md) |
 | Each Tailwind utility and its style field | [docs/tailwind.md](docs/tailwind.md) |
 | Themes, and themes from a file | [docs/themes.md](docs/themes.md), [docs/theme-files.md](docs/theme-files.md) |
@@ -134,6 +136,8 @@ CMake downloads these versions, and CI tests only these:
 | Tests of an app | [docs/testing-apps.md](docs/testing-apps.md) |
 | Versions and the public API | [docs/versioning.md](docs/versioning.md) |
 | Plan for the next versions | [docs/roadmap.md](docs/roadmap.md) |
+
+A coding agent starts with [llms.txt](llms.txt).
 
 To change Empennage itself, start with [docs/build.md](docs/build.md) and [docs/modules.md](docs/modules.md). [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
