@@ -5,12 +5,14 @@
 
 #include "draw_private.h"
 
+#include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 
 #include <string.h>
 
 enum {
     IMAGES_MAX = 2048,
+    IMAGES_MIN = 64,     /* the places after the first image. Each growth doubles them, and they end at IMAGES_MAX. */
     BUCKETS_MAX = 512,
     PAGE_SIZE = 512,     /* the width and the height of a page in pixels */
     CELL_SIZE_MIN = 32,  /* pixels. The next kinds of cells have 64 and 128 pixels. */
@@ -46,7 +48,8 @@ typedef struct image {
     uint32_t cell;
 } image_t;
 
-static image_t images[IMAGES_MAX];
+static image_t *images;         /* NULL until the first image. A growth can move the memory, thus keep no pointer to an image. */
+static uint32_t image_capacity; /* the number of places in images */
 static uint32_t image_count;
 static uint32_t buckets[BUCKETS_MAX]; /* the index of the first image, plus 1 */
 static page_t pages[CELL_KINDS][PAGES_MAX];
@@ -79,7 +82,7 @@ static uint32_t hash_of(const void *source, bool is_file)
 static image_t *find(const void *source, bool is_file, uint32_t hash)
 {
     uint32_t index = buckets[hash % BUCKETS_MAX];
-    for (size_t i = 0; i < IMAGES_MAX && index != 0U; i++) {
+    for (size_t i = 0; i < image_capacity && index != 0U; i++) {
         image_t *image = &images[index - 1U];
         if (image->hash == hash && image->is_file == is_file &&
             (is_file ? strcmp(image->source, source) == 0 : image->source == source)) {
@@ -193,7 +196,7 @@ static void remove_image(image_t *image)
 {
     uint32_t *link = &buckets[image->hash % BUCKETS_MAX];
     const uint32_t number = (uint32_t)(image - images) + 1U;
-    for (size_t i = 0; i < IMAGES_MAX && *link != number; i++) {
+    for (size_t i = 0; i < image_capacity && *link != number; i++) {
         link = &images[*link - 1U].next;
     }
     *link = image->next;
@@ -207,7 +210,7 @@ static void remove_image(image_t *image)
 static bool remove_oldest(bool only_large)
 {
     image_t *oldest = NULL;
-    for (size_t i = 0; i < IMAGES_MAX; i++) {
+    for (size_t i = 0; i < image_capacity; i++) {
         image_t *image = &images[i];
         if (image->source != NULL && (!only_large || image->texture != NULL) &&
             (oldest == NULL || image->last_use < oldest->last_use)) {
@@ -220,10 +223,34 @@ static bool remove_oldest(bool only_large)
     return oldest != NULL;
 }
 
+/* The buckets have indexes and not pointers, thus they stay correct. Returns false if there is no memory. */
+static bool grow(void)
+{
+    const uint32_t capacity = image_capacity == 0U ? (uint32_t)IMAGES_MIN : image_capacity * 2U;
+    image_t *larger = emp_realloc(images, capacity * sizeof(*larger));
+    if (larger == NULL) {
+        return false;
+    }
+    (void)memset(larger + image_capacity, 0, (capacity - image_capacity) * sizeof(*larger));
+    images = larger;
+    image_capacity = capacity;
+    return true;
+}
+
+/* Makes a free place in the table. If the table cannot grow, a new image replaces the one with the oldest use. */
+static bool make_place(void)
+{
+    if (image_count < image_capacity || (image_capacity < IMAGES_MAX && grow())) {
+        return true;
+    }
+    return remove_oldest(false);
+}
+
 static image_t *add_image(const void *source, bool is_file, uint32_t hash)
 {
-    if (image_count == IMAGES_MAX) {
-        (void)remove_oldest(false); /* There are images, thus it removes one. */
+    if (!make_place()) {
+        emp_log(EMP_LOG_ERROR, "There is no memory for the table of images.");
+        return NULL;
     }
     char *path = NULL;
     if (is_file) {
@@ -236,7 +263,7 @@ static image_t *add_image(const void *source, bool is_file, uint32_t hash)
         source = path;
     }
     size_t place = 0;
-    while (place + 1U < IMAGES_MAX && images[place].source != NULL) {
+    while (place + 1U < image_capacity && images[place].source != NULL) {
         place++;
     }
     uint32_t *bucket = &buckets[hash % BUCKETS_MAX];
@@ -332,7 +359,7 @@ const emp_draw_pixels_t *emp_draw_find_image(emp_draw_frame_t *frame, const void
 void emp_draw_forget_image(const void *source)
 {
     if (source == NULL) {
-        for (size_t i = 0; i < IMAGES_MAX; i++) {
+        for (size_t i = 0; i < image_capacity; i++) {
             images[i].is_valid = false;
         }
         has_unused = true;
@@ -362,7 +389,7 @@ static void release_empty_pages(void)
 
 static void release_unused(void)
 {
-    for (size_t i = 0; i < IMAGES_MAX; i++) {
+    for (size_t i = 0; i < image_capacity; i++) {
         if (images[i].source != NULL && !images[i].is_valid) {
             remove_image(&images[i]);
         }
@@ -387,6 +414,9 @@ void emp_draw_image_store_stop(void)
     emp_draw_forget_image(NULL);
     release_unused();
     emp_draw_release_source_pixels();
+    emp_free(images);
+    images = NULL;
+    image_capacity = 0;
     frame_number = 0;
     release_pixels_frame = 0;
     use_count = 0;

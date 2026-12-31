@@ -23,6 +23,7 @@ emp_add_test(draw_image_changes MODULE draw SOURCES test_image_changes.c draw_te
   INTERNALS gpu
   LIBRARIES Vulkan::Headers)
 emp_add_test(draw_many_images MODULE draw SOURCES test_many_images.c draw_test.c VULKAN)
+emp_add_test(draw_image_table MODULE draw SOURCES test_image_table.c draw_test.c VULKAN_ONLY INTERNALS core)
 emp_add_test(draw_layers MODULE draw SOURCES test_layers.c draw_test.c VULKAN
   INTERNALS gpu
   LIBRARIES Vulkan::Headers)
