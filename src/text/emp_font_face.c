@@ -4,6 +4,7 @@
 
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/text.h>
 
 #include <freetype/ftlcdfil.h>
 #include <freetype/ftmm.h>
@@ -293,6 +294,26 @@ emp_result_t emp_font_face_get(size_t file, uint32_t weight, font_face_t **face)
     face_count++;
     *face = added;
     return EMP_OK;
+}
+
+font_face_t *emp_font_face_find_similar(size_t file, uint32_t weight)
+{
+    font_face_t *best = NULL;
+    uint32_t best_difference = UINT32_MAX;
+    for (size_t i = 0; i < face_count; i++) {
+        const uint32_t difference =
+            faces[i]->weight > weight ? faces[i]->weight - weight : weight - faces[i]->weight;
+        if (faces[i]->file == file && difference < best_difference) {
+            best_difference = difference;
+            best = faces[i];
+        }
+    }
+    return best;
+}
+
+size_t emp_text_face_count(void)
+{
+    return face_count;
 }
 
 bool emp_font_face_load(font_face_t *face, int32_t size, uint32_t glyph)
