@@ -438,6 +438,11 @@ lv_obj_t *emp_inspector_selected(void)
     return inspector.selected;
 }
 
+bool emp_inspector_is_open(const lv_display_t *display)
+{
+    return inspector.overlay.root != NULL && lv_obj_get_display(inspector.overlay.root) == display;
+}
+
 void emp_inspector_set_hidden(bool hidden)
 {
     if (inspector.overlay.root != NULL) {

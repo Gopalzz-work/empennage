@@ -129,6 +129,11 @@ bool emp_mcp_log_start(void);
 /* Releases the messages. It has no effect if the app keeps none. */
 void emp_mcp_log_stop(void);
 
+/* --- emp_mcp_server.c --- */
+
+/* Returns true if the server runs and the app allows an agent to click and type. */
+bool emp_mcp_allows_input(void);
+
 /* --- The tools. Each function writes the answer or an error. --- */
 
 void emp_mcp_get_widget_tree(emp_mcp_call_t *call);
@@ -140,6 +145,10 @@ void emp_mcp_set_style(emp_mcp_call_t *call);
 void emp_mcp_create_widget(emp_mcp_call_t *call);
 void emp_mcp_remove_preview(emp_mcp_call_t *call);
 void emp_mcp_get_log(emp_mcp_call_t *call);
+void emp_mcp_click(emp_mcp_call_t *call);
+void emp_mcp_press_key(emp_mcp_call_t *call);
+void emp_mcp_type_text(emp_mcp_call_t *call);
+void emp_mcp_scroll(emp_mcp_call_t *call);
 
 /* Calculates the layout and then writes the styles and the final values of the widget. A callback of the app for the new
  * layout can delete the widget. The call then has an error. */
