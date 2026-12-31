@@ -10,6 +10,7 @@ emp_add_module(mcp
     emp_mcp_server.c
     emp_mcp_tools.c
     emp_mcp_tree.c
+    emp_mcp_value.c
     emp_mcp_widgets.c
   DEPENDS core platform style theme component devtools
   LIBRARIES lvgl::lvgl empennage::devtools)

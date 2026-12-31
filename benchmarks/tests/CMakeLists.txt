@@ -1,5 +1,6 @@
 # These tests make no measurement, thus CI can run them. docs/benchmark.md describes the benchmark.
 emp_add_test(benchmark_cases MODULE benchmark SOURCES test_cases.c LIBRARIES benchmark_parts)
+emp_add_test(benchmark_report MODULE benchmark SOURCES test_report.c LIBRARIES benchmark_parts)
 emp_add_test(benchmark_results MODULE benchmark SOURCES test_results.c LIBRARIES benchmark_parts)
 emp_add_test(benchmark_scene
   MODULE benchmark

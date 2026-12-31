@@ -5,6 +5,7 @@
 
 #include "component_private.h"
 
+#include <emp_internal/component_value.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <emp_internal/style.h>
@@ -588,4 +589,14 @@ uint32_t emp_tabs_selected(const lv_obj_t *tabs)
 {
     const tabs_t *data = emp_component_data(tabs, &tabs_type);
     return data != NULL ? data->selected : EMP_NO_INDEX;
+}
+
+/* --- For the MCP server --- */
+
+const char *emp_tabs_selected_text(const lv_obj_t *tabs)
+{
+    const tabs_t *data = emp_component_data(tabs, &tabs_type);
+    const lv_obj_t *button = data != NULL && data->selected < data->count ? data->tabs[data->selected].button : NULL;
+    const lv_obj_t *label = button != NULL ? lv_obj_get_child(button, 0) : NULL;
+    return label != NULL && lv_obj_check_type(label, &lv_label_class) ? lv_label_get_text(label) : "";
 }

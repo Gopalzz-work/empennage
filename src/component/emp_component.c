@@ -3,6 +3,7 @@
 #include "component_private.h"
 
 #include <emp_internal/assert.h>
+#include <emp_internal/component_value.h>
 #include <emp_internal/core.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
@@ -86,6 +87,13 @@ void *emp_component_data(const lv_obj_t *widget, const emp_component_type_t *typ
         return NULL;
     }
     return component;
+}
+
+emp_role_t emp_component_role(const lv_obj_t *widget)
+{
+    const bool is_valid = emp_check_ui_call() == EMP_OK && widget != NULL;
+    const emp_component_t *component = is_valid ? emp_component_event_data(widget, delete_component) : NULL;
+    return component != NULL ? component->type->role : EMP_ROLE_NONE;
 }
 
 emp_result_t emp_component_data_error(void)

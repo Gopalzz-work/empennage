@@ -13,7 +13,7 @@ This document describes the interfaces between the modules and the reasons for t
 | draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
-| component | core, platform, style | `component.h` and one header for each component | none |
+| component | core, platform, style | `component.h` and one header for each component | `component_value.h` |
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
 | mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
@@ -76,6 +76,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
+- **Values of components:** `emp_mcp_value_of` in `emp_mcp_value.c` returns the value of a widget, and `emp_mcp_write_value` writes it. Each tool must use them. The value depends on the component and not on `emp_accessibility_role`, because an app can give a role to its own widgets. `component_value.h` of the component module has the facts that no public header has, for example the number of rows of a table.
 - **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
 - **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.
 - **Parents:** a component reads its own widgets at their places. Thus `create_widget` refuses a parent inside a component, except a button, the panel of a tab and the content of a dialog.
@@ -213,7 +214,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
 | Components | `component/emp_<component>*.c` and one header for each component. `emp_component*.c` and `emp_accessibility.c` are the shared parts of all components, `emp_toggle.c` is the shared part of the checkbox and the switch, and `emp_overlay.c` is that of the dialog and the select. `docs/components.md` shows how to add a component. |
-| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
+| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c`, and `emp_wayland_image.c` for Wayland |
 | More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | Messages | `platform/emp_post.c`, `post_private.h` |
 | Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
@@ -242,6 +243,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 - **Text input:** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
 - **First letters:** a select finds an item by the first letters that the user types. `emp_select_search.c` decodes the UTF-8 bytes of the key with `emp_internal/utf8.h`. It has its own table for upper and lower case, only for Latin letters.
 - **Window system:** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
+- **Images on Wayland:** `emp_wayland_image.c` shows the image of the software renderer through shared memory (ADR-0014). `emp_sdl_show_rows` returns false while the compositor reads all buffers. `emp_software_driver.c` then keeps the rows, and the compositor starts `emp_software_show_again` when it releases a buffer. This runs while SDL3 handles its events, thus it must not call a callback of the app.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
 - **Clipboard:** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.

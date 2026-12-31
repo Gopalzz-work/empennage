@@ -3,6 +3,7 @@
 
 #include "text_input_private.h"
 
+#include <emp_internal/component_value.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <empennage/clipboard.h>
@@ -379,4 +380,18 @@ emp_result_t emp_text_input_set_error(lv_obj_t *input, bool error)
 {
     text_input_t *data = emp_component_data(input, &text_input_type);
     return data != NULL ? show_error(input, data, error) : emp_component_data_error();
+}
+
+/* --- For the MCP server --- */
+
+bool emp_text_input_is_read_only(const lv_obj_t *input)
+{
+    const text_input_t *data = emp_component_data(input, &text_input_type);
+    return data != NULL && data->read_only;
+}
+
+bool emp_text_input_has_error(const lv_obj_t *input)
+{
+    const text_input_t *data = emp_component_data(input, &text_input_type);
+    return data != NULL && data->error;
 }
