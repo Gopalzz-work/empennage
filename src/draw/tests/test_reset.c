@@ -185,7 +185,10 @@ static void check_values(void)
 
 static void check_dialog(void)
 {
-    static const emp_dialog_button_t buttons[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Delete", EMP_BUTTON_DANGER}};
+    static const emp_dialog_button_t buttons[] = {
+        {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+        {.text = "Delete", .variant = EMP_BUTTON_DANGER},
+    };
     app_t app;
     open_app(&app);
     lv_obj_t *dialog = emp_dialog_create(

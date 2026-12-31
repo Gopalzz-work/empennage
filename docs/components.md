@@ -182,6 +182,8 @@ Space is a character without a release (`empennage/key.h`). SDL3 repeats a key w
 | Arrow keys, Page Up, Page Down, Home, End | Use each repeat. | Slider, list of a select, table |
 | Backspace, Delete, characters | Use each repeat. | Text input |
 
+In a dialog, Enter also selects the default button if the widget with the focus does not use Enter. If your component does not use Enter, add its role to `uses_enter` in `emp_dialog.c`.
+
 `emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`, or ignore the events of the keypad device as `emp_toggle.c` does.
 
 The place of a component in the widget tree selects its Tab order. A component in a dialog joins the Tab order of the dialog, and all others join the Tab order of the window, also while a dialog is open. A widget that is not a component, for example an LVGL button, joins it with `emp_focus_join` of `component.h`. If `lv_obj_set_parent` moves a widget to a different window or dialog, it stays in the old Tab order. This is not supported.
@@ -192,8 +194,9 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 
 1. `emp_overlay_create(owner)` makes the overlay in the window of the owner. It is not open yet. Apply a style with `.w = EMP_FULL, .h = EMP_FULL`, and add the content as children. A component in the overlay joins its Tab order.
 2. `emp_overlay_open` is the last step: the overlay gets the keyboard. Before this step, the app sees no change if there is an error.
-3. The callback `on_dismiss` runs for Escape and for a click beside the content. The overlay does not close itself: the callback closes it.
-4. To close the overlay, call `lv_obj_delete`. The focus returns to the widget that had it.
+3. If the overlay needs Enter also while a different widget or no widget has the focus, call `emp_overlay_take_enter` before `emp_overlay_open`. The overlay then gets `LV_EVENT_KEY`. The widget with the focus gets the key first, thus the overlay must find out if that widget uses Enter. `select_default` in `emp_dialog.c` shows how.
+4. The callback `on_dismiss` runs for Escape and for a click beside the content. The overlay does not close itself: the callback closes it.
+5. To close the overlay, call `lv_obj_delete`. The focus returns to the widget that had it.
 
 - **Order:** the newest overlay of a window is above all others, and only it gets input. The app can delete the overlays in each order.
 - **Owner:** LVGL deletes the overlay together with its owner. If your component keeps a pointer to the overlay, set it to NULL in an `LV_EVENT_DELETE` callback of the overlay.
@@ -204,7 +207,7 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 - **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a part without padding, a part of its ring is missing. Call `emp_component_show_child_rings` for this part, as `emp_dialog.c` and `emp_box.c` do. In a gallery page or an app, use a box.
 - The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
 
-A component does not handle the start of the focus. In a new window or a new dialog, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
+A component does not handle the start of the focus. In a new window, or in a new dialog without a default button, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
 
 ## 6. Write the set and get functions
 

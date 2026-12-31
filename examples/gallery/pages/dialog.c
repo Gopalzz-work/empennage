@@ -12,8 +12,14 @@ static const sample_t sizes[] = {{"Medium", EMP_SIZE_MD}, {"Small", EMP_SIZE_SM}
 
 static void open_dialog(lv_obj_t *button, emp_dialog_variant_t variant, emp_size_t size)
 {
-    static const emp_dialog_button_t save[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Save", EMP_BUTTON_PRIMARY}};
-    static const emp_dialog_button_t discard[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Delete", EMP_BUTTON_DANGER}};
+    static const emp_dialog_button_t save[] = {
+        {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+        {.text = "Save", .variant = EMP_BUTTON_PRIMARY},
+    };
+    static const emp_dialog_button_t discard[] = {
+        {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+        {.text = "Delete", .variant = EMP_BUTTON_DANGER},
+    };
     const bool danger = variant == EMP_DIALOG_DANGER;
     const emp_dialog_desc_t desc = {
         .title = danger ? "Delete the flight plan?" : "Save the flight plan?",
