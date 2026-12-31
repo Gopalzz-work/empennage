@@ -237,6 +237,12 @@ static void handle_key(lv_event_t *event)
     }
 }
 
+bool emp_text_input_uses_enter(const lv_obj_t *widget)
+{
+    const text_input_t *input = emp_component_event_data(widget, handle_key);
+    return input == NULL || input->on_submit != NULL;
+}
+
 /* --- Mouse and focus --- */
 
 /* A press moves the cursor, and a move with the pressed button selects. Enter also sends LV_EVENT_PRESSED. */

@@ -62,6 +62,19 @@ static bool ask(lv_obj_t *parent, void *plan)
 
 Tab and Shift+Tab move the focus in the order in which the app created the components. While a dialog is open, Tab stays in the dialog. A plain LVGL widget joins this order with `emp_focus_join`.
 
+A dialog can have a default button: set `.is_default = true` for one of its buttons. Enter then selects this button if no other button has the focus.
+
+| Case | Result |
+| --- | --- |
+| The dialog opens | The default button has the focus. In a dialog with `EMP_DIALOG_DANGER`, no widget has the focus, thus Space selects nothing. |
+| A text input has the focus | Enter selects the default button. If the text input has `on_submit`, only `on_submit` runs. |
+| A checkbox, a switch, a slider or a table has the focus, or no widget has it | Enter selects the default button. |
+| A different button, a select or a tab has the focus | Enter is for this widget. |
+| A plain LVGL widget has the focus | Enter is for this widget. If the widget does not use Enter, give it the role of a similar component with `emp_accessibility_set`, for example `EMP_ROLE_SLIDER`. |
+| The default button is disabled or hidden | Enter does not select it. |
+
+Enter selects the default button also in a dialog with `EMP_DIALOG_DANGER`. In such a dialog, use the button that destroys nothing as the default button.
+
 ## Change the look of a component
 
 Set `style` in the descriptor, or call `emp_style_apply` later. The style is stronger than the style of the component.
