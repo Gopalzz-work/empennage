@@ -5,7 +5,8 @@
  * emp_kerning.c    the distance between two glyphs
  * emp_glyph.c      makes the glyph images and keeps them in a cache
  * emp_text.c       the LVGL fonts
- * emp_font.c       the public interface */
+ * emp_font.c       the public interface
+ * emp_no_font.c    replaces the Inter font if the CMake option EMP_FONT is none */
 
 #ifndef EMP_FONT_PRIVATE_H
 #define EMP_FONT_PRIVATE_H
@@ -22,8 +23,8 @@
 #include <freetype/freetype.h>
 
 enum {
-    FONT_FILES_MAX = EMP_FONT_FILES_MAX + 1, /* The first file is Inter. */
-    INTER_FILE = 0,
+    FONT_FILES_MAX = EMP_FONT_FILES_MAX + 1, /* the fonts of the app and Inter */
+    BASE_FILE = 0, /* Inter, or the first font of the app if the library has no font. All fonts use it as their last file. */
     FONT_FACES_MAX = 256,
     FONT_AXES_MAX = 16,
     FONT_SIZE_MAX = 1024,        /* display pixels: the text size 9xl at a display scale of 8 */
@@ -33,16 +34,18 @@ enum {
     KERNING_CACHE_SIZE = 1024    /* a power of 2 */
 };
 
-/* The array of embed_font.cmake. */
-extern const size_t emp_inter_font_size;
-extern const uint8_t emp_inter_font[];
-
 /* --- Bytes of a font file. A read after the end returns 0, thus a damaged file cannot cause a bad access. --- */
 
 typedef struct bytes {
     const uint8_t *data;
     size_t size;
 } bytes_t;
+
+#define INTER_FAMILY "Inter" /* The default theme has this name in each build. */
+
+/* The font in the library, from embed_font.cmake. The size is 0 if the CMake option EMP_FONT is none. A test can supply a different
+ * font: the linker uses the one of the test and not the one of the library. */
+extern const bytes_t emp_inter_font;
 
 uint16_t emp_read_u16(bytes_t bytes, size_t offset);
 uint32_t emp_read_u32(bytes_t bytes, size_t offset);

@@ -18,6 +18,8 @@ option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${
 option(EMP_TEST_VULKAN "Also run the tests on the Vulkan renderer. It needs a Vulkan 1.3 driver and the validation layers" OFF)
 option(EMP_RENDERER_VULKAN "Build the Vulkan renderer" ON)
 option(EMP_RENDERER_SOFTWARE "Build the software renderer of LVGL" ON)
+set(EMP_FONT full CACHE STRING "The font in the library: full (Inter), latin (Inter with Latin characters only) or none")
+set_property(CACHE EMP_FONT PROPERTY STRINGS full latin none)
 option(EMP_BUILD_FUZZERS "Build the fuzz tests. It needs Clang and EMP_SANITIZE" OFF)
 set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
 
@@ -26,6 +28,13 @@ if(NOT EMP_RENDERER_VULKAN AND NOT EMP_RENDERER_SOFTWARE)
 endif()
 if(EMP_TEST_VULKAN AND NOT EMP_RENDERER_VULKAN)
   message(FATAL_ERROR "EMP_TEST_VULKAN needs EMP_RENDERER_VULKAN.")
+endif()
+
+if(NOT EMP_FONT MATCHES "^(full|latin|none)$")
+  message(FATAL_ERROR "EMP_FONT is \"${EMP_FONT}\". Use full, latin or none.")
+endif()
+if(EMP_BUILD_TESTS AND EMP_FONT STREQUAL "none")
+  message(FATAL_ERROR "The tests of Empennage need Inter, thus EMP_FONT cannot be none. Turn off EMP_BUILD_TESTS.")
 endif()
 
 if(EMP_BUILD_TESTS)

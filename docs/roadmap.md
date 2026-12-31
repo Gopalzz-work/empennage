@@ -109,7 +109,7 @@ The spec is #63. The MCP server is already on `main` (#59, #60), and this versio
 | --- | --- | --- | --- | --- |
 | 2.1 | Public comparison: one form with a list, made with Empennage, Slint, Dear ImGui, Nuklear, raygui, GTK 4 and Qt. Measure size, memory, start time and idle CPU. | L | A script in a separate repo repeats all values, and `docs/comparison.md` shows them, also the bad ones | #76 to #80 |
 | 2.2 | Build options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` to leave out one renderer | M | CI builds and tests each combination | #67 |
-| 2.3 | Font options: Inter with Latin only (318 KB, not 880 KB), full Inter, or no font. The system font comes with 4.8. | M | Image tests pass for the two options with Inter. With no font, an app that adds its own font works. | #68 |
+| 2.3 | Font options: Inter with Latin only (243 KB, not 880 KB), full Inter, or no font. The system font comes with 4.8. | M | Image tests pass for the two options with Inter. With no font, an app that adds its own font works. | #68 |
 | 2.4 | Replace the 288 KB static image table with memory that grows | S | The table is not in `.bss`, and a steady frame allocates nothing | #69 |
 | 2.5 | Complete (#55): a theme change with only new colors draws the window again and does not measure the text. [size-baseline.md](research/size-baseline.md#why-a-theme-change-is-slow) has the cause. | M | 50 ms or less for 1,729 widgets | #55 |
 | 2.6 | Faster start: load Vulkan pipelines and fallback fonts only when the app needs them, and keep a pipeline cache | M | The time until the first image is not more than that of plain LVGL plus 10 percent | #71 to #75 |

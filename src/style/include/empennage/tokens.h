@@ -356,7 +356,7 @@ typedef struct emp_shadow_tokens {
     emp_shadow_values_t xs2, xs, sm, md, lg, xl, xl2;
 } emp_shadow_tokens_t;
 
-/* Family names. "Inter" is always available. For other names, see font.h. */
+/* Family names. "Inter" is always available, except with the CMake option EMP_FONT=none. For other names, see font.h. */
 typedef struct emp_font_tokens {
     char sans[EMP_FONT_FAMILY_MAX];
     char serif[EMP_FONT_FAMILY_MAX];

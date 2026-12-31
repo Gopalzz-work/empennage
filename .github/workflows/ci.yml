@@ -366,6 +366,14 @@ jobs:
             app: hello
             size: windows-msvc-software
             options: -D EMP_RENDERER_VULKAN=OFF
+          # The smallest program. The spec of version 1.1 has its limit.
+          - os: windows-2022
+            compiler: msvc
+            example: fetch_content
+            variant: -software-no-font
+            app: hello
+            size: windows-msvc-software-no-font
+            options: -D EMP_RENDERER_VULKAN=OFF -D EMP_FONT=none
           - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
           - { os: windows-2022, compiler: msvc, example: app_with_test, app: app_with_test, tests: 1 }
           - { os: windows-2022, compiler: msvc, example: starter, app: starter, tests: 1, copy: ../starter, config: Debug }
@@ -377,6 +385,13 @@ jobs:
             app: hello
             size: linux-gcc-software
             options: -D EMP_RENDERER_VULKAN=OFF
+          - os: ubuntu-24.04
+            compiler: gcc
+            example: fetch_content
+            variant: -software-no-font
+            app: hello
+            size: linux-gcc-software-no-font
+            options: -D EMP_RENDERER_VULKAN=OFF -D EMP_FONT=none
           - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
           - { os: ubuntu-24.04, compiler: gcc, example: app_with_test, app: app_with_test, tests: 1 }
           - { os: ubuntu-24.04, compiler: gcc, example: starter, app: starter, tests: 1, copy: ../starter, config: Debug }

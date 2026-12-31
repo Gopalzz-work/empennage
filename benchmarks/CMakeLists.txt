@@ -5,6 +5,11 @@ if(NOT EMP_RENDERER_VULKAN OR NOT EMP_RENDERER_SOFTWARE)
   return()
 endif()
 
+if(EMP_FONT STREQUAL "none")
+  message(STATUS "The benchmark needs Inter, thus this build does not have it.")
+  return()
+endif()
+
 if(WIN32)
   set(computer computer_win32.c)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
