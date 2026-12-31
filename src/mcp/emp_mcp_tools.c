@@ -11,8 +11,11 @@
 
 static const emp_mcp_tool_t tools[] = {
     {"get_widget_tree",
-     "Lists the widgets of all windows: the number, the parent, the type, the text, the box in logical pixels, the states "
-     "and the names of the styles. Other tools need the number of a widget.",
+     "Lists the widgets of all windows: the number, the parent, the type, the text, the value, the box in logical pixels, "
+     "the states and the names of the styles. The value is true or false for a checkbox or a switch, the number of a slider, "
+     "the content of a text_input, or the index of the selected item of a select or tabs, with its text in \"item\". A table "
+     "has \"rows\" and \"selected_row\". The first index is 0, and null is no selection. Other tools need the number of a "
+     "widget.",
      true,
      {{"widget", EMP_MCP_WIDGET, false, "Lists only this widget and the widgets in it."}}},
     {"get_selected_widget",
