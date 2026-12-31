@@ -18,6 +18,17 @@ static uint64_t count_calls(void)
     return calls;
 }
 
+/* The library measures the parts of the start. All times come from one clock, thus their order is known. */
+static void check_start_times(const vulkan_timer_t *timer, uint64_t before)
+{
+    const uint64_t after = SDL_GetTicksNS();
+    emp_check(timer->first_call > before, "the library knows the first call");
+    emp_check(timer->device_made > timer->first_call && timer->device_made < after, "the device comes after it");
+    emp_check(timer->pipeline_time > 0U && timer->pipeline_time < after - timer->device_made,
+              "the pipelines are a part of the time after the device");
+    emp_check(timer->first_present == 0U, "a windowless app gives no image to a window");
+}
+
 static vulkan_timer_t *load_timer(void)
 {
     const char *path = getenv("BENCHMARK_TEST_VULKAN_TIMER");
@@ -37,6 +48,8 @@ int main(void)
     }
     timer->collect(); /* It has no effect before the start. */
     timer->clock = count_calls;
+    timer->wall_clock = SDL_GetTicksNS;
+    const uint64_t before = SDL_GetTicksNS();
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 320, .height = 240}) == EMP_OK, "the test app starts");
     lv_obj_t *box = lv_obj_create(emp_test_screen());
     for (uint32_t i = 0; i < FRAMES; i++) {
@@ -46,6 +59,7 @@ int main(void)
     }
     timer->collect();
     emp_check(timer->call_time > 0U, "the library measures the calls");
+    check_start_times(timer, before); /* The frames used each pipeline that they need. */
     if (timer->has_gpu_time) {
         uint32_t measured = 0;
         for (uint32_t i = 0; i < FRAMES; i++) {
