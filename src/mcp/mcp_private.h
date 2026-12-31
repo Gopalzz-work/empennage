@@ -50,6 +50,34 @@ lv_obj_t *emp_mcp_widget_of(uint32_t number);
 /* Calculates the layout of the widget. Returns NULL if a callback of the app deleted it. */
 lv_obj_t *emp_mcp_lay_out(uint32_t number);
 
+/* --- emp_mcp_value.c: the values of components --- */
+
+typedef enum emp_mcp_value_kind {
+    EMP_MCP_VALUE_NONE, /* The widget is not a component, or the component has no value, for example a button. */
+    EMP_MCP_VALUE_BOOL,   /* a checkbox or a switch: is_on */
+    EMP_MCP_VALUE_NUMBER, /* a slider: number */
+    EMP_MCP_VALUE_TEXT,   /* a text input: text, is_read_only and has_error */
+    EMP_MCP_VALUE_ITEM,   /* a select or tabs: selected is the index of the item, and text is its text */
+    EMP_MCP_VALUE_TABLE   /* a table: selected is the row, and row_count */
+} emp_mcp_value_kind_t;
+
+typedef struct emp_mcp_value {
+    emp_mcp_value_kind_t kind;
+    bool is_on;
+    bool is_read_only;
+    bool has_error;
+    double number;
+    const char *text; /* not a copy: it is valid until the component changes */
+    uint32_t selected; /* EMP_NO_INDEX: none */
+    uint32_t row_count;
+} emp_mcp_value_t;
+
+/* Returns the value that a component has now. The fields that the kind does not name are 0. */
+emp_mcp_value_t emp_mcp_value_of(const lv_obj_t *widget);
+
+/* Writes the keys of the value into the open object. A value of the kind EMP_MCP_VALUE_NONE writes nothing. */
+void emp_mcp_write_value(emp_json_writer_t *json, const emp_mcp_value_t *value);
+
 /* --- emp_mcp_preview.c: the changes that the agent made --- */
 
 /* A widget with this number does not exist any more. */

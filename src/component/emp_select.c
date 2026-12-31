@@ -2,6 +2,7 @@
 
 #include "select_private.h"
 
+#include <emp_internal/component_value.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 
@@ -356,4 +357,12 @@ uint32_t emp_select_selected(const lv_obj_t *select)
 {
     const emp_select_t *data = emp_component_data(select, &select_type);
     return data != NULL ? data->selected : EMP_NO_INDEX;
+}
+
+/* --- For the MCP server --- */
+
+const char *emp_select_selected_text(const lv_obj_t *select)
+{
+    const emp_select_t *data = emp_component_data(select, &select_type);
+    return data != NULL && data->selected != EMP_NO_INDEX ? data->items[data->selected] : "";
 }

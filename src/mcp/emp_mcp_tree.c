@@ -38,7 +38,7 @@ static void write_length(emp_json_writer_t *json, const char *key, int32_t displ
     emp_json_write_number(json, (double)((float)display_pixels / scale));
 }
 
-static void write_states(emp_json_writer_t *json, const lv_obj_t *widget)
+static void write_states(emp_json_writer_t *json, const lv_obj_t *widget, const emp_mcp_value_t *value)
 {
     static const struct {
         lv_state_t state;
@@ -54,6 +54,12 @@ static void write_states(emp_json_writer_t *json, const lv_obj_t *widget)
         if ((states & (unsigned int)names[i].state) != 0U) {
             emp_json_write_text(json, names[i].name);
         }
+    }
+    if (value->is_read_only) {
+        emp_json_write_text(json, "read_only");
+    }
+    if (value->has_error) {
+        emp_json_write_text(json, "error");
     }
     emp_json_write_array_end(json);
 }
@@ -99,6 +105,7 @@ static void write_widget(emp_json_writer_t *json, lv_obj_t *widget)
     const float scale = emp_display_scale(lv_obj_get_display(widget));
     const uint32_t number = emp_mcp_number_of(widget);
     lv_obj_t *parent = lv_obj_get_parent(widget);
+    const emp_mcp_value_t value = emp_mcp_value_of(widget);
     lv_area_t box;
     lv_obj_get_coords(widget, &box);
     emp_json_write_object(json);
@@ -111,11 +118,12 @@ static void write_widget(emp_json_writer_t *json, lv_obj_t *widget)
     emp_json_write_key(json, "type");
     emp_json_write_text(json, emp_inspector_class_name(widget));
     write_texts(json, widget);
+    emp_mcp_write_value(json, &value);
     write_length(json, "x", box.x1, scale);
     write_length(json, "y", box.y1, scale);
     write_length(json, "width", lv_area_get_width(&box), scale);
     write_length(json, "height", lv_area_get_height(&box), scale);
-    write_states(json, widget);
+    write_states(json, widget, &value);
     write_styles(json, widget);
     if (lv_obj_is_hidden(widget)) {
         emp_json_write_key(json, "hidden");
