@@ -2,17 +2,46 @@
 
 Empennage draws text with FreeType. The font family Inter 4.1 is a part of the library, and an app can add its own font files. `empennage/font.h` is the public interface.
 
+## Select the font in the library
+
+The CMake option `EMP_FONT` selects the font. Set it before you add Empennage:
+
+```cmake
+set(EMP_FONT latin)
+```
+
+| Value | Font | Size |
+| --- | --- | --- |
+| `full` | Inter with all of its 2,852 characters: Latin, Greek, Cyrillic and many symbols. This is the default. | 880 KB |
+| `latin` | Inter with 1,133 characters: Latin letters, also those of Vietnamese, punctuation, currencies, arrows and the characters of the components. | 243 KB |
+| `none` | No font. The app must add one. | 0 |
+
+- `latin` and `full` give the same pixels for the characters that both have. The test `text_latin` proves it.
+- If a user can type text, for example a name, use `full` or add a fallback font. With `latin`, a Greek or Cyrillic letter is a rectangle with the word "MISSING".
+- `docs/build.md` has the size of a program with each value.
+
+### An app without Inter
+
+With `none`, call `emp_font_add` after `emp_start` and before the first `emp_window_open`:
+
+- **The first font of the app replaces Inter.** The default theme and each unknown family use its family, and it also supplies the characters that the other fonts do not have. The app does not have to change the theme.
+- **Characters of the components:** a checkbox and a select show U+2713 (a check mark), and a select shows U+2304 (an arrow that points down). If your font does not have them, add a fallback font that has them.
+- **A missing character** has the first glyph of the first font. In most fonts, this is an empty rectangle.
+- **Without a font,** the log has one error at the first text. It names `EMP_FONT` and `emp_font_add`. The text then has the font of LVGL, which has one size and only ASCII characters.
+
 ## The license of Inter
 
-The code of Empennage has the MIT license, but Inter has the SIL Open Font License 1.1. Each app that contains Empennage also contains Inter. Thus an app must obey these rules:
+The code of Empennage has the MIT license, but Inter has the SIL Open Font License 1.1. With `EMP_FONT` set to `full` or `latin`, each app that contains Empennage also contains Inter. Thus an app must obey these rules:
 
 - **Give the license to the user.** Each copy of the app must contain the copyright notice and the license text. Copy `src/text/inter/LICENSE.txt` into the folder of the app, or show the text in the app, for example in an "About" window.
 - **Do not sell the font alone.** You can sell an app that contains it.
 - **If you change the font file,** the new file must keep the same license.
 
+With `EMP_FONT` set to `none`, the app does not contain Inter, and the license text of Inter is not necessary. The license of your own font applies.
+
 The license applies only to the font. It does not change the license of your app or of your documents.
 
-Each app also contains the default font of LVGL, which has parts of Montserrat and Font Awesome 5. Both have the same license as Inter. [THIRD_PARTY.md](../THIRD_PARTY.md) has the links to their license texts.
+With each value, an app also contains the default font of LVGL, which has parts of Montserrat and Font Awesome 5. Both have the same license as Inter. [THIRD_PARTY.md](../THIRD_PARTY.md) has the links to their license texts.
 
 FreeType has its own license. It asks you to name the FreeType project in the documentation of your app.
 
@@ -28,7 +57,7 @@ if (emp_font_add(&font) != EMP_OK) {
 
 - The file is a TrueType or OpenType file (`.ttf`, `.otf`), or the first font of a collection (`.ttc`). It must have outlines and a table of Unicode characters. Compressed files (`.woff`, `.woff2`) are not supported.
 - **Weights:** add one variable font, or one file for each weight with the same family name. If a weight does not exist, the text uses the closest one. The order is that of CSS. Empennage does not make a font bold itself. Of two files with the same weight, the app gets the last one.
-- **Fallback:** a font with `.fallback = true` also supplies the characters that a different family does not have. The order is: the family of the text, the fallback fonts in the order of `emp_font_add`, Inter, and the default font of LVGL, which has the `LV_SYMBOL` characters. If no font has a character, the text shows a rectangle with the word "MISSING".
+- **Fallback:** a font with `.fallback = true` also supplies the characters that a different family does not have. The order is: the family of the text, the fallback fonts in the order of `emp_font_add`, Inter (or the font that replaces it), and the default font of LVGL, which has the `LV_SYMBOL` characters. If no font has a character, the text shows a rectangle with the word "MISSING".
 - **Open at the first use:** the face of a fallback font opens when a text has a character that the fonts before it do not have. LVGL measures a text before it draws it, thus the first frame has the correct letters. An app with only Latin text in Inter opens no fallback font. An `LV_SYMBOL` character or a character that no font has opens all of them, because Empennage must look in each one. The test `text_open_faces` proves it.
 - **Damaged files:** `emp_font_add` reads and checks the file at once, also for a fallback font. It compares the checksum of each table in the file, because FreeType accepts a font with damaged outlines. The one exception is the table `head`, because some good fonts have a wrong checksum there. A test with 796 fonts of Windows found no other difference.
 - **Memory:** Empennage reads a file into memory one time and keeps it until `emp_stop`.
@@ -115,9 +144,21 @@ Inter supplies a variable font and static fonts with one weight for each file. E
 
 ### How the font gets into the library
 
-`src/text/inter/InterVariable.ttf` is the file of the release Inter 4.1. A CMake script writes its bytes into a C array during the build. A build thus needs no font tool and no download.
+`src/text/inter/InterVariable.ttf` is the file of the release Inter 4.1. `InterLatin.ttf` is the smaller file for `latin`. A CMake script writes the bytes of one of them into a C array during the build. A build thus needs no font tool and no download.
 
-To update Inter, replace the two files in `src/text/inter`, then update the golden images.
+To make `InterLatin.ttf` again, for example with more characters, change the list in `make_latin_font.py` and run these commands. They need Python:
+
+```sh
+python -m pip install fonttools==4.69.1
+python src/text/inter/make_latin_font.py
+```
+
+- The same version of fonttools gives the same bytes.
+- The script removes the characters that are not in its list, the features that Empennage does not use, and the axis for the optical size.
+- Do not remove the raised and lowered letters. The auto-hinter of FreeType measures them, and characters such as U+00B2 then get different pixels.
+- The new file keeps the copyright notice and the license of Inter, as the license demands.
+
+To update Inter, replace `InterVariable.ttf` and `LICENSE.txt` in `src/text/inter`, and make `InterLatin.ttf` again. Then update the golden images.
 
 ### Sharp text
 

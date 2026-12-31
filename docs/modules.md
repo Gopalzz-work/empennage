@@ -33,7 +33,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
-3. text: FreeType and the Inter font.
+3. text: FreeType and the Inter font. With the CMake option `EMP_FONT=none`, `emp_no_font.c` replaces the font, and the app adds one after `emp_start`.
 4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module. A build can leave out one of the two drivers, and its pointer in `emp_start.c` is then `NULL`.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.

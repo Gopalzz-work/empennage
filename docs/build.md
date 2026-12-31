@@ -82,6 +82,7 @@ cmake -P tools/api-guide/update.cmake
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
 | `EMP_BUILD_TESTKIT` | Build only the testkit, for the tests of an app. The default is off, and `EMP_BUILD_TESTS` turns it on. See `docs/testing-apps.md`. |
 | `EMP_RENDERER_VULKAN`, `EMP_RENDERER_SOFTWARE` | Build the Vulkan renderer and the software renderer. The default of both is on, also in an app. See "Build with one renderer". |
+| `EMP_FONT` | The font in the library: `full` (the default), `latin` or `none`. See "Select the font". |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off, but a build without the software renderer always has it. `docs/testing.md` describes what the computer needs. |
 | `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
@@ -115,9 +116,21 @@ The size of the program of `examples/fetch_content` in a release build, in MB (1
 
 `docs/testing.md` describes the tests of these builds.
 
+### Select the font
+
+`EMP_FONT` selects the font in the library. `docs/fonts.md` describes the three values and what an app without Inter must do. The size of the same program with the software renderer only, in MB:
+
+| `EMP_FONT` | Windows, MSVC 19.52 | Linux, GCC 13.3 |
+| --- | --- | --- |
+| `full` | 2.57 | 3.23 |
+| `latin` | 1.93 | 2.59 |
+| `none` | 1.69 | 2.35 |
+
+`none` needs `EMP_BUILD_TESTS=OFF`, and it has no benchmark.
+
 ## The size of a program
 
-CI builds `examples/fetch_content` two times, with both renderers and with the software renderer only, and compares each size with `tools/size/limits.cmake`. To do the same on Windows:
+CI builds `examples/fetch_content` three times, with both renderers, with the software renderer only, and with the software renderer only and no font. It compares each size with `tools/size/limits.cmake`. To do the same on Windows:
 
 ```sh
 cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
@@ -125,7 +138,7 @@ cmake --build build/hello --config Release
 cmake -D NAME=windows-msvc -D PROGRAM=build/hello/Release/hello.exe -P tools/size/check.cmake
 ```
 
-- For the software renderer only, add `-D EMP_RENDERER_VULKAN=OFF` to the first command and use `NAME=windows-msvc-software`.
+- For the software renderer only, add `-D EMP_RENDERER_VULKAN=OFF` to the first command and use `NAME=windows-msvc-software`. To leave out the font too, also add `-D EMP_FONT=none` and use `NAME=windows-msvc-software-no-font`. The limit of this program on Windows is 1.8 MB, as the spec of version 1.1 says.
 - If the program is too large, find the cause first. With MSVC, add `-D CMAKE_EXE_LINKER_FLAGS_RELEASE=/MAP` to the first command. The file `hello.map` then names each function.
 - Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that makes the program smaller.
 - ADR-0007 names the parts of the dependencies that Empennage removes.

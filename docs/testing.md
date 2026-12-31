@@ -74,6 +74,15 @@ cmake --preset linux-gcc-debug -B build/vulkan-only -D EMP_RENDERER_SOFTWARE=OFF
 - **Vulkan only:** the testkit selects the software renderer if nobody selects one, and `emp_test_start` then returns `EMP_ERROR_NOT_SUPPORTED`. Thus the test list sets `EMP_TEST_RENDERER=vulkan` for each test. The tests of an app with such a build need the same variable. `EMP_TEST_VULKAN` is on, and the computer needs what "Renderers" describes. CTest shows a test with `NEEDS_SOFTWARE` as disabled.
 - `start_config` tests the result of `emp_start` in each build. `no_renderer` proves that CMake stops if both options are off. `draw_canvas_without_software` exists only in a build with Vulkan only.
 
+### Tests of the font options
+
+One build tests all three values of `EMP_FONT`. The program of a test can contain its own font data, and the linker then does not use the data of the library.
+
+- `text_latin` compares each character of `InterLatin.ttf` with full Inter. `text_latin_kerning` and the other tests with this start use `InterLatin.ttf` and the golden images of full Inter.
+- `text_no_font` tests a library without a font: an app that adds its own font, and an app without one.
+- `wrong_font` proves that CMake stops at a wrong value.
+- A build with `EMP_FONT=latin` passes all tests. A build with `none` cannot have the tests, because their golden images show Inter.
+
 ### Tests of errors and a driver reset
 
 | Test | What it proves |
