@@ -15,7 +15,8 @@ extern "C" {
  * the Model Context Protocol (MCP). docs/mcp.md describes the setup and the tools.
  *
  * name is the name of the app that the agent sees, with 1 to 63 bytes of UTF-8 text. The library copies it.
- * A tool runs on the UI thread, as a message of emp_post. An idle app uses no CPU time for the server.
+ * A tool runs on the UI thread, as a message of emp_post. A tool that waits does not block this thread: a timer runs it again.
+ * An idle app uses no CPU time for the server.
  * The agent cannot click or type. emp_mcp_start_with can allow it.
  * If a call returns an error, the log contains the reason, and the app can continue without the server.
  * Returns EMP_ERROR_ALREADY_STARTED if the server runs, and EMP_ERROR_NOT_STARTED while emp_stop runs. */

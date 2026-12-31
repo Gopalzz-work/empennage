@@ -188,7 +188,7 @@ ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wro
 | `platform_event_loop` | A message of a different thread wakes the event loop. See the table above. |
 | `devtools_theme_watch` | The watch of a theme file refuses a different thread. |
 | `platform_local_socket` | Two threads exchange lines of up to 3 MB. A cancel ends the wait of a different thread and each later wait. |
-| `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs, also if a click of the agent starts the stop. |
+| `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs, also if a click of the agent starts the stop. It does the same while the tool `wait_for` waits. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |

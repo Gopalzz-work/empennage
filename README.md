@@ -11,6 +11,10 @@ An app can use the functions of LVGL and Empennage together.
 
 ![A page of the gallery app with an open dialog](examples/gallery/tests/golden/software/dialog_open_light.png)
 
+## Start here
+
+Copy the folder [examples/starter](examples/starter) out of this repo. It is a small app with a form, a test and a golden image, and CMake downloads Empennage. The first lines of its `CMakeLists.txt` have the commands. For a coding agent, it has `AGENTS.md` with the rules and `.mcp.json` for the running app.
+
 ## A window with a styled button
 
 <!-- code: part of examples/fetch_content/main.c -->
@@ -92,7 +96,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 
 **With a copy of the source code**, for example a git submodule: use `add_subdirectory`. CMake downloads the dependencies.
 
-[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing-apps.md](docs/testing-apps.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
+[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are the smallest full projects for the two ways. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing-apps.md](docs/testing-apps.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
 
 ## Platforms
 

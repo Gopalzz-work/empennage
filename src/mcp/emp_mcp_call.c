@@ -25,7 +25,7 @@ static const handler_t handlers[] = {
     {"describe_widget", emp_mcp_describe_widget}, {"get_theme", emp_mcp_get_theme},
     {"get_screenshot", emp_mcp_get_screenshot},   {"set_style", emp_mcp_set_style},
     {"create_widget", emp_mcp_create_widget},     {"remove_preview", emp_mcp_remove_preview},
-    {"get_log", emp_mcp_get_log},
+    {"wait_for", emp_mcp_wait_for},               {"get_log", emp_mcp_get_log},
     {"click", emp_mcp_click},                     {"press_key", emp_mcp_press_key},
     {"type_text", emp_mcp_type_text},             {"scroll", emp_mcp_scroll},
 };
@@ -160,12 +160,16 @@ static bool check_arguments(emp_mcp_call_t *call, const emp_mcp_tool_t *tool)
 
 void emp_mcp_run(const char *tool, const char *arguments, size_t length, emp_mcp_answer_t *answer)
 {
-    *answer = (emp_mcp_answer_t){.json = emp_json_writer_open(ANSWER_MAX)};
+    const bool is_first = !answer->is_waiting; /* An answer that waits has no memory. */
+    *answer = (emp_mcp_answer_t){.json = emp_json_writer_open(ANSWER_MAX), .must_end = answer->must_end, .start = answer->start};
     emp_mcp_call_t call = {.arguments = arguments, .length = length, .answer = answer};
     const emp_result_t result = emp_check_ui_call();
     if (result != EMP_OK) {
         (void)emp_mcp_fail(&call, "%s", emp_result_text(result));
         return;
+    }
+    if (is_first) {
+        answer->start = lv_tick_get();
     }
     const emp_mcp_tool_t *found = emp_mcp_find_tool(tool);
     if (found == NULL) {
