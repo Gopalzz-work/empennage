@@ -4,6 +4,8 @@
  *   empennage_memory vulkan      Empennage with the Vulkan renderer
  *   empennage_memory software    Empennage with the software renderer
  *
+ * With --limit <MB>, "vulkan" and "software" return the exit code 2 if the last step uses more memory.
+ *
  * One process can measure only one of them, because a driver does not release all of its memory. */
 
 #include "computer.h"
@@ -18,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <vulkan/vulkan_core.h>
+
+enum { EXIT_ABOVE_LIMIT = 2 };
 
 static uint64_t last_memory;
 
@@ -153,18 +157,48 @@ static int measure_empennage(emp_renderer_t renderer)
     return EXIT_SUCCESS;
 }
 
+/* --- Limit --- */
+
+/* Reads a limit in MB. Returns 0 if the text is not a number from 1 to 1000000. */
+static uint64_t read_limit(const char *text)
+{
+    static const long maximum = 1000000;
+    char *end = NULL;
+    const long number = strtol(text, &end, 10); /* A number that is too large gives LONG_MAX. */
+    return end != text && *end == '\0' && number >= 1 && number <= maximum ? (uint64_t)number : 0U;
+}
+
+/* Compares the memory of the last step. A limit of 0 is no limit. */
+static int check_limit(uint64_t limit)
+{
+    static const uint64_t mebibyte = 1024U * 1024U;
+    if (limit == 0U) {
+        return EXIT_SUCCESS;
+    }
+    if (last_memory == 0U) {
+        (void)fprintf(stderr, "The system gives no value for the private memory, thus the limit has no effect.\n");
+        return EXIT_FAILURE;
+    }
+    const bool above = last_memory > limit * mebibyte;
+    (void)fprintf(above ? stderr : stdout, "\nThe private memory of %.2f MB is %s the limit of %llu MB.\n",
+                  (double)last_memory / (double)mebibyte, above ? "above" : "not above", (unsigned long long)limit);
+    return above ? EXIT_ABOVE_LIMIT : EXIT_SUCCESS;
+}
+
 int main(int count, char **arguments)
 {
-    const char *mode = count == 2 ? arguments[1] : "";
-    if (strcmp(mode, "driver") == 0) {
+    const char *mode = count == 2 || count == 4 ? arguments[1] : "";
+    const bool has_limit = count == 4;
+    const uint64_t limit = has_limit && strcmp(arguments[2], "--limit") == 0 ? read_limit(arguments[3]) : 0U;
+    const bool valid = !has_limit || limit > 0U;
+    if (!has_limit && strcmp(mode, "driver") == 0) {
         return measure_driver();
     }
-    if (strcmp(mode, "vulkan") == 0) {
-        return measure_empennage(EMP_RENDERER_VULKAN);
+    const bool vulkan = strcmp(mode, "vulkan") == 0;
+    if (valid && (vulkan || strcmp(mode, "software") == 0)) {
+        const int result = measure_empennage(vulkan ? EMP_RENDERER_VULKAN : EMP_RENDERER_SOFTWARE);
+        return result == EXIT_SUCCESS ? check_limit(limit) : result;
     }
-    if (strcmp(mode, "software") == 0) {
-        return measure_empennage(EMP_RENDERER_SOFTWARE);
-    }
-    (void)fprintf(stderr, "Usage: empennage_memory driver | vulkan | software\n");
+    (void)fprintf(stderr, "Usage: empennage_memory driver | vulkan [--limit <MB>] | software [--limit <MB>]\n");
     return EXIT_FAILURE;
 }

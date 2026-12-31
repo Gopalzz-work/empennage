@@ -126,9 +126,22 @@ Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 
 - Before this measurement, the first block of each memory type had 64 MB, and the same window used 196 MB. Now the first block has 16 MB, and each next one has twice the size, up to 64 MB. With a first block of 4 MB, the window used 84 MB, but a steady frame on a slow GPU sometimes reserved a new block.
 - For a small app, `EMP_RENDERER_SOFTWARE` uses one tenth of the memory.
 
+### The limit in CI
+
+With `--limit <MB>`, the modes `vulkan` and `software` compare the memory of the step "First images with a button" with a limit. Above it, the exit code is 2. CI does this in two release jobs with the software renderer:
+
+| System | Result in CI on 2026-12-30 | Limit in CI |
+| --- | --- | --- |
+| Windows | 8.0 MB | 9 MB |
+| Linux with X11 | 7.4 MB | 9 MB |
+
+- The limits are in `.github/workflows/ci.yml`. If a value is above its limit, find the cause first. Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that uses less memory.
+- On Linux, the value does not include shared memory, for example the image that SDL3 shares with the X server.
+- CI does not measure Wayland. #66 adds it.
+
 ## CI
 
-CI builds the program and runs its tests, but it does not measure. A computer of CI has no GPU, and `EMP_RENDERER_VULKAN` refuses a Vulkan driver that draws with the CPU. The tests have the label `benchmark`:
+CI builds the program and runs its tests, but it does not measure the time. A computer of CI has no GPU, and `EMP_RENDERER_VULKAN` refuses a Vulkan driver that draws with the CPU. The tests have the label `benchmark`:
 
 | Test | What it proves |
 | --- | --- |
@@ -136,4 +149,5 @@ CI builds the program and runs its tests, but it does not measure. A computer of
 | `benchmark_cases` | Each case draws its frames and gives all values. |
 | `benchmark_results` | The median, the noise, the limit and the result file are correct. |
 | `benchmark_vulkan_timer_vulkan` | The Vulkan library measures each frame, and the validation layers report no error. |
+| `benchmark_memory_limit` | `empennage_memory` returns an error above its limit, and refuses a wrong limit. |
 | `benchmark_program` | The program starts. |

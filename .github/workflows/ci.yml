@@ -72,8 +72,16 @@ jobs:
             preset: windows-msvc-debug
             ninja: true
             options: -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
-          - { os: windows-2022, configure: windows-msvc, preset: windows-msvc-release }
-          - { os: ubuntu-24.04, configure: linux-gcc-release, preset: linux-gcc-release }
+          - os: windows-2022
+            configure: windows-msvc
+            preset: windows-msvc-release
+            memory: 9
+            memory-program: build/windows-msvc/benchmarks/Release/empennage_memory
+          - os: ubuntu-24.04
+            configure: linux-gcc-release
+            preset: linux-gcc-release
+            memory: 9
+            memory-program: build/linux-gcc-release/benchmarks/empennage_memory
           # The processor of the Raspberry Pi 4 and 5 has the same architecture.
           - { name: linux-arm64-gcc-release, os: ubuntu-24.04-arm, configure: linux-gcc-release, preset: linux-gcc-release }
           - os: ubuntu-24.04
@@ -108,6 +116,11 @@ jobs:
       # it can then refuse the next one.
       - if: needs.plan.outputs.mode != 'none'
         run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }} ctest --preset ${{ matrix.preset }} ${{ matrix.tests }}
+      # docs/benchmark.md describes the limits, in MB.
+      - if: matrix.memory && needs.plan.outputs.mode != 'none'
+        name: Memory of a small window
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }} ${{ matrix.memory-program }} software --limit ${{ matrix.memory }}
       # docs/testing.md describes the images.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
