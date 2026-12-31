@@ -191,6 +191,7 @@ static bool add_navigation(gallery_t *gallery, lv_obj_t *body)
     }
     gallery->navigation = list;
     lv_obj_set_scrollable(list, true);
+    lv_obj_set_overflow_visible(list, false); /* The items that are not in the list are not visible. */
     lv_obj_set_clickable(list, true); /* The wheel and a finger also work between two items. */
     lv_obj_set_click_focusable(list, false);
     lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
@@ -246,6 +247,7 @@ static bool add_content(gallery_t *gallery, lv_obj_t *body)
     }
     gallery->content = content;
     lv_obj_set_scrollable(content, true);
+    lv_obj_set_overflow_visible(content, false); /* The part of the page that is outside is not visible. */
     lv_obj_set_clickable(content, true); /* The wheel and a finger find only a clickable widget. */
     lv_obj_set_click_focusable(content, false);
     lv_obj_set_scroll_dir(content, LV_DIR_VER);

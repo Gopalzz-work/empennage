@@ -19,6 +19,6 @@ if(TARGET empennage::mcp)
   target_compile_definitions(example_gallery PRIVATE GALLERY_MCP)
 endif()
 
-if(TARGET empennage::testkit)
+if(EMP_BUILD_TESTS)
   add_subdirectory(tests)
 endif()

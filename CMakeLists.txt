@@ -9,6 +9,7 @@ project(empennage VERSION ${version} LANGUAGES C)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS src/core/include/empennage/version.h)
 
 option(EMP_BUILD_TESTS "Build the tests" ${PROJECT_IS_TOP_LEVEL})
+option(EMP_BUILD_TESTKIT "Build the testkit, for the tests of an app. EMP_BUILD_TESTS also builds it" OFF)
 option(EMP_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_BENCHMARKS "Build the benchmark" ${PROJECT_IS_TOP_LEVEL})
 option(EMP_BUILD_DEVTOOLS "Build the devtools module" ${PROJECT_IS_TOP_LEVEL})
@@ -17,6 +18,10 @@ option(EMP_WARNINGS_AS_ERRORS "Stop the build at a warning in Empennage code" ${
 option(EMP_TEST_VULKAN "Also run the tests on the Vulkan renderer. It needs a Vulkan 1.3 driver and the validation layers" OFF)
 option(EMP_BUILD_FUZZERS "Build the fuzz tests. It needs Clang and EMP_SANITIZE" OFF)
 set(EMP_SANITIZE "" CACHE STRING "Sanitizers for GCC and Clang, for example address,undefined or thread")
+
+if(EMP_BUILD_TESTS)
+  set(EMP_BUILD_TESTKIT ON)
+endif()
 
 include(cmake/EmpCompiler.cmake)
 include(cmake/EmpDependencies.cmake)
@@ -53,7 +58,7 @@ if(EMP_BUILD_MCP)
   endif()
   list(APPEND emp_modules mcp)
 endif()
-if(EMP_BUILD_TESTS)
+if(EMP_BUILD_TESTKIT)
   list(APPEND emp_modules testkit)
 endif()
 

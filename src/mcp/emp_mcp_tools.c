@@ -45,7 +45,8 @@ static const emp_mcp_tool_t tools[] = {
      "Returns the number of the widget. The panels of tabs are widgets in the tabs: get_widget_tree lists them.",
      false,
      {{"type", EMP_MCP_TEXT, true,
-       "container, label, button, checkbox, switch, slider, select, tabs, text_input or table."},
+       "container, label, button, checkbox, switch, slider, select, tabs, text_input or table. In C, a container is "
+       "emp_box_create."},
       {"parent", EMP_MCP_WIDGET, true, "The number of the parent."},
       {"index", EMP_MCP_NUMBER, false, "The place among the children of the parent. 0 is the first one. Default: the last one."},
       {"text", EMP_MCP_TEXT, false, "The text of the widget. For a text_input, its content."},
