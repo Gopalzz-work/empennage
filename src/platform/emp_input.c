@@ -144,15 +144,13 @@ static void cancel_touch(emp_pointer_t *pointer, uint64_t finger)
 
 /* --- Mouse wheel --- */
 
-/* Returns the widget that receives a click at the position of the mouse. */
-static lv_obj_t *widget_at_pointer(lv_display_t *display, const emp_pointer_t *pointer)
+lv_obj_t *emp_window_widget_at(const emp_window_t *window, lv_point_t position)
 {
     lv_obj_t *const layers[] = {
-        lv_display_get_layer_sys(display),
-        lv_display_get_layer_top(display),
-        lv_display_get_screen_active(display),
+        lv_display_get_layer_sys(window->display),
+        lv_display_get_layer_top(window->display),
+        lv_display_get_screen_active(window->display),
     };
-    lv_point_t position = pointer->position;
     for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++) {
         lv_obj_t *widget = layers[i] != NULL ? lv_indev_search_obj(layers[i], &position) : NULL;
         if (widget != NULL) {
@@ -176,9 +174,9 @@ static bool can_scroll(lv_obj_t *widget, int32_t x, int32_t y)
 }
 
 /* Scrolls the first widget below the mouse that can move in this direction. If a list is at its end, its parent moves. */
-static void scroll(lv_display_t *display, const emp_pointer_t *pointer, int32_t x, int32_t y)
+static void scroll(const emp_window_t *window, int32_t x, int32_t y)
 {
-    lv_obj_t *widget = widget_at_pointer(display, pointer);
+    lv_obj_t *widget = emp_window_widget_at(window, window->pointer.position);
     if (widget != NULL) {
         lv_obj_update_layout(widget);
     }
@@ -209,10 +207,10 @@ static void turn_wheel(emp_window_t *window, const emp_input_t *input)
     const int32_t x = -wheel_pixels(input->x, scale, &pointer->wheel_rest_x);
     const int32_t y = wheel_pixels(input->y, scale, &pointer->wheel_rest_y);
     if (y != 0) {
-        scroll(window->display, pointer, 0, y);
+        scroll(window, 0, y);
     }
     if (x != 0 && !window->closing) {
-        scroll(window->display, pointer, x, 0);
+        scroll(window, x, 0);
     }
 }
 
@@ -274,6 +272,13 @@ bool emp_input_set_key(emp_input_t *input, uint32_t key, uint32_t modifiers)
         }
     }
     return is_special_key(input->key);
+}
+
+/* --- State --- */
+
+bool emp_window_is_pressed(const emp_window_t *window)
+{
+    return window->pointer.pressed || window->pointer.has_finger || window->keyboard.enter_pressed;
 }
 
 /* --- Keyboard --- */

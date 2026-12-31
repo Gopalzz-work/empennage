@@ -4,6 +4,7 @@ emp_add_module(mcp
     emp_mcp_call.c
     emp_mcp_create.c
     emp_mcp_describe.c
+    emp_mcp_input.c
     emp_mcp_log.c
     emp_mcp_message.c
     emp_mcp_preview.c
