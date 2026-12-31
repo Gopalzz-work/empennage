@@ -12,7 +12,7 @@
 
 enum {
     FONTS_MAX = 1024,
-    REPLACEMENT_GLYPH = 0 /* The first glyph of Inter is a rectangle for a missing character. */
+    REPLACEMENT_GLYPH = 0 /* The first glyph of a font is a sign for a missing character. That of Inter is a rectangle. */
 };
 
 /* A file that a font uses. Its face opens when a text needs the file. */
@@ -29,14 +29,15 @@ typedef struct text_font {
     char family[EMP_FONT_FAMILY_MAX];
     uint32_t weight;
     int32_t size;
-    font_slot_t slots[FONT_FILES_MAX]; /* the family, then the fallback fonts, then Inter */
-    size_t slot_count;
-    font_face_t *inter; /* always open, because it has the replacement glyph */
+    font_slot_t slots[FONT_FILES_MAX]; /* the family, then the fallback fonts, then the base file */
+    size_t slot_count;  /* 0: the library has no font, and the app did not add one yet. */
+    font_face_t *base;  /* The face of the base file. It is always open, because it has the replacement glyph. */
 } text_font_t;
 
 static text_font_t *fonts[FONTS_MAX];
 static size_t font_count;
 static bool limit_reported;
+static bool missing_font_reported;
 
 emp_result_t emp_text_start(const emp_config_t *config)
 {
@@ -52,6 +53,7 @@ void emp_text_stop(void)
     }
     font_count = 0;
     limit_reported = false;
+    missing_font_reported = false;
     emp_glyphs_stop();
     emp_font_faces_stop();
 }
@@ -65,6 +67,15 @@ static void report_limit(void)
                 "The app uses more than %d fonts, or more than %d weights of font files. New text gets a similar font.",
                 FONTS_MAX, FONT_FACES_MAX);
         limit_reported = true;
+    }
+}
+
+static void report_missing_font(void)
+{
+    if (!missing_font_reported) {
+        emp_log(EMP_LOG_ERROR, "The app has text but no font, because the CMake option EMP_FONT is none. Call emp_font_add after "
+                               "emp_start and before the first window. Until then, the text has the small font of LVGL.");
+        missing_font_reported = true;
     }
 }
 
@@ -165,11 +176,15 @@ static bool get_glyph(const lv_font_t *lvgl_font, lv_font_glyph_dsc_t *result, u
         result->format = LV_FONT_GLYPH_FORMAT_A8;
         return true; /* All sizes are 0. */
     }
+    if (font->slot_count == 0U) {
+        report_missing_font();
+        return false; /* LVGL then asks the font of lvgl_font->fallback. */
+    }
     font_face_t *face = NULL;
     const glyph_t *glyph = find_glyph(font, letter, &face);
     const bool is_missing = glyph == NULL;
     if (is_missing) {
-        face = font->inter;
+        face = font->base;
         glyph = emp_glyph_get(face, font->size, REPLACEMENT_GLYPH);
         if (glyph == NULL) {
             return false;
@@ -286,15 +301,41 @@ static void set_metrics(text_font_t *font, FT_Face face)
     }
 }
 
-/* Selects the files of the font. It opens only the first file and Inter. After an error, the font keeps its old values.
+/* The library has no font, and the app did not add one yet. The text has the font of LVGL, thus it also has its line height. */
+static void set_lvgl_metrics(text_font_t *font)
+{
+    const lv_font_t *used = lv_font_get_default();
+    font->lvgl.base_line = used->base_line;
+    font->lvgl.line_height = used->line_height;
+    font->lvgl.underline_thickness = used->underline_thickness;
+    font->lvgl.underline_position = used->underline_position;
+}
+
+/* Returns the last file of a font. If the library has no font, the family of the first font of the app replaces Inter, and this
+ * family can have a file for each weight. */
+static size_t find_base_file(uint32_t weight)
+{
+    size_t file = BASE_FILE;
+    if (emp_inter_font.size == 0U) {
+        (void)emp_font_files_find(emp_font_files_get(BASE_FILE)->family, weight, &file); /* The family exists. */
+    }
+    return file;
+}
+
+/* Selects the files of the font. It opens only the first file and the base file. After an error, the font keeps its old values.
  * Returns EMP_ERROR_LIMIT_REACHED if there are too many faces. */
 static emp_result_t select_files(text_font_t *font)
 {
+    if (emp_font_files_count() == 0U) {
+        set_lvgl_metrics(font);
+        return EMP_OK;
+    }
     text_font_t selected = *font;
     selected.slot_count = 0;
+    const size_t base = find_base_file(font->weight);
     size_t file = 0;
     if (!emp_font_files_find(font->family, font->weight, &file)) {
-        file = INTER_FILE;
+        file = base;
     }
     add_slot(&selected, file);
     for (size_t i = 0; i < emp_font_files_count(); i++) {
@@ -303,13 +344,13 @@ static emp_result_t select_files(text_font_t *font)
             add_slot(&selected, file);
         }
     }
-    add_slot(&selected, INTER_FILE);
+    add_slot(&selected, base);
     const font_face_t *first = open_slot(&selected, &selected.slots[0]);
-    const emp_result_t result = emp_font_face_get(INTER_FILE, font->weight, &selected.inter);
+    const emp_result_t result = emp_font_face_get(base, font->weight, &selected.base);
     if (result != EMP_OK) {
         return result;
     }
-    set_metrics(&selected, first != NULL ? first->face : selected.inter->face);
+    set_metrics(&selected, first != NULL ? first->face : selected.base->face);
     *font = selected;
     return EMP_OK;
 }
@@ -358,15 +399,19 @@ static const text_font_t *find_similar_font(const char *family, uint32_t weight,
 static void warn_unknown_family(const char *family)
 {
     size_t file = 0;
-    if (emp_font_files_find(family, 400, &file)) {
-        return;
+    if (emp_font_files_count() == 0U || emp_font_files_find(family, 400, &file)) {
+        return; /* Without a font, report_missing_font writes an error when a text needs one. */
+    }
+    if (emp_inter_font.size == 0U && strcmp(family, INTER_FAMILY) == 0) {
+        return; /* The app did not select this name. It comes from the default theme. */
     }
     for (size_t i = 0; i < font_count; i++) {
         if (strcmp(fonts[i]->family, family) == 0) {
             return; /* The log has the message already. */
         }
     }
-    emp_log(EMP_LOG_WARNING, "No font has the family name %s. The text uses Inter.", family);
+    emp_log(EMP_LOG_WARNING, "No font has the family name %s. The text uses %s.", family,
+            emp_font_files_get(BASE_FILE)->family);
 }
 
 static emp_result_t add_font(const char *family, uint32_t weight, int32_t size)

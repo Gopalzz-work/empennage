@@ -65,9 +65,12 @@ emp_result_t emp_font_faces_start(void)
      * can be built without the filters. It then returns an error, and its other method needs no filter. */
     (void)FT_Library_SetLcdFilter(library, FT_LCD_FILTER_DEFAULT);
 
+    if (emp_inter_font.size == 0U) {
+        return EMP_OK; /* The first font of the app replaces Inter. */
+    }
     const font_file_t inter = {
-        .family = "Inter",
-        .content = {.data = emp_inter_font, .size = emp_inter_font_size},
+        .family = INTER_FAMILY,
+        .content = emp_inter_font,
     };
     const emp_result_t result = emp_font_files_add(&inter);
     if (result != EMP_OK) {
@@ -166,7 +169,7 @@ static bool is_usable(FT_Face face)
 
 emp_result_t emp_font_files_add(const font_file_t *file)
 {
-    if (file_count == FONT_FILES_MAX) {
+    if (file_count == (emp_inter_font.size > 0U ? FONT_FILES_MAX : EMP_FONT_FILES_MAX)) {
         return EMP_ERROR_LIMIT_REACHED;
     }
     FT_Face face = NULL;

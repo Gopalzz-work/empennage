@@ -1,4 +1,4 @@
-/* Fonts that an app adds. Empennage contains the family "Inter". */
+/* Fonts that an app adds. Empennage contains the family "Inter", if the CMake option EMP_FONT is not none. */
 
 #ifndef EMPENNAGE_FONT_H
 #define EMPENNAGE_FONT_H
