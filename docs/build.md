@@ -108,7 +108,7 @@ The size of the program of `examples/fetch_content` in a release build, in MB (1
 | Vulkan only | 2.48 | 2.94 |
 
 - With both options off, CMake stops with an error.
-- `EMP_RENDERER_AUTO` uses the renderer of the build. If the app selects the other one, `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the option. `docs/renderers.md` describes what a build with Vulkan only loses.
+- `EMP_RENDERER_AUTO` uses the renderer of the build. `examples/fetch_content` selects the software renderer, thus it does not start in a build with Vulkan only. If the app selects the other one, `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the option. `docs/renderers.md` describes what a build with Vulkan only loses.
 - Without the Vulkan renderer, CMake does not download the Vulkan headers.
 - Without the software renderer, Empennage sets `LV_USE_DRAW_SW` of LVGL to 0. If your app supplies its own LVGL, set this value in your `lv_conf.h`. If you do not set it, LVGL keeps its software renderer, and the program is larger.
 - The benchmark needs both renderers. A build with one renderer does not have it.

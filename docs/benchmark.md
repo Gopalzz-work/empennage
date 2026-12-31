@@ -153,7 +153,7 @@ Result on 2026-12-24 with an AMD Radeon PRO W6800 (driver 26.Q3), Windows build 
 
 - With Vulkan, the driver thus needs most of the memory. Other drivers can have very different values.
 - Before this measurement, the first block of each memory type had 64 MB, and the same window used 196 MB. Now the first block has 16 MB, and each next one has twice the size, up to 64 MB. With a first block of 4 MB, the window used 84 MB, but a steady frame on a slow GPU sometimes reserved a new block.
-- For a small app, `EMP_RENDERER_SOFTWARE` uses one tenth of the memory.
+- For a small app, `EMP_RENDERER_SOFTWARE` uses one tenth of the memory. `docs/renderers.md` has a table that helps to choose.
 
 ### The limit in CI
 
