@@ -4,7 +4,7 @@ Empennage is a UI framework for desktop apps in C11. It adds these parts to [LVG
 
 - **Styles** with the names and the scales of Tailwind CSS, as C structs. The compiler finds a wrong field name.
 - **Themes** that an app can change while it runs, with a light and a dark theme.
-- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table.
+- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table, and a box for the layout.
 - **A Vulkan renderer**, and the software renderer of LVGL for a computer without a usable GPU.
 
 An app can use the functions of LVGL and Empennage together.
@@ -89,7 +89,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 
 **With a copy of the source code**, for example a git submodule: use `add_subdirectory`. CMake downloads the dependencies.
 
-[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
+[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing.md](docs/testing.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
 
 ## Platforms
 

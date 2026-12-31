@@ -4,6 +4,7 @@
 PAGE(colors)
 PAGE(typography)
 PAGE(effects)
+PAGE(box)
 PAGE(button)
 PAGE(checkbox)
 PAGE(dialog)

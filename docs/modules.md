@@ -56,7 +56,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Drag of a window.** While the user moves a window or its edge on Windows, Windows runs its own event loop, and SDL3 does not return to `emp_platform_step`. SDL3 then sends `SDL_EVENT_WINDOW_EXPOSED` with `data1 == 1` from a timer, each 10 ms or more. The event watch `draw_live_size` handles the messages and the timers and draws the windows. It runs inside the window function of SDL3, thus it must not close a window or stop SDL3. It calls `emp_windows_leave_callbacks`, which leaves this work for the end of the step. If a callback closes a window, stops the app or calls `emp_quit`, `emp_sdl_end_drag` sends `WM_CANCELMODE`. The loop of Windows then ends, and the step continues.
 
-**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` or `EMP_BUILD_MCP` is on.
+**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTKIT` or `EMP_BUILD_MCP` is on.
 
 **Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
 

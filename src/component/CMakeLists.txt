@@ -1,6 +1,7 @@
 emp_add_module(component
   SOURCES
     emp_accessibility.c
+    emp_box.c
     emp_button.c
     emp_checkbox.c
     emp_component.c

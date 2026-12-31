@@ -60,12 +60,13 @@ cmake -P tools/shaders/compile.cmake
 
 | Option | Meaning |
 | --- | --- |
-| `EMP_BUILD_TESTS` | Build the testkit and the tests |
+| `EMP_BUILD_TESTS` | Build the testkit and the tests of Empennage |
 | `EMP_BUILD_EXAMPLES` | Build the examples |
 | `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
 | `EMP_BUILD_MCP` | Build the MCP server for coding agents and its program `empennage_mcp`. It needs `EMP_BUILD_DEVTOOLS`. See `docs/mcp.md`. |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
+| `EMP_BUILD_TESTKIT` | Build only the testkit, for the tests of an app. The default is off, and `EMP_BUILD_TESTS` turns it on. See `docs/testing.md`. |
 | `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
 | `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
@@ -122,13 +123,13 @@ set_target_properties(counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(counter PRIVATE empennage::empennage)
 ```
 
-The folders `examples/fetch_content` and `examples/subdirectory` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
+The folders `examples/fetch_content`, `examples/subdirectory` and `examples/app_with_test` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
 
 ```sh
 cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
 ```
 
-The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
+The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTKIT`. `examples/app_with_test` is an app with a test.
 
 ### Integer or float coordinates
 
@@ -232,7 +233,7 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. One job runs these tests on Wayland with `.github/run-wayland.sh`. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.
+`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. One job runs these tests on Wayland with `.github/run-wayland.sh`. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window. The job of `examples/app_with_test` also runs the test of the app, and `ctest` must list only this test.
 
 The first job, `Plan`, decides what must run. `.github/plan.sh` describes the rules:
 

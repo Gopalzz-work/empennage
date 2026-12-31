@@ -2,6 +2,7 @@
 
 #include "mcp_private.h"
 
+#include <empennage/box.h>
 #include <empennage/button.h>
 #include <empennage/checkbox.h>
 #include <empennage/component.h>
@@ -38,12 +39,7 @@ typedef struct options {
 static lv_obj_t *create_container(lv_obj_t *parent, const options_t *options)
 {
     (void)options;
-    lv_obj_t *container = lv_obj_create(parent);
-    if (container != NULL) {
-        lv_obj_remove_style_all(container);
-        lv_obj_set_scrollable(container, false);
-    }
-    return container;
+    return emp_box_create(parent, NULL);
 }
 
 static lv_obj_t *create_label(lv_obj_t *parent, const options_t *options)
