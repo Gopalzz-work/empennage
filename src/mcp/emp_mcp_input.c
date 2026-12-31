@@ -357,6 +357,7 @@ static uint32_t key_of(const char *name)
 static bool read_key(emp_mcp_call_t *call, emp_input_t *input)
 {
     char name[KEY_NAME_SIZE];
+    *input = (emp_input_t){.pressed = true};
     if (!emp_mcp_read_text(call, "key", name, sizeof(name))) {
         return false;
     }
@@ -372,7 +373,6 @@ static bool read_key(emp_mcp_call_t *call, emp_input_t *input)
                                   "Left, Right, Home, End, PageUp, PageDown, F1 to F12, and A with control. For characters, use "
                                   "type_text.", name);
     }
-    *input = (emp_input_t){.pressed = true};
     if (key == ' ' && (modifiers & ~(uint32_t)EMP_MODIFIER_SHIFT) == 0U) {
         input->kind = EMP_INPUT_TEXT; /* A window gets the character of the key. */
         input->text = " ";
