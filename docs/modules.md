@@ -10,7 +10,7 @@ This document describes the interfaces between the modules and the reasons for t
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h`, `local_socket.h`, `thread.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
-| draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
+| draw | core, platform, text, and gpu for the Vulkan renderer | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
 | component | core, platform, style | `component.h` and one header for each component | none |
@@ -33,7 +33,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
 3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module. A build can leave out one of the two drivers, and its pointer in `emp_start.c` is then `NULL`.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 

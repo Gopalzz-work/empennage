@@ -119,7 +119,18 @@ The validation layers are on in each test, and each of their messages is a faile
 ctest --preset linux-gcc-debug -R gpu_device_report -V
 ```
 
-A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`.
+A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`. Add the word `NEEDS_SOFTWARE` to its `emp_add_test` entry if this is the software renderer. A test that calls `emp_start` without a Vulkan driver, or that has golden images only for the software renderer, needs this word too.
+
+### Tests of a build with one renderer
+
+```sh
+cmake --preset linux-gcc-debug -B build/software-only -D EMP_RENDERER_VULKAN=OFF
+cmake --preset linux-gcc-debug -B build/vulkan-only -D EMP_RENDERER_SOFTWARE=OFF
+```
+
+- **Software only:** the tests of the Vulkan code, and the tests that read counters of the GPU module, do not exist.
+- **Vulkan only:** the testkit selects the software renderer if nobody selects one, and `emp_test_start` then returns `EMP_ERROR_NOT_SUPPORTED`. Thus the test list sets `EMP_TEST_RENDERER=vulkan` for each test. The tests of an app with such a build need the same variable. `EMP_TEST_VULKAN` is on, and the computer needs what "Renderers" describes. CTest shows a test with `NEEDS_SOFTWARE` as disabled.
+- `start_config` tests the result of `emp_start` in each build. `no_renderer` proves that CMake stops if both options are off. `draw_canvas_without_software` exists only in a build with Vulkan only.
 
 ### Tests of errors and a driver reset
 
