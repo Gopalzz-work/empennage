@@ -2,7 +2,7 @@
 
 A coding agent such as Claude Code can see your running app and change it as a preview, through the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). You write "Why is this button too wide?", and the agent reads the styles of the button.
 
-**The agent gets the texts and the images of your app, and sends them to its model provider.** Do not show private data in the app while an agent uses it. Do not give an app with `empennage::mcp` to a customer.
+**The agent gets the texts, the images and the log of your app, and sends them to its model provider.** Do not show private data in the app while an agent uses it. Do not give an app with `empennage::mcp` to a customer.
 
 ## Setup
 
@@ -44,6 +44,7 @@ claude mcp add empennage -- /path/to/empennage_mcp
 | `set_style` | Changes the style of a widget as a preview |
 | `create_widget` | Makes a component or a container as a preview |
 | `remove_preview` | Removes one preview or all of them |
+| `get_log` | The last messages that Empennage wrote to the log |
 
 The widget tree has one line for each component and each text: the number, the role, the name, the value and the states. The other tools need the number.
 
@@ -80,6 +81,20 @@ The value of a component is the same in both forms:
 
 The first item and the first row have the index 0.
 
+### The log
+
+Empennage writes the reason for each wrong call to the log. `get_log` returns these messages:
+
+```json
+{"messages":[{"number":2,"level":"error","text":"A button needs a parent, for example the screen of a window."}],"lost":0,"last":2}
+```
+
+- **New messages:** with the argument `after`, the result has only the messages after this number. The agent uses `last` of the result for its next call. The numbers start again when the app starts.
+- **Level:** `error` returns only errors, and `warning` returns errors and warnings. Without this argument, the result has all levels.
+- **Limit:** the app keeps the last 200 messages, in approximately 100 KB of memory. `lost` is the number of messages after `after` that are not there any more.
+- The app keeps messages only while the server runs. Messages before `emp_mcp_start`, for example those of `emp_start`, are only in the log of the app.
+- The output that the app writes itself, for example with `printf`, is not in the result.
+
 If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 
 ## Problems
@@ -96,6 +111,7 @@ If more than one app runs, the agent selects one with the argument `app`. Withou
 - The socket is in `%LOCALAPPDATA%\empennage-mcp` on Windows and in `/tmp/empennage-mcp-<user number>` on Linux. Only the same user can open this folder. The environment variable `EMP_MCP_FOLDER` selects a different folder for the app and the program. The path must be short, because the path of a socket has 107 bytes or fewer.
 - Each program of the same user can connect.
 - No tool reads a file, starts a program or uses the clipboard.
+- The log can contain names of the app, for example the path of a font file. Empennage does not write a text that the user typed to the log, thus a password is not there.
 
 ## Limits
 
