@@ -12,7 +12,7 @@ endfunction()
 foreach(subject damaged glyph_image many_weights shape)
   add_text_test(${subject})
 endforeach()
-foreach(subject added_later fallback kerning many_fonts own_font sizes steady_frame weights)
+foreach(subject added_later fallback kerning many_fonts open_faces own_font sizes steady_frame weights)
   add_text_test(${subject} VULKAN)
 endforeach()
 
