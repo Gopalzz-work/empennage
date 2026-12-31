@@ -16,7 +16,8 @@ emp_result_t emp_text_start(const emp_config_t *config);
 void emp_text_stop(void);
 
 /* Writes the LVGL font for a family, a weight from 100 to 900 and a size from 1 to 1024 display pixels. The LVGL
- * software renderer can draw it. The font contains the fallback fonts and a visible replacement character.
+ * software renderer can draw it. The font contains the fallback fonts and a visible replacement character. The face of a
+ * fallback font opens when LVGL measures the first character that needs it.
  * Equal arguments give the same pointer, and the pointer is valid until emp_text_stop. For an unknown family, the
  * function writes a warning to the log and uses Inter. If 1024 different fonts or 256 different faces exist, it writes a
  * warning and gives the most similar font that exists, thus text never disappears.
@@ -69,5 +70,8 @@ emp_result_t emp_text_shape(const lv_font_t *font, const char *text, size_t leng
 /* For tests and measurements: returns the number of glyph images that this module made since emp_text_start. A steady
  * frame does not change it. */
 uint64_t emp_text_image_count(void);
+
+/* For tests and measurements: returns the number of open faces. A face is one font file with one weight. */
+size_t emp_text_face_count(void);
 
 #endif

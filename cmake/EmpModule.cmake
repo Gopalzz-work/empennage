@@ -64,17 +64,24 @@ endfunction()
 #   [INTERNALS <module>...]  modules whose internal headers the test includes
 #   [LIBRARIES <target>...]
 #   [WINDOW]                 the test opens a window of the system
+#   [NEEDS_SOFTWARE]         the test starts the software renderer itself, or needs it as the fallback
 #   [ALONE]                  the test measures time or CPU time, thus CTest runs no other test beside it
 # )
 # Without WINDOW, the test gets the dummy video driver of SDL3. Thus it can call emp_start without a monitor.
 # The program test_<name> passes if it returns 0. The exit code 77 means that the test was skipped.
 # The golden images of the test are in the folder golden/<renderer> next to the test list.
 # CTest shows the run on the Vulkan renderer as <name>_vulkan, with the additional label "vulkan". The option
-# EMP_TEST_VULKAN adds these runs. The program always compiles.
+# EMP_TEST_VULKAN adds these runs.
+# In a build with one renderer:
+# - Vulkan only: each test runs on Vulkan, and CTest shows a test with NEEDS_SOFTWARE as disabled.
+# - Software only: the tests with VULKAN_ONLY and the tests with the headers of the gpu module do not exist.
 function(emp_add_test name)
-  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY;WINDOW;ALONE" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
+  cmake_parse_arguments(PARSE_ARGV 1 arg "VULKAN;VULKAN_ONLY;NEEDS_SOFTWARE;WINDOW;ALONE" "MODULE" "SOURCES;INTERNALS;LIBRARIES")
   if(arg_UNPARSED_ARGUMENTS OR NOT arg_MODULE OR NOT arg_SOURCES OR (arg_VULKAN AND arg_VULKAN_ONLY))
     message(FATAL_ERROR "emp_add_test(${name}): use MODULE <module> SOURCES <file>... [VULKAN | VULKAN_ONLY]")
+  endif()
+  if(NOT EMP_RENDERER_VULKAN AND (arg_VULKAN_ONLY OR gpu IN_LIST arg_INTERNALS))
+    return()
   endif()
   add_executable(test_${name} ${arg_SOURCES})
   emp_target_defaults(test_${name})
@@ -89,8 +96,10 @@ function(emp_add_test name)
   if(NOT arg_WINDOW)
     list(APPEND environment SDL_VIDEO_DRIVER=dummy)
   endif()
-  if(NOT arg_VULKAN_ONLY)
+  if(EMP_RENDERER_SOFTWARE AND NOT arg_VULKAN_ONLY)
     emp_add_test_run(${name} test_${name} "${arg_MODULE}" "${environment}")
+  elseif(NOT EMP_RENDERER_SOFTWARE AND NOT arg_VULKAN AND NOT arg_VULKAN_ONLY)
+    emp_add_test_run(${name} test_${name} "${arg_MODULE}" "${environment};EMP_TEST_RENDERER=vulkan")
   endif()
   if(EMP_TEST_VULKAN AND (arg_VULKAN OR arg_VULKAN_ONLY))
     emp_add_test_run(${name}_vulkan test_${name} "${arg_MODULE};vulkan"
@@ -103,6 +112,9 @@ function(emp_add_test name)
   foreach(run IN ITEMS ${name} ${name}_vulkan)
     if(arg_WINDOW AND TEST ${run})
       set_tests_properties(${run} PROPERTIES RESOURCE_LOCK emp_monitor COST 10)
+    endif()
+    if(arg_NEEDS_SOFTWARE AND NOT EMP_RENDERER_SOFTWARE AND TEST ${run})
+      set_tests_properties(${run} PROPERTIES DISABLED ON)
     endif()
     if(arg_ALONE AND TEST ${run})
       set_tests_properties(${run} PROPERTIES RUN_SERIAL ON)

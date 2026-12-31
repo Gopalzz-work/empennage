@@ -7,6 +7,7 @@
 #include <empennage/window.h>
 #include <lvgl.h>
 
+static const emp_render_driver_t *first_driver; /* the software renderer */
 static unsigned int read_count;
 static unsigned int reset_count;
 
@@ -14,7 +15,7 @@ static unsigned int reset_count;
 static emp_result_t read_frame(lv_display_t *display, uint8_t *pixels, size_t size)
 {
     read_count++;
-    const emp_result_t result = emp_software_driver.read_frame(display, pixels, size);
+    const emp_result_t result = first_driver->read_frame(display, pixels, size);
     for (size_t i = 0; result == EMP_OK && i < size; i += 4U) {
         const uint8_t red = pixels[i];
         pixels[i] = pixels[i + 2U];
@@ -40,7 +41,8 @@ int main(void)
     emp_check(emp_test_start(&desc) == EMP_OK, "the test app starts");
     emp_check(emp_test_reset_gpu() == EMP_ERROR_NOT_SUPPORTED, "the software renderer has no GPU");
 
-    emp_render_driver_t driver = emp_software_driver;
+    first_driver = emp_platform_renderer();
+    emp_render_driver_t driver = *first_driver;
     driver.read_frame = read_frame;
     driver.simulate_reset = simulate_reset;
     driver.get_info = get_info;
@@ -52,7 +54,7 @@ int main(void)
     emp_check(read_count == 1U, "the image comes from the second renderer");
     emp_check(emp_test_reset_gpu() == EMP_OK && reset_count == 1U, "the reset goes to the second renderer");
 
-    emp_platform_set_renderer(&emp_software_driver);
+    emp_platform_set_renderer(first_driver);
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
     return emp_check_exit_code();
 }
