@@ -141,7 +141,8 @@ static void check_new_protocol(void)
     emp_check(has("'id':1,'result':{'resultType':'complete',") && has("'tools':[{'name':'list_apps',") && has("'cacheScope':'public'"),
               "the list of the tools starts with the tool of the program");
     static const char *const tools[] = {"get_widget_tree", "get_selected_widget", "describe_widget", "get_theme",
-                                        "get_screenshot",  "set_style",           "create_widget",   "remove_preview"};
+                                        "get_screenshot",  "set_style",           "create_widget",   "remove_preview",
+                                        "get_log"};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
         emp_check(has(tools[i]), "the list has each tool");
     }
@@ -223,6 +224,7 @@ static void check_tools(void)
     emp_check(succeeds("create_widget", "{'parent':1,'type':'label','text':'New \\'text\\''}"), "the agent makes a widget");
     emp_check(succeeds("get_widget_tree", "{}") && has("New "), "the new widget is in the app");
     emp_check(succeeds("remove_preview", "{}"), "the agent removes the previews");
+    emp_check(succeeds("get_log", "{'level':'error'}") && has("\\'messages\\':[],"), "the agent reads the log, which has no error");
     send_line("{'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'get_theme'}}");
     read_answer();
     emp_check(has("'id':7,'result':{'content':[{'type':'text',") && has("'isError':false"), "the old protocol also calls tools");

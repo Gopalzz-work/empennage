@@ -61,6 +61,8 @@ static void write_log(emp_log_level_t level, const char *message, void *user_dat
 
 Call `emp_log_set(write_log, file)` before `emp_start`, because the most important messages come from the start. During `emp_start` and `emp_stop`, the log function cannot use other functions of Empennage: they return `EMP_ERROR_NOT_STARTED`. A message has 511 bytes or fewer, and it is valid only during the call.
 
+A coding agent can read the last messages while the app runs. See [mcp.md](mcp.md#the-log).
+
 ## Debug and release builds
 
 A debug build of Empennage also checks its own invariants and the thread of each call. After a failed check, it writes a message to the log and stops the program with `abort`. A release build (`NDEBUG`) returns an error code where it can.

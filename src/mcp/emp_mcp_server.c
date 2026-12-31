@@ -220,6 +220,7 @@ static void stop_server(void)
     emp_thread_join(server.thread);
     server.thread = NULL;
     emp_local_server_close(&server.sockets);
+    emp_mcp_log_stop();
 }
 
 /* emp_stop handled all messages, thus no request exists any more. */
@@ -286,13 +287,14 @@ emp_result_t emp_mcp_start(const char *name)
         return EMP_ERROR_NOT_STARTED;
     }
     (void)memcpy(server.name, name, strlen(name) + 1U);
-    const emp_result_t result = start_thread();
+    const emp_result_t result = emp_mcp_log_start() ? start_thread() : EMP_ERROR_OUT_OF_MEMORY;
     if (result == EMP_OK) {
         emp_log(EMP_LOG_INFO, "The MCP server runs. A coding agent of this user can see and change the app \"%s\" (process %u).",
                 name, (unsigned int)emp_process_number());
     } else {
         emp_log(EMP_LOG_ERROR, "The MCP server did not start: %s. It needs a folder for its socket with a short path.",
                 emp_result_text(result));
+        emp_mcp_log_stop();
     }
     return result;
 }
