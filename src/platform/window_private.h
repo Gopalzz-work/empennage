@@ -26,6 +26,12 @@ typedef struct emp_pointer {
     float wheel_rest_y;
 } emp_pointer_t;
 
+/* A widget that gets a key after the widget with the focus */
+typedef struct emp_fallback {
+    lv_obj_t *widget; /* NULL: none. */
+    uint32_t changes; /* counts the changes of widget */
+} emp_fallback_t;
+
 typedef struct emp_keyboard {
     lv_indev_t *device;
     lv_group_t *own_group;   /* The window makes it and deletes it. */
@@ -34,8 +40,8 @@ typedef struct emp_keyboard {
     bool pressed;
     bool enter_pressed;
     lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
-    lv_obj_t *cancel_widget; /* receives LV_EVENT_CANCEL after Escape, or NULL */
-    uint32_t cancel_changes; /* counts the changes of cancel_widget */
+    emp_fallback_t cancel; /* receives LV_EVENT_CANCEL after Escape */
+    emp_fallback_t enter;  /* receives LV_EVENT_KEY after Enter */
 } emp_keyboard_t;
 
 struct SDL_Window;
