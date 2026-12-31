@@ -101,4 +101,10 @@ emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *grou
  * sends no event. NULL: none. If LVGL deletes the widget, the value is NULL again. */
 emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget);
 
+/* After each new press of Enter, this widget gets LV_EVENT_KEY with LV_KEY_ENTER, also if no widget has the focus. The
+ * widget with the focus gets the key first. This widget must thus find out if the widget with the focus uses Enter. It
+ * gets no event if a callback of the first widget deletes that widget, moves the focus or calls this function. A held key
+ * sends no event. NULL: none. If LVGL deletes the widget, the value is NULL again. */
+emp_result_t emp_display_set_enter_widget(lv_display_t *display, lv_obj_t *widget);
+
 #endif
