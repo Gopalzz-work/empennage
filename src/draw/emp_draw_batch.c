@@ -19,6 +19,7 @@ static uint32_t item_count;
 static const emp_gpu_pipeline_t *items_pipeline;
 static const emp_gpu_texture_t *items_texture;
 
+static uint32_t frame_number; /* emp_draw_batch_end increases it. It identifies the frame of an error. */
 static uint32_t lost_count; /* the items of the active frame that the renderer cannot draw */
 
 emp_result_t emp_draw_batch_start(void)
@@ -30,11 +31,29 @@ emp_result_t emp_draw_batch_start(void)
     return draw_command != NULL ? EMP_OK : EMP_ERROR_GPU;
 }
 
-emp_result_t emp_draw_pipeline_create(emp_gpu_pipeline_desc_t desc, emp_gpu_pipeline_t **pipeline)
+/* --- Pipelines --- */
+
+emp_result_t emp_draw_pipeline_make(emp_draw_pipeline_t *pipeline)
 {
+    if (pipeline->made != NULL) {
+        return EMP_OK;
+    }
+    if (pipeline->error != EMP_OK && pipeline->failed_frame == frame_number) {
+        return pipeline->error; /* A frame can have thousands of items, and each try can be slow. */
+    }
+    emp_gpu_pipeline_desc_t desc = pipeline->desc;
     desc.push_constant_size = EMP_DRAW_PUSH_CONSTANTS_SIZE;
     desc.target_format = EMP_GPU_TARGET_FORMAT;
-    return emp_gpu_pipeline_create(&desc, pipeline);
+    pipeline->error = emp_gpu_pipeline_create(&desc, &pipeline->made);
+    pipeline->failed_frame = frame_number;
+    return pipeline->error;
+}
+
+void emp_draw_pipeline_destroy(emp_draw_pipeline_t *pipeline)
+{
+    emp_gpu_pipeline_destroy(pipeline->made);
+    pipeline->made = NULL;
+    pipeline->error = EMP_OK;
 }
 
 /* --- Passes --- */
@@ -84,17 +103,17 @@ void emp_draw_flush(emp_draw_frame_t *frame)
     item_count = 0;
 }
 
-void emp_draw_add(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, const emp_gpu_texture_t *texture,
+void emp_draw_add(emp_draw_frame_t *frame, emp_draw_pipeline_t *pipeline, const emp_gpu_texture_t *texture,
                   const void *item, size_t size)
 {
     emp_assert(frame->in_pass, "The pass started.");
     emp_assert(size <= sizeof(items), "The batch has space for one item.");
-    if (!frame->in_pass || size > sizeof(items)) {
+    if (!frame->in_pass || size > sizeof(items) || emp_draw_pipeline_make(pipeline) != EMP_OK) {
         return;
     }
-    if (pipeline != items_pipeline || texture != items_texture || size > sizeof(items) - items_size) {
+    if (pipeline->made != items_pipeline || texture != items_texture || size > sizeof(items) - items_size) {
         emp_draw_flush(frame);
-        items_pipeline = pipeline;
+        items_pipeline = pipeline->made;
         items_texture = texture;
     }
     (void)memcpy(&items[items_size], item, size);
@@ -117,6 +136,7 @@ bool emp_draw_visible(const lv_area_t *bounds, const lv_area_t *clip, float visi
 
 void emp_draw_batch_end(void)
 {
+    frame_number++;
     if (lost_count > 0U) {
         emp_log(EMP_LOG_ERROR, "The GPU has no memory for %u items of a frame. They are not visible.",
                 (unsigned int)lost_count);

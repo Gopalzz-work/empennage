@@ -3,6 +3,7 @@
 #include "overlay_private.h"
 
 #include <emp_internal/assert.h>
+#include <emp_internal/component_value.h>
 #include <emp_internal/input.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
@@ -59,6 +60,12 @@ static overlay_t *overlay_around(const lv_obj_t *widget)
 lv_obj_t *emp_overlay_find(const lv_obj_t *widget)
 {
     const overlay_t *overlay = overlay_around(widget);
+    return overlay != NULL ? overlay->widget : NULL;
+}
+
+lv_obj_t *emp_component_overlay(const lv_display_t *display)
+{
+    const overlay_t *overlay = newest_of(display);
     return overlay != NULL ? overlay->widget : NULL;
 }
 

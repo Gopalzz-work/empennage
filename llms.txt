@@ -28,5 +28,5 @@ For a new app, copy the folder `examples/starter` and follow its `AGENTS.md`.
 - [Display scale](docs/display-scale.md): plain LVGL widgets on a monitor with small pixels
 - [Fonts](docs/fonts.md): add a font to the app
 - [Renderers](docs/renderers.md): Vulkan or software
-- [MCP server](docs/mcp.md): an agent sees the running app
+- [MCP server](docs/mcp.md): an agent sees the running app, and uses it if the app allows this
 - [Build](docs/build.md): the build options, and an app with its own LVGL or SDL3

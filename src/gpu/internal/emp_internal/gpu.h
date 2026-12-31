@@ -136,7 +136,8 @@ typedef struct emp_gpu_pipeline_desc {
 
 typedef struct emp_gpu_pipeline emp_gpu_pipeline_t;
 
-/* Makes a pipeline. Do this at the start or after emp_gpu_restart, but not in a frame. */
+/* Makes a pipeline. A call in a frame is permitted, also in a pass. The driver compiles the shaders, and the function waits
+ * for it. After an error in a frame, emp_gpu_frame_end sets incomplete. */
 emp_result_t emp_gpu_pipeline_create(const emp_gpu_pipeline_desc_t *desc, emp_gpu_pipeline_t **pipeline);
 
 /* Destroys the pipeline after the last frame that uses it. pipeline can be NULL. */
