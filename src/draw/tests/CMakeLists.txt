@@ -7,8 +7,8 @@ emp_add_test(draw_reset MODULE draw SOURCES test_reset.c image_data.c used_memor
   INTERNALS platform gpu
   LIBRARIES mimalloc-static Vulkan::Headers)
 if(TARGET vulkan_spy)
-  foreach(name IN ITEMS failures failed_restarts changing_canvas)
-    emp_add_test(draw_${name} MODULE draw SOURCES test_${name}.c failing_app.c VULKAN_ONLY
+  foreach(name IN ITEMS failures failed_restarts first_use changing_canvas)
+    emp_add_test(draw_${name} MODULE draw SOURCES test_${name}.c failing_app.c image_data.c VULKAN_ONLY
       INTERNALS core platform
       LIBRARIES SDL3::SDL3 Vulkan::Headers)
     emp_use_vulkan_spy(draw_${name})
