@@ -4,6 +4,12 @@ emp_add_test(mcp_tree
   INTERNALS mcp
   LIBRARIES empennage::mcp)
 
+emp_add_test(mcp_short_tree
+  MODULE mcp
+  SOURCES test_short_tree.c agent.c
+  INTERNALS mcp
+  LIBRARIES empennage::mcp)
+
 # The test compares the answers with the panel of the inspector.
 set(devtools_tests ${PROJECT_SOURCE_DIR}/src/devtools/tests)
 emp_add_test(mcp_describe

@@ -211,7 +211,7 @@ static void check_errors(void)
 static void check_tools(void)
 {
     SDL_Process *app = start_app("First", "normal");
-    emp_check(succeeds("get_widget_tree", "{}") && has("\\'component\\':\\'button\\'") && has("First"),
+    emp_check(succeeds("get_widget_tree", "{}") && has("'text':'3 button \\'First\\''}"),
               "the program waits for an app that starts, and finds its widgets");
     emp_check(succeeds("list_apps", "{}") && has("\\'app\\':\\'First\\'") && has("\\'state\\':\\'ready\\'"),
               "the list has the app");

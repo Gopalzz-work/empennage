@@ -8,6 +8,7 @@
 #include <emp_internal/json.h>
 #include <emp_internal/log.h>
 #include <emp_internal/mcp_call.h>
+#include <empennage/component.h>
 #include <empennage/style.h>
 #include <lvgl.h>
 #include <stdbool.h>
@@ -77,6 +78,33 @@ emp_mcp_value_t emp_mcp_value_of(const lv_obj_t *widget);
 
 /* Writes the keys of the value into the open object. A value of the kind EMP_MCP_VALUE_NONE writes nothing. */
 void emp_mcp_write_value(emp_json_writer_t *json, const emp_mcp_value_t *value);
+
+/* --- emp_mcp_search.c: the search by role and name --- */
+
+enum { EMP_MCP_NAME_SIZE = 512 }; /* for the name of a search */
+
+/* {0} fits each component and each text, but not the inner parts of a component. */
+typedef struct emp_mcp_search {
+    bool has_all;    /* also the inner parts and the widgets without a role */
+    emp_role_t role; /* EMP_ROLE_NONE: each role */
+    bool has_name;
+    char name[EMP_MCP_NAME_SIZE]; /* It must be equal to the full name. */
+} emp_mcp_search_t;
+
+/* Reads the arguments "role" and "name". Both can be missing. Returns false after an error. */
+bool emp_mcp_read_search(emp_mcp_call_t *call, emp_mcp_search_t *search);
+
+/* Returns the first widget that fits and comes behind the widget "after", or NULL. If after is NULL, the search starts at root.
+ * If root is NULL, it goes through all windows with their dialogs and open lists. A hidden widget also fits. The function calls
+ * no callback of the app and does not calculate the layout. */
+lv_obj_t *emp_mcp_find_widget(const emp_mcp_search_t *search, lv_obj_t *root, lv_obj_t *after);
+
+/* As the functions of component.h, but a label of LVGL with a text has the role EMP_ROLE_TEXT, and its text is its name. */
+emp_role_t emp_mcp_role_of(const lv_obj_t *widget);
+const char *emp_mcp_name_of(const lv_obj_t *widget);
+
+/* The name of a role for the agent. NULL for EMP_ROLE_NONE. */
+const char *emp_mcp_role_name(emp_role_t role);
 
 /* --- emp_mcp_preview.c: the changes that the agent made --- */
 

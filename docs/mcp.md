@@ -36,7 +36,7 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | Tool | What the agent gets or does |
 | --- | --- |
 | `list_apps` | The running apps with their process numbers |
-| `get_widget_tree` | All widgets with their numbers, texts, values, boxes and states |
+| `get_widget_tree` | The components and the texts, one line for each. With `"all": true`, all widgets with their boxes and styles. |
 | `get_selected_widget` | The widget that you selected with F12 |
 | `describe_widget` | The values of the inspector: the styles and the source of each value |
 | `get_theme` | The design tokens |
@@ -46,7 +46,30 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `remove_preview` | Removes one preview or all of them |
 | `get_log` | The last messages that Empennage wrote to the log |
 
-The widget tree has the value of each component that has one:
+The widget tree has one line for each component and each text: the number, the role, the name, the value and the states. The other tools need the number.
+
+```text
+4 switch "Dark theme" {"value":false}
+5 tabs "Pages"
+6 button "Colors"
+20 label "Altitude" {"text":"200 ft"}
+21 button "Save" disabled
+```
+
+- A label with a name that is not its text also has its text.
+- `hidden` is one of the states if the widget, or a widget around it, is hidden.
+- These arguments make the result smaller:
+
+  | Argument | Result |
+  | --- | --- |
+  | `widget` | Only this widget and the widgets in it |
+  | `role` | Only the widgets with this role, for example `button` |
+  | `name` | Only the widgets with this name. A part of the name does not fit. |
+
+- With `"all": true`, the result is JSON with all widgets, also the containers and the inner parts of the components. Use it to find the parent for a new widget, the box of a widget or its styles.
+- The list ends after 500 widgets, and the last line then says so.
+
+The value of a component is the same in both forms:
 
 | Component | Value |
 | --- | --- |

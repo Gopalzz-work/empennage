@@ -11,13 +11,19 @@
 
 static const emp_mcp_tool_t tools[] = {
     {"get_widget_tree",
-     "Lists the widgets of all windows: the number, the parent, the type, the text, the value, the box in logical pixels, "
-     "the states and the names of the styles. The value is true or false for a checkbox or a switch, the number of a slider, "
+     "Lists the components and the texts of all windows, one line for each: the number, the role, the name, the value and the "
+     "states, for example: 12 checkbox \"News\" {\"value\":true} disabled. The value is true or false for a checkbox or a switch, the number of a slider, "
      "the content of a text_input, or the index of the selected item of a select or tabs, with its text in \"item\". A table "
      "has \"rows\" and \"selected_row\". The first index is 0, and null is no selection. Other tools need the number of a "
      "widget.",
      true,
-     {{"widget", EMP_MCP_WIDGET, false, "Lists only this widget and the widgets in it."}}},
+     {{"widget", EMP_MCP_WIDGET, false, "Lists only this widget and the widgets in it."},
+      {"role", EMP_MCP_TEXT, false,
+       "Lists only this role: label, button, text_input, checkbox, switch, slider, select, tabs, dialog or table."},
+      {"name", EMP_MCP_TEXT, false, "Lists only the widgets with exactly this name."},
+      {"all", EMP_MCP_BOOL, false,
+       "Lists all widgets as JSON, also containers and the inner parts of components, with the parent, the type, the box in "
+       "logical pixels and the names of the styles."}}},
     {"get_selected_widget",
      "Returns the widget that the developer selected in the app. The developer presses F12 and clicks a widget. Use this "
      "tool if the developer writes about \"this\" widget.",
@@ -42,7 +48,7 @@ static const emp_mcp_tool_t tools[] = {
      {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."}, {"style", EMP_MCP_STYLE, true, STYLE_FORMAT}}},
     {"create_widget",
      "Makes a new widget as a preview. The source code does not change, and the widget does nothing if the user clicks it. "
-     "Returns the number of the widget. The panels of tabs are widgets in the tabs: get_widget_tree lists them.",
+     "Returns the number of the widget. The panels of tabs are widgets in the tabs: get_widget_tree lists them with \"all\".",
      false,
      {{"type", EMP_MCP_TEXT, true,
        "container, label, button, checkbox, switch, slider, select, tabs, text_input or table. In C, a container is "

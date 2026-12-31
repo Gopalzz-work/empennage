@@ -53,7 +53,7 @@ jobs:
         run: bash .github/install-linux-packages.sh
       - run: cmake --preset ${{ matrix.configure }}
       - run: cmake --build --preset ${{ matrix.preset }} --target docs_code docs_component_code
-      - run: ctest --preset ${{ matrix.preset }} -R '^docs_facts$'
+      - run: ctest --preset ${{ matrix.preset }} -R '^docs_(facts|api_guide)$'
 
   build:
     name: ${{ matrix.name || matrix.preset }}

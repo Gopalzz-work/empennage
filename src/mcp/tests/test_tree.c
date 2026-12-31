@@ -28,12 +28,12 @@ static void check_tree(lv_obj_t *screen)
     emp_check(button_number != 0U && agent_has("'x':16,'y':16,") && agent_has("'states':['disabled']"),
               "the tree has the component, its name, its position and its state");
     emp_check(agent_has("'text':'Save \\'all\\''"), "the tree has the text of a label");
-    emp_check(agent_call("get_widget_tree", "{'widget':%u}", (unsigned int)button_number) &&
+    emp_check(agent_call("get_widget_tree", "{'widget':%u,'all':true}", (unsigned int)button_number) &&
                   agent_widget() == button_number && strstr(agent_answer()->json.text, "card") == NULL,
               "an agent can list a part of the tree, and the numbers stay the same");
 
     lv_obj_delete(button);
-    emp_check(!agent_call("get_widget_tree", "{'widget':%u}", (unsigned int)button_number) &&
+    emp_check(!agent_call("get_widget_tree", "{'widget':%u,'all':true}", (unsigned int)button_number) &&
                   agent_has_error("does not exist"),
               "a deleted widget has no number any more");
     button = emp_button_create(box, &(emp_button_desc_t){.text = "New"});
@@ -166,10 +166,10 @@ static void check_long_tree(lv_obj_t *screen)
     for (int i = 0; i < 600; i++) {
         (void)add_box(box);
     }
-    emp_check(agent_call("get_widget_tree", "{}") && agent_has("The list ends after 500 widgets"),
+    emp_check(agent_call("get_widget_tree", "{'all':true}") && agent_has("The list ends after 500 widgets"),
               "a long tree ends with a note");
     lv_obj_delete(box);
-    emp_check(agent_call("get_widget_tree", "{}") && strstr(agent_answer()->json.text, "note") == NULL,
+    emp_check(agent_call("get_widget_tree", "{'all':true}") && strstr(agent_answer()->json.text, "note") == NULL,
               "a short tree has no note");
 }
 

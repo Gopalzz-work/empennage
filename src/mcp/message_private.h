@@ -4,6 +4,8 @@
  *   program  {"tool": "get_theme", "arguments": {}}
  *   app      {"result": {...}, "png": "<base64>"} or {"error": "A sentence."}
  *
+ * If "result" is a string, the agent gets its text. It gets each other value as JSON.
+ *
  * Each connection has one call. Thus an app that starts again needs no new connection of the coding agent. */
 
 #ifndef EMP_MCP_MESSAGE_PRIVATE_H
