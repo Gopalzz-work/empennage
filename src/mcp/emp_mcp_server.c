@@ -36,6 +36,7 @@ typedef struct server {
     emp_thread_t *thread;   /* NULL: the server does not run. */
     emp_monitor_t *monitor; /* It exists until emp_stop, because a request that the thread left can use it. */
     bool stops;             /* The monitor protects this value. */
+    bool allows_input;      /* Only the UI thread uses it. */
 } server_t;
 
 static server_t server;
@@ -209,6 +210,7 @@ static void serve(void *data)
 
 static void stop_server(void)
 {
+    server.allows_input = false;
     if (server.thread == NULL) {
         return;
     }
@@ -268,14 +270,33 @@ static emp_result_t start_thread(void)
     return EMP_OK;
 }
 
-emp_result_t emp_mcp_start(const char *name)
+bool emp_mcp_allows_input(void)
+{
+    return server.allows_input;
+}
+
+static void log_start(void)
+{
+    const unsigned int process = (unsigned int)emp_process_number();
+    emp_log(EMP_LOG_INFO, "The MCP server runs. A coding agent of this user can see and change the app \"%s\" (process %u).",
+            server.name, process);
+    if (server.allows_input) {
+        /* The default log shows only warnings and errors. */
+        emp_log(EMP_LOG_WARNING,
+                "A coding agent of this user can click and type in the app \"%s\" (process %u). A click starts the real action.",
+                server.name, process);
+    }
+}
+
+emp_result_t emp_mcp_start_with(const emp_mcp_desc_t *desc)
 {
     const emp_result_t check = emp_check_ui_call();
     if (check != EMP_OK) {
         return check;
     }
+    const char *name = desc != NULL ? desc->name : NULL;
     if (!is_correct_name(name)) {
-        emp_log(EMP_LOG_ERROR, "emp_mcp_start needs a name with 1 to 63 bytes of UTF-8 text.");
+        emp_log(EMP_LOG_ERROR, "The MCP server needs a name with 1 to 63 bytes of UTF-8 text.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     if (server.thread != NULL) {
@@ -289,14 +310,19 @@ emp_result_t emp_mcp_start(const char *name)
     (void)memcpy(server.name, name, strlen(name) + 1U);
     const emp_result_t result = emp_mcp_log_start() ? start_thread() : EMP_ERROR_OUT_OF_MEMORY;
     if (result == EMP_OK) {
-        emp_log(EMP_LOG_INFO, "The MCP server runs. A coding agent of this user can see and change the app \"%s\" (process %u).",
-                name, (unsigned int)emp_process_number());
+        server.allows_input = desc->allow_input;
+        log_start();
     } else {
         emp_log(EMP_LOG_ERROR, "The MCP server did not start: %s. It needs a folder for its socket with a short path.",
                 emp_result_text(result));
         emp_mcp_log_stop();
     }
     return result;
+}
+
+emp_result_t emp_mcp_start(const char *name)
+{
+    return emp_mcp_start_with(&(emp_mcp_desc_t){.name = name});
 }
 
 emp_result_t emp_mcp_stop(void)

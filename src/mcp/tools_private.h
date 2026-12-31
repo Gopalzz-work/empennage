@@ -37,4 +37,7 @@ const emp_mcp_tool_t *emp_mcp_tool_at(size_t index);
 /* Returns NULL if there is no tool with this name. */
 const emp_mcp_tool_t *emp_mcp_find_tool(const char *name);
 
+/* Returns true if the tool acts as a user of the app. It works only if the app allows it, and it can start a real action. */
+bool emp_mcp_is_input_tool(const emp_mcp_tool_t *tool);
+
 #endif

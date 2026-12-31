@@ -16,6 +16,7 @@
 #include <SDL3/SDL_thread.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -138,6 +139,40 @@ static void check_stop_during_call(client_t *client, emp_result_t (*stop)(void),
     emp_check(expected == NULL ? client->result != EMP_SOCKET_TIME_UP : has(client, expected), "the client does not wait");
 }
 
+/* The click of the agent stops the server or the app, as a button "Quit" does. The server is a part of the call. */
+static emp_result_t (*stop_function)(void);
+static emp_result_t stop_result;
+
+static void stop_from_button(lv_obj_t *button, void *user_data)
+{
+    (void)button;
+    (void)user_data;
+    stop_result = stop_function();
+}
+
+static void check_stop_by_click(client_t *client, emp_result_t (*stop)(void))
+{
+    emp_check(emp_mcp_start_with(&(emp_mcp_desc_t){.name = "Test app", .allow_input = true}) == EMP_OK,
+              "the server allows input");
+    const emp_button_desc_t quit = {.text = "Quit", .on_click = stop_from_button};
+    emp_check(emp_button_create(emp_test_screen(), &quit) != NULL, "the app has a button that stops the server");
+    call(client, "{\"tool\":\"get_widget_tree\",\"arguments\":{\"role\":\"button\"}}\n");
+    static const char start[] = "{\"result\":\""; /* The number of the only button is next. */
+    const char *line = strstr(client->answer, start);
+    const unsigned long number = line != NULL ? strtoul(line + strlen(start), NULL, 10) : 0UL;
+    char message[96];
+    (void)snprintf(message, sizeof(message), "{\"tool\":\"click\",\"arguments\":{\"widget\":%lu}}\n", number);
+    *client = (client_t){.message = message};
+    stop_function = stop;
+    stop_result = EMP_ERROR_SYSTEM;
+    emp_test_thread_t thread;
+    emp_test_thread_start(&thread, run_client, client);
+    wait_until_sent(client);
+    emp_check(emp_test_run(10) == EMP_OK && stop_result == EMP_OK, "the click stops the server");
+    emp_test_thread_join(&thread);
+    emp_check(client->result != EMP_SOCKET_TIME_UP, "the client does not wait");
+}
+
 static void ignore_assertion(const char *message)
 {
     (void)message;
@@ -146,7 +181,9 @@ static void ignore_assertion(const char *message)
 static void call_on_thread(void *data)
 {
     bool *is_refused = data;
-    *is_refused = emp_mcp_start("Other") == EMP_ERROR_WRONG_THREAD && emp_mcp_stop() == EMP_ERROR_WRONG_THREAD;
+    *is_refused = emp_mcp_start("Other") == EMP_ERROR_WRONG_THREAD &&
+                  emp_mcp_start_with(&(emp_mcp_desc_t){.name = "Other"}) == EMP_ERROR_WRONG_THREAD &&
+                  emp_mcp_stop() == EMP_ERROR_WRONG_THREAD;
 }
 
 static void check_wrong_thread(void)
@@ -202,6 +239,12 @@ int main(void)
     emp_check(emp_mcp_start("Test app") == EMP_OK && emp_mcp_stop() == EMP_OK, "the server starts and stops without a call");
     emp_check(emp_post(start_server, NULL) == EMP_OK, "a message waits for emp_stop");
     emp_check(emp_test_stop() == EMP_OK && start_result == EMP_ERROR_NOT_STARTED, "the server does not start in emp_stop");
+
+    emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts for the clicks");
+    check_stop_by_click(&client, emp_mcp_stop);
+    lv_obj_clean(emp_test_screen());
+    check_stop_by_click(&client, emp_stop);
+    emp_check(emp_test_stop() == EMP_ERROR_NOT_STARTED, "the click stopped the app");
     uint32_t processes[EMP_LOCAL_SERVERS_MAX];
     emp_check(emp_local_servers(processes) == 0U, "no socket is left");
     return emp_check_exit_code();

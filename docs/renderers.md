@@ -16,6 +16,7 @@ The app selects the renderer with `renderer` of `emp_config_t`.
 
 - **Vulkan is not available** if the computer has no Vulkan library, no Vulkan 1.3, or no GPU with the necessary functions, or if the start of the GPU fails.
 - **First window:** Vulkan can start and then not show images in a window. With `EMP_RENDERER_AUTO`, the first `emp_window_open` stops Vulkan and starts the software renderer, and the window opens. The theme, the fonts and the settings of the app stay. Thus call `emp_renderer_info` after the first window opened. While a window is open, the renderer does not change, and `emp_window_open` returns the error.
+- **Pipelines:** a pipeline contains the compiled shaders for one kind of item. The renderer makes the pipeline of the boxes at the start, and each other one in the first frame that needs it. Thus an app without a blur never makes the pipelines of the blur. This first frame needs a little more time, and no item is missing in it. If the driver cannot make a pipeline, the renderer draws the frame again. If all tries fail, the items of this pipeline are not visible, and `emp_run` returns no error. A blur then shows the sharp pixels, and subpixel text is grayscale.
 - **More GPUs:** Empennage selects a discrete GPU, then an integrated GPU, then a virtual GPU, then a device of an unknown type.
 - **Drivers that draw with the CPU:** Empennage does not use them, because the software renderer of LVGL is faster and needs less memory. With `EMP_RENDERER_VULKAN`, `emp_start` returns `EMP_ERROR_NO_VULKAN` if the computer has only such a driver. Only the testkit accepts it, because the computers of CI have no GPU.
 
@@ -174,7 +175,7 @@ The Vulkan renderer keeps one image for each window and draws only the changed a
 
 Windows and Linux stop a GPU driver that does not answer, and start it again. An update of the driver or a computer that wakes from sleep can have the same effect. All objects on the GPU are then lost.
 
-The Vulkan renderer finds the reset, starts Vulkan again, makes all of its objects again and draws a full frame for each window. The app does nothing. The widgets, their text and values, the focus, open dialogs, scroll positions and transitions do not change. The log contains one warning at the start of the repair and one message at its end.
+The Vulkan renderer finds the reset, starts Vulkan again, makes the objects again that the UI needs and draws a full frame for each window. The app does nothing. The widgets, their text and values, the focus, open dialogs, scroll positions and transitions do not change. The log contains one warning at the start of the repair and one message at its end.
 
 - **Images:** the renderer reads each visible image again, from its file or from the memory of the app. This is the rule for an image that lost its texture, see "Images". The text module keeps the images of the glyphs, thus FreeType does not run again.
 - **Time:** the windows show their last image, or black, until the repair is complete. On an AMD GPU with Windows, the repair of two windows blocks the UI thread for approximately 65 ms. On a busy computer, single repairs needed more than 1 second. The time that the driver needs for its own start is not in these numbers.
