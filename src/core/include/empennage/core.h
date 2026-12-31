@@ -17,7 +17,7 @@ typedef enum emp_result {
     EMP_ERROR_ALREADY_STARTED,
     EMP_ERROR_NOT_STARTED,
     EMP_ERROR_OUT_OF_MEMORY,
-    EMP_ERROR_NOT_SUPPORTED,    /* This version or this system does not have the function. */
+    EMP_ERROR_NOT_SUPPORTED,    /* This version, this build or this system does not have the function. */
     EMP_ERROR_INVALID_ARGUMENT, /* The log contains the reason. */
     EMP_ERROR_WRONG_THREAD,     /* The caller is not the UI thread. */
     EMP_ERROR_LIMIT_REACHED,    /* The value or the number of objects is above a fixed limit. See limits.h. */
@@ -30,6 +30,8 @@ typedef enum emp_result {
     EMP_ERROR_GPU_LOST          /* The GPU driver reset, and the renderer could not continue. */
 } emp_result_t;
 
+/* The CMake options EMP_RENDERER_VULKAN and EMP_RENDERER_SOFTWARE can leave out one renderer. EMP_RENDERER_AUTO is then the other
+ * one, without a fallback. If the app selects the missing one, emp_start returns EMP_ERROR_NOT_SUPPORTED. */
 typedef enum emp_renderer {
     /* Vulkan with a GPU. If it is not available, the software renderer and a warning in the log. If Vulkan starts, but it
      * cannot show images in the first window, emp_window_open changes to the software renderer. */

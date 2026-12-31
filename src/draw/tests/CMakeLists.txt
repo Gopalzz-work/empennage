@@ -18,6 +18,9 @@ emp_add_test(draw_full_memory MODULE draw SOURCES test_full_memory.c VULKAN_ONLY
   INTERNALS platform gpu
   LIBRARIES Vulkan::Headers)
 emp_add_test(draw_unsupported MODULE draw SOURCES test_unsupported.c VULKAN_ONLY INTERNALS core)
+if(NOT EMP_RENDERER_SOFTWARE)
+  emp_add_test(draw_canvas_without_software MODULE draw SOURCES test_canvas_without_software.c VULKAN_ONLY INTERNALS core)
+endif()
 emp_add_test(draw_images MODULE draw SOURCES test_images.c draw_test.c image_data.c VULKAN)
 emp_add_test(draw_image_changes MODULE draw SOURCES test_image_changes.c draw_test.c image_data.c VULKAN
   INTERNALS gpu
