@@ -89,8 +89,8 @@ The size of the program of `examples/fetch_content` in a release build, in MB (1
 
 | Build | Windows, MSVC 19.52 | Linux, GCC 13.3 |
 | --- | --- | --- |
-| Both renderers | 2.69 | 3.52 |
-| Software renderer only | 2.57 | 3.38 |
+| Both renderers | 2.69 | 3.37 |
+| Software renderer only | 2.57 | 3.23 |
 | Vulkan only | 2.48 | 2.94 |
 
 - With both options off, CMake stops with an error.
