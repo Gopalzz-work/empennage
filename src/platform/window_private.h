@@ -143,6 +143,24 @@ typedef enum emp_show_result {
     EMP_SHOW_FAILED /* SDL_GetError has the reason. */
 } emp_show_result_t;
 
+/* The rows of an image that wait for something. If there are none, first > last. */
+typedef struct emp_rows {
+    int32_t first;
+    int32_t last;
+} emp_rows_t;
+
+static inline void emp_rows_clear(emp_rows_t *rows)
+{
+    *rows = (emp_rows_t){.first = INT32_MAX, .last = -1};
+}
+
+/* Adds all rows from first to last, and the rows between them and the other ones. */
+static inline void emp_rows_add(emp_rows_t *rows, int32_t first, int32_t last)
+{
+    rows->first = first < rows->first ? first : rows->first;
+    rows->last = last > rows->last ? last : rows->last;
+}
+
 /* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. Returns false if the
  * rows must wait for emp_software_show_again. The log contains an error, and the rows then do not wait. */
 bool emp_sdl_show_rows(emp_window_t *window, const emp_software_image_t *image, int32_t first_row, int32_t last_row);

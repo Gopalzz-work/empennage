@@ -79,4 +79,7 @@ typedef struct vulkan_spy {
 /* The library exports this function as "emp_test_vulkan_spy". */
 typedef vulkan_spy_t *(*vulkan_spy_fn_t)(void);
 
+/* For a test, in vulkan_spy_loader.c: loads the library and selects it for the next emp_start. Returns NULL after an error. */
+vulkan_spy_t *emp_test_open_vulkan_spy(void);
+
 #endif

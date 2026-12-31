@@ -26,8 +26,7 @@ typedef struct shared_buffer {
     struct wl_buffer *buffer;
     emp_window_t *window;
     uint8_t *pixels;
-    int32_t first_row; /* The rows that are out of date. If there are none, first_row > last_row. */
-    int32_t last_row;
+    emp_rows_t rows; /* The rows that are out of date */
     bool busy; /* The compositor reads the pixels. */
 } shared_buffer_t;
 
@@ -279,7 +278,7 @@ static bool make_buffers(emp_window_t *window, struct emp_wayland_image *image, 
         image->buffers[i] = (shared_buffer_t){.buffer = (struct wl_buffer *)buffer,
                                               .window = window,
                                               .pixels = image->memory + offset,
-                                              .last_row = image->height - 1};
+                                              .rows = {.first = 0, .last = image->height - 1}};
         complete = buffer != NULL &&
                    library.add_listener(buffer, (void (**)(void))&listener, &image->buffers[i]) == 0;
     }
@@ -327,12 +326,6 @@ static struct emp_wayland_image *make_image(emp_window_t *window, int32_t width,
     return image;
 }
 
-static void add_rows(shared_buffer_t *buffer, int32_t first_row, int32_t last_row)
-{
-    buffer->first_row = first_row < buffer->first_row ? first_row : buffer->first_row;
-    buffer->last_row = last_row > buffer->last_row ? last_row : buffer->last_row;
-}
-
 /* Copies the rows that are out of date. The image of the display can have a different size than the window for a short
  * time. */
 static void update_buffer(const struct emp_wayland_image *image, shared_buffer_t *buffer, const emp_software_image_t *source)
@@ -340,11 +333,10 @@ static void update_buffer(const struct emp_wayland_image *image, shared_buffer_t
     const size_t source_row = (size_t)source->width * PIXEL_SIZE;
     const size_t target_row = (size_t)image->width * PIXEL_SIZE;
     const size_t length = source_row < target_row ? source_row : target_row;
-    for (int32_t row = buffer->first_row; row <= buffer->last_row && row < source->height; row++) {
+    for (int32_t row = buffer->rows.first; row <= buffer->rows.last && row < source->height; row++) {
         (void)memcpy(buffer->pixels + (size_t)row * target_row, source->pixels + (size_t)row * source_row, length);
     }
-    buffer->first_row = INT32_MAX;
-    buffer->last_row = -1;
+    emp_rows_clear(&buffer->rows);
 }
 
 static void send_buffer(struct emp_wayland_image *image, shared_buffer_t *buffer, int32_t first_row, int32_t last_row)
@@ -389,7 +381,7 @@ emp_show_result_t emp_wayland_show_rows(emp_window_t *window, const emp_software
     shared_buffer_t *buffer = NULL;
     for (size_t i = 0; i < BUFFERS; i++) {
         if (first_row <= last_row) {
-            add_rows(&image->buffers[i], first_row, last_row);
+            emp_rows_add(&image->buffers[i].rows, first_row, last_row);
         }
         buffer = buffer == NULL && !image->buffers[i].busy ? &image->buffers[i] : buffer;
     }

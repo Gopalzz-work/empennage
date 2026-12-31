@@ -6,29 +6,16 @@
 #include <empennage/testkit.h>
 #include <lvgl.h>
 
-#include <SDL3/SDL.h>
-
-#include <stdlib.h>
 #include <string.h>
 
 static vulkan_spy_t *spy;
 static uint8_t first_frame[FRAME_SIZE];
 static lv_obj_t *label;
 
-static vulkan_spy_t *load_spy(void)
-{
-    const char *path = getenv("EMP_TEST_VULKAN_SPY");
-    SDL_SharedObject *library = path != NULL ? SDL_LoadObject(path) : NULL;
-    const vulkan_spy_fn_t get_spy =
-        library != NULL ? (vulkan_spy_fn_t)SDL_LoadFunction(library, "emp_test_vulkan_spy") : NULL;
-    emp_check(get_spy != NULL && SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, path), "the Vulkan library for tests loads");
-    return get_spy != NULL ? get_spy() : NULL;
-}
-
 vulkan_spy_t *failing_app_start(void)
 {
     static const emp_style_t page = {.flow = EMP_COLUMN, .gap = 2, .pad = 3, .bg = EMP_BACKGROUND};
-    spy = load_spy();
+    spy = emp_test_open_vulkan_spy();
     if (spy == NULL ||
         emp_test_start(&(emp_test_desc_t){.width = FAILING_APP_WIDTH, .height = FAILING_APP_HEIGHT}) != EMP_OK) {
         emp_check(false, "the test app starts");
