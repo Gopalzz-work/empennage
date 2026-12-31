@@ -138,7 +138,9 @@ static void check_canvas(void)
     emp_check_image("image_blue");
 }
 
-/* The app draws into the canvas with the functions of LVGL, and it can then read the pixels. */
+/* The app draws into the canvas with the functions of LVGL, and it can then read the pixels. The software renderer draws them.
+ * draw_canvas_without_software has the checks of a build without it. */
+#if LV_USE_DRAW_SW
 static void check_canvas_drawing(void)
 {
     static uint8_t pixels[IMAGE_WIDTH * IMAGE_HEIGHT * 4];
@@ -172,6 +174,11 @@ static void check_canvas_drawing(void)
               "the memory of the canvas has the pixels");
     emp_check_image("image_canvas");
 }
+#else
+static void check_canvas_drawing(void)
+{
+}
+#endif
 
 static void check_draw_buffer(void)
 {
