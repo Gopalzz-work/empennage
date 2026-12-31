@@ -242,9 +242,12 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_pipelines(VkDevice device, VkPipeli
                                                        const VkAllocationCallbacks *allocator, VkPipeline *pipelines)
 {
     VkResult result = VK_SUCCESS;
-    return vulkan_fault("vkCreateGraphicsPipelines", &result)
-               ? result
-               : real.CreateGraphicsPipelines(device, cache, count, infos, allocator, pipelines);
+    if (vulkan_fault("vkCreateGraphicsPipelines", &result)) {
+        return result;
+    }
+    result = real.CreateGraphicsPipelines(device, cache, count, infos, allocator, pipelines);
+    emp_test_vulkan_spy()->pipelines += result == VK_SUCCESS ? count : 0U;
+    return result;
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL get_swapchain_images(VkDevice device, VkSwapchainKHR swapchain, uint32_t *count,

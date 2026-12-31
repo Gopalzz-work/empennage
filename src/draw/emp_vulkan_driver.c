@@ -53,20 +53,12 @@ static void stop_objects(void)
     emp_draw_boxes_stop();
 }
 
+/* A pipeline is not here, except that of the boxes: the first frame that needs it makes it. */
 static emp_result_t start_objects(void)
 {
     emp_result_t result = emp_draw_batch_start();
     if (result == EMP_OK) {
         result = emp_draw_boxes_start();
-    }
-    if (result == EMP_OK) {
-        result = emp_draw_lines_start();
-    }
-    if (result == EMP_OK) {
-        result = emp_draw_images_start();
-    }
-    if (result == EMP_OK) {
-        result = emp_draw_blur_start();
     }
     if (result == EMP_OK) {
         result = emp_draw_text_start();

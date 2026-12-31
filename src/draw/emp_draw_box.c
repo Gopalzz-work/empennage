@@ -37,34 +37,38 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 6, .format = VK_FORMAT_R32G32B32_SFLOAT, .offset = offsetof(shape_t, color.gradient)},
 };
 
-static emp_gpu_pipeline_t *box_pipeline;
-static emp_gpu_pipeline_t *mask_pipeline;
-
-emp_result_t emp_draw_boxes_start(void)
-{
-    emp_gpu_pipeline_desc_t desc = {
+static emp_draw_pipeline_t box_pipeline = {
+    .desc = {
         .vertex = {box_vert, sizeof(box_vert)},
         .fragment = {box_frag, sizeof(box_frag)},
         .instance_size = sizeof(shape_t),
         .attributes = attributes,
         .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
         .blend = EMP_GPU_BLEND_ALPHA,
-    };
-    const emp_result_t result = emp_draw_pipeline_create(desc, &box_pipeline);
-    if (result != EMP_OK) {
-        return result;
-    }
-    desc.fragment = (emp_gpu_shader_t){mask_frag, sizeof(mask_frag)};
-    desc.blend = EMP_GPU_BLEND_MASK;
-    return emp_draw_pipeline_create(desc, &mask_pipeline);
+    },
+};
+
+static emp_draw_pipeline_t mask_pipeline = {
+    .desc = {
+        .vertex = {box_vert, sizeof(box_vert)},
+        .fragment = {mask_frag, sizeof(mask_frag)},
+        .instance_size = sizeof(shape_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_MASK,
+    },
+};
+
+/* A driver that cannot make a pipeline thus fails at the start, and EMP_RENDERER_AUTO can select the software renderer. */
+emp_result_t emp_draw_boxes_start(void)
+{
+    return emp_draw_pipeline_make(&box_pipeline);
 }
 
 void emp_draw_boxes_stop(void)
 {
-    emp_gpu_pipeline_destroy(mask_pipeline);
-    emp_gpu_pipeline_destroy(box_pipeline);
-    mask_pipeline = NULL;
-    box_pipeline = NULL;
+    emp_draw_pipeline_destroy(&mask_pipeline);
+    emp_draw_pipeline_destroy(&box_pipeline);
 }
 
 /* --- Values of a shape --- */
@@ -109,7 +113,7 @@ static shape_t make_shape(const edges_t *edges, int32_t radius, lv_color_t color
 }
 
 /* Draws the shape. It changes only the pixels that are in bounds and in clip. */
-static void add_shape(emp_draw_frame_t *frame, const emp_gpu_pipeline_t *pipeline, shape_t *shape,
+static void add_shape(emp_draw_frame_t *frame, emp_draw_pipeline_t *pipeline, shape_t *shape,
                       const lv_area_t *bounds, const lv_area_t *clip)
 {
     if (emp_draw_visible(bounds, clip, shape->area)) {
@@ -127,7 +131,7 @@ void emp_draw_fill(emp_draw_frame_t *frame, const lv_draw_fill_dsc_t *fill, cons
     if (fill->grad.dir != LV_GRAD_DIR_NONE && !emp_draw_gradient(&fill->grad, area, fill->opa, &shape.color)) {
         return;
     }
-    add_shape(frame, box_pipeline, &shape, area, clip);
+    add_shape(frame, &box_pipeline, &shape, area, clip);
 }
 
 /* The hole is the area inside the border. On a side without a border, the hole goes past the corners of the box. */
@@ -147,7 +151,7 @@ void emp_draw_border(emp_draw_frame_t *frame, const lv_draw_border_dsc_t *border
     };
     write_box(shape.hole, &hole);
     shape.hole_radius = LV_MAX(shape.box_radius - width, 0.0f);
-    add_shape(frame, box_pipeline, &shape, area, clip);
+    add_shape(frame, &box_pipeline, &shape, area, clip);
 }
 
 /* The software renderer of LVGL blurs a shadow with two box filters. A filter with an even number of pixels has no pixel
@@ -183,7 +187,7 @@ void emp_draw_box_shadow(emp_draw_frame_t *frame, const lv_draw_box_shadow_dsc_t
     lv_area_t bounds = core;
     const int32_t blur_pixels = (shadow->width + 1) / 2;
     lv_area_increase(&bounds, blur_pixels, blur_pixels);
-    add_shape(frame, box_pipeline, &shape, &bounds, clip);
+    add_shape(frame, &box_pipeline, &shape, &bounds, clip);
 }
 
 void emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask, const lv_area_t *area,
@@ -193,5 +197,5 @@ void emp_draw_mask(emp_draw_frame_t *frame, const lv_draw_mask_rect_dsc_t *mask,
     lv_area_move(&box, -frame->surface.origin.x, -frame->surface.origin.y);
     const edges_t edges = edges_of(&box, 0.0f);
     shape_t shape = make_shape(&edges, mask->radius, lv_color_black(), LV_OPA_COVER);
-    add_shape(frame, mask_pipeline, &shape, mask->keep_outside != 0U ? &box : area, clip);
+    add_shape(frame, &mask_pipeline, &shape, mask->keep_outside != 0U ? &box : area, clip);
 }
