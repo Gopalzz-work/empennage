@@ -9,10 +9,10 @@ if(EMP_BUILD_TESTKIT OR EMP_BUILD_MCP)
   set(png_sources emp_png_file.c)
 endif()
 
-# Only the devtools use these sources.
-set(devtools_sources "")
-if(EMP_BUILD_DEVTOOLS)
-  set(devtools_sources emp_file.c)
+# Only the pipeline cache of the Vulkan renderer and the devtools use these sources.
+set(file_sources "")
+if(EMP_RENDERER_VULKAN OR EMP_BUILD_DEVTOOLS)
+  set(file_sources emp_file.c)
 endif()
 
 # Only the MCP server uses these sources.
@@ -45,7 +45,7 @@ emp_add_module(platform
     emp_windowless.c
     ${software_sources}
     ${png_sources}
-    ${devtools_sources}
+    ${file_sources}
     ${mcp_sources}
   DEPENDS core
   LIBRARIES lvgl::lvgl SDL3::SDL3 ${mcp_libraries})

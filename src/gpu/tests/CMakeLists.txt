@@ -20,6 +20,11 @@ emp_add_test(gpu_texture MODULE gpu SOURCES test_texture.c VULKAN_ONLY
 emp_add_test(gpu_memory MODULE gpu SOURCES test_gpu_memory.c VULKAN_ONLY
   INTERNALS gpu
   LIBRARIES Vulkan::Headers)
+if(TARGET vulkan_spy)
+  emp_add_test(gpu_pipeline_cache MODULE gpu SOURCES test_pipeline_cache.c VULKAN_ONLY
+    LIBRARIES SDL3::SDL3 Vulkan::Headers)
+  emp_use_vulkan_spy(gpu_pipeline_cache)
+endif()
 emp_add_test(gpu_leak MODULE gpu SOURCES test_leak.c VULKAN_ONLY
   INTERNALS core gpu
   LIBRARIES Vulkan::Headers)

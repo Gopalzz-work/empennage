@@ -82,6 +82,9 @@ typedef struct emp_gpu_functions {
     PFN_vkDestroyShaderModule DestroyShaderModule;
     PFN_vkCreatePipelineLayout CreatePipelineLayout;
     PFN_vkDestroyPipelineLayout DestroyPipelineLayout;
+    PFN_vkCreatePipelineCache CreatePipelineCache;
+    PFN_vkDestroyPipelineCache DestroyPipelineCache;
+    PFN_vkGetPipelineCacheData GetPipelineCacheData;
     PFN_vkCreateGraphicsPipelines CreateGraphicsPipelines;
     PFN_vkDestroyPipeline DestroyPipeline;
     PFN_vkCmdPipelineBarrier2 CmdPipelineBarrier2;
@@ -376,5 +379,19 @@ struct emp_gpu_pipeline {
     VkPipelineLayout layout;
     uint32_t push_constant_size;
 };
+
+/* --- The file for the pipelines, in emp_gpu_pipeline_cache.c --- */
+
+/* Copies the path. NULL: no file. No device runs. */
+void emp_gpu_pipeline_cache_set_file(const char *path);
+
+/* Reads the file and makes the cache. A failure is only a warning in the log. */
+void emp_gpu_pipeline_cache_start(void);
+
+/* Writes the file if the app made new pipelines, and destroys the cache. The device still exists. */
+void emp_gpu_pipeline_cache_stop(void);
+
+/* Returns VK_NULL_HANDLE if the app wants no file, or if the driver cannot make a cache. */
+VkPipelineCache emp_gpu_pipeline_cache(void);
 
 #endif

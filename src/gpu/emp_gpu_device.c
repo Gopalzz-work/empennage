@@ -315,7 +315,7 @@ static void read_info(void)
 
 /* --- Start and stop --- */
 
-/* Selects the GPU of the instance and starts it. The caller calls emp_gpu_stop after an error. */
+/* Selects the GPU of the instance and starts it. The caller calls stop_vulkan after an error. */
 static emp_result_t start_device(void)
 {
     emp_gpu_set_lost(false);
@@ -335,6 +335,7 @@ static emp_result_t start_device(void)
         result = emp_gpu_textures_start();
     }
     if (result == EMP_OK) {
+        emp_gpu_pipeline_cache_start();
         read_info();
         emp_gpu_messages_log();
     }
@@ -345,6 +346,7 @@ static emp_result_t start_device(void)
 static void stop_device(void)
 {
     if (gpu.device != NULL && emp_vk.DestroyDevice != NULL) {
+        emp_gpu_pipeline_cache_stop();
         emp_gpu_textures_stop();
         emp_gpu_upload_stop();
         emp_gpu_queue_stop();
@@ -355,25 +357,8 @@ static void stop_device(void)
     gpu_info = (emp_renderer_info_t){0};
 }
 
-emp_result_t emp_gpu_start(const emp_config_t *config)
-{
-    start_config = *config;
-    emp_gpu_messages_start();
-    emp_result_t result = emp_gpu_load_library();
-    if (result == EMP_OK) {
-        result = start_instance(config->vulkan_validation);
-    }
-    if (result == EMP_OK) {
-        result = start_device();
-    }
-    if (result != EMP_OK) {
-        emp_gpu_stop();
-    }
-    return result;
-}
-
 /* A failed start also calls this function, thus each object can be missing. */
-void emp_gpu_stop(void)
+static void stop_vulkan(void)
 {
     stop_device();
     if (messenger != VK_NULL_HANDLE) {
@@ -387,6 +372,40 @@ void emp_gpu_stop(void)
     emp_gpu_messages_stop();
 }
 
+static emp_result_t start_vulkan(void)
+{
+    emp_gpu_messages_start();
+    emp_result_t result = emp_gpu_load_library();
+    if (result == EMP_OK) {
+        result = start_instance(start_config.vulkan_validation);
+    }
+    if (result == EMP_OK) {
+        result = start_device();
+    }
+    if (result != EMP_OK) {
+        stop_vulkan();
+    }
+    return result;
+}
+
+emp_result_t emp_gpu_start(const emp_config_t *config)
+{
+    start_config = *config;
+    start_config.pipeline_cache_file = NULL; /* The text of the app can end after emp_start. */
+    emp_gpu_pipeline_cache_set_file(config->pipeline_cache_file);
+    const emp_result_t result = start_vulkan();
+    if (result != EMP_OK) {
+        emp_gpu_pipeline_cache_set_file(NULL);
+    }
+    return result;
+}
+
+void emp_gpu_stop(void)
+{
+    stop_vulkan();
+    emp_gpu_pipeline_cache_set_file(NULL);
+}
+
 /* Programs that record or draw over other windows add a layer to Vulkan, and such a layer can lose memory with each new
  * instance (measured: 26 MB). Thus the instance stays if this is possible. */
 emp_result_t emp_gpu_restart(bool new_instance)
@@ -394,13 +413,13 @@ emp_result_t emp_gpu_restart(bool new_instance)
     const emp_renderer_info_t old_info = gpu_info;
     emp_result_t result = EMP_OK;
     if (new_instance || gpu.instance == NULL) {
-        emp_gpu_stop();
-        result = emp_gpu_start(&start_config);
+        stop_vulkan();
+        result = start_vulkan();
     } else {
         stop_device();
         result = start_device();
         if (result != EMP_OK) {
-            emp_gpu_stop();
+            stop_vulkan();
         }
     }
     if (result != EMP_OK) {

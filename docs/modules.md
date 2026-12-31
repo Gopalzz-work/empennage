@@ -59,7 +59,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTKIT` or `EMP_BUILD_MCP` is on.
 
-**Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
+**Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` or `EMP_RENDERER_VULKAN` is on.
 
 **Inspector.** `docs/inspector.md` describes what a developer sees.
 
@@ -189,6 +189,8 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 
 **Memory types.** `gpu_memory.h` has one rule for each kind of memory: images, buffers that the CPU writes, and buffers that the CPU reads. A GPU that shares its memory with the CPU uses the same rules. It also uses a staging buffer for a texture. A direct write of the CPU into the image is a second code path. Add it only if a measurement shows that the copy is too slow.
 
+**Pipeline cache.** `emp_gpu_pipeline_cache.c` reads the file of `pipeline_cache_file` when the device starts, and writes it when the device stops. Most pipelines do not exist earlier, and a write while the app runs would delay a frame. The file has a header with the driver and a hash of the data, because a driver can crash with damaged data. If you change the header, change the last character of its name. `emp_file_replace` of the platform module writes a second file and renames it. A lost device writes no file, because its pipelines can be the reason of the loss. An error of the cache never stops a start or a frame, thus this file does not use `emp_gpu_check`.
+
 **Order of the work.** The GPU does the work in the order of the calls. `emp_gpu_upload.c` records the work for textures into the active frame. Without an active frame, it uses its own commands, and the GPU gets them before the next frame. For this reason only one frame is active at a time.
 
 **Textures.** Between two functions, a texture with content is always ready for a fragment shader. A pass cannot change the state of a texture, thus `emp_gpu_bind` needs this. Each texture has its own descriptor set from the time of its creation, and a steady frame allocates none. A destroyed texture stays in a list until the GPU completed the last submission that can use it. `emp_gpu_frame_begin`, `emp_gpu_texture_create` and `emp_gpu_texture_destroy` look at this list. An app without a new frame thus keeps this memory until its next frame.
@@ -224,6 +226,7 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
 | Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
+| Pipeline cache | `gpu/emp_gpu_pipeline_cache.c`, `platform/emp_file.c` |
 | GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | Boxes | `draw/emp_draw_unit.c`, `emp_draw_batch.c`, `emp_draw_box.c`, `draw/shaders` |
 | Images, lines and layers | `draw/emp_draw_image*.c`, `emp_draw_line.c`, `emp_draw_layer.c`, `emp_draw_blur.c`, `emp_draw_texture_pool.c` |

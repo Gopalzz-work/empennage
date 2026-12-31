@@ -29,6 +29,8 @@ static struct {
     PFN_vkBindBufferMemory BindBufferMemory;
     PFN_vkBindImageMemory BindImageMemory;
     PFN_vkAllocateDescriptorSets AllocateDescriptorSets;
+    PFN_vkCreatePipelineCache CreatePipelineCache;
+    PFN_vkGetPipelineCacheData GetPipelineCacheData;
     PFN_vkCreateGraphicsPipelines CreateGraphicsPipelines;
     PFN_vkGetSwapchainImagesKHR GetSwapchainImagesKHR;
     PFN_vkGetSemaphoreCounterValue GetSemaphoreCounterValue;
@@ -237,6 +239,24 @@ static VKAPI_ATTR VkResult VKAPI_CALL allocate_sets(VkDevice device, const VkDes
     return vulkan_fault("vkAllocateDescriptorSets", &result) ? result : real.AllocateDescriptorSets(device, info, sets);
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL create_pipeline_cache(VkDevice device, const VkPipelineCacheCreateInfo *info,
+                                                            const VkAllocationCallbacks *allocator, VkPipelineCache *cache)
+{
+    VkResult result = VK_SUCCESS;
+    emp_test_vulkan_spy()->pipeline_caches++;
+    emp_test_vulkan_spy()->pipeline_cache_size = info->initialDataSize;
+    return vulkan_fault("vkCreatePipelineCache", &result) ? result
+                                                          : real.CreatePipelineCache(device, info, allocator, cache);
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL get_pipeline_cache_data(VkDevice device, VkPipelineCache cache, size_t *size,
+                                                              void *data)
+{
+    VkResult result = VK_SUCCESS;
+    return vulkan_fault("vkGetPipelineCacheData", &result) ? result
+                                                           : real.GetPipelineCacheData(device, cache, size, data);
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL create_pipelines(VkDevice device, VkPipelineCache cache, uint32_t count,
                                                        const VkGraphicsPipelineCreateInfo *infos,
                                                        const VkAllocationCallbacks *allocator, VkPipeline *pipelines)
@@ -247,6 +267,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_pipelines(VkDevice device, VkPipeli
     }
     result = real.CreateGraphicsPipelines(device, cache, count, infos, allocator, pipelines);
     emp_test_vulkan_spy()->pipelines += result == VK_SUCCESS ? count : 0U;
+    emp_test_vulkan_spy()->cached_pipelines += result == VK_SUCCESS && cache != VK_NULL_HANDLE ? count : 0U;
     return result;
 }
 
@@ -389,6 +410,7 @@ static VKAPI_ATTR void VKAPI_CALL get_properties(VkPhysicalDevice device, VkPhys
     real.GetPhysicalDeviceProperties(device, properties);
     const VkPhysicalDeviceType *type = emp_test_vulkan_spy()->device_type;
     properties->deviceType = type != NULL ? *type : properties->deviceType;
+    properties->driverVersion += emp_test_vulkan_spy()->other_driver ? 1U : 0U;
 }
 
 static VKAPI_ATTR void VKAPI_CALL get_queue_families(VkPhysicalDevice device, uint32_t *count,
@@ -466,6 +488,8 @@ static const struct {
     {"vkBindBufferMemory", (PFN_vkVoidFunction)bind_buffer_memory, &real.BindBufferMemory},
     {"vkBindImageMemory", (PFN_vkVoidFunction)bind_image_memory, &real.BindImageMemory},
     {"vkAllocateDescriptorSets", (PFN_vkVoidFunction)allocate_sets, &real.AllocateDescriptorSets},
+    {"vkCreatePipelineCache", (PFN_vkVoidFunction)create_pipeline_cache, &real.CreatePipelineCache},
+    {"vkGetPipelineCacheData", (PFN_vkVoidFunction)get_pipeline_cache_data, &real.GetPipelineCacheData},
     {"vkCreateGraphicsPipelines", (PFN_vkVoidFunction)create_pipelines, &real.CreateGraphicsPipelines},
     {"vkGetSwapchainImagesKHR", (PFN_vkVoidFunction)get_swapchain_images, &real.GetSwapchainImagesKHR},
     {"vkGetSemaphoreCounterValue", (PFN_vkVoidFunction)get_counter, &real.GetSemaphoreCounterValue},

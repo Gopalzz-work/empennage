@@ -62,6 +62,7 @@ emp_subpixel_t: EMP_SUBPIXEL_AUTO, _OFF, _RGB, _BGR
 emp_config_t {
   emp_renderer_t renderer; emp_subpixel_t subpixel_text;
   bool vulkan_validation; /* Use the Vulkan validation layers */
+  const char *pipeline_cache_file; /* A file that keeps the Vulkan pipelines for the next start */
 }
 emp_start(const emp_config_t *config);
 emp_stop(void);

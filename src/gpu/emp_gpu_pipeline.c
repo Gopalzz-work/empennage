@@ -143,8 +143,8 @@ static emp_result_t create_pipeline(const emp_gpu_pipeline_desc_t *desc, const V
         .pDynamicState = &dynamic,
         .layout = pipeline->layout,
     };
-    return emp_gpu_check(emp_vk.CreateGraphicsPipelines(emp_gpu_device()->device, VK_NULL_HANDLE, 1, &info, NULL,
-                                                        &pipeline->pipeline),
+    return emp_gpu_check(emp_vk.CreateGraphicsPipelines(emp_gpu_device()->device, emp_gpu_pipeline_cache(), 1, &info,
+                                                        NULL, &pipeline->pipeline),
                          "vkCreateGraphicsPipelines");
 }
 
