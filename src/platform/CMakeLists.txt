@@ -1,3 +1,8 @@
+set(software_sources "")
+if(EMP_RENDERER_SOFTWARE)
+  set(software_sources emp_software_driver.c)
+endif()
+
 # Only the testkit and the MCP server use these sources. An app does not get them.
 set(png_sources "")
 if(EMP_BUILD_TESTKIT OR EMP_BUILD_MCP)
@@ -33,11 +38,11 @@ emp_add_module(platform
     emp_sdl_monitor.c
     emp_sdl_pixel_order.c
     emp_sdl_window.c
-    emp_software_driver.c
     emp_utf8.c
     emp_vulkan_surface.c
     emp_window.c
     emp_windowless.c
+    ${software_sources}
     ${png_sources}
     ${devtools_sources}
     ${mcp_sources}
