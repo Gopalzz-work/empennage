@@ -5,6 +5,7 @@
 
 #include <emp_internal/render_driver.h>
 #include <empennage/core.h>
+#include <empennage/window.h>
 #include <lvgl.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -64,5 +65,10 @@ bool emp_platform_stop_later(void (*stop)(void));
  * frame. If a callback calls emp_stop, Empennage does not run after the step, and the caller must not use LVGL. The next
  * call returns EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_platform_step(uint32_t max_wait_ms);
+
+/* For tests: returns the image that a window on Wayland showed last, in LV_COLOR_FORMAT_XRGB8888 without padding between the
+ * rows. The compositor can still read it. Writes the size in display pixels. Returns NULL if there is no such image, and on
+ * each other system: SDL_GetWindowSurface then has the image. */
+uint8_t *emp_wayland_shown_image(const emp_window_t *window, int32_t *width, int32_t *height);
 
 #endif

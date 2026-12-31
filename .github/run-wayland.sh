@@ -11,6 +11,7 @@ WLR_BACKENDS=headless WLR_RENDERER=pixman labwc > "$log" 2>&1 &
 compositor=$!
 
 stop() {
+  kill -CONT "$compositor" 2> /dev/null || true # A failed test can leave it stopped.
   kill -TERM "$compositor" 2> /dev/null || true # It ended already after an error.
   wait "$compositor" || true
   rm -r "$XDG_RUNTIME_DIR"
@@ -29,8 +30,14 @@ if [ -z "$socket" ]; then
 fi
 
 export WAYLAND_DISPLAY=$socket
+# The file of the socket exists a short time before labwc accepts a connection.
+for _ in {1..100}; do
+  if wlr-randr > /dev/null 2>&1; then break; fi
+  sleep 0.1
+done
 export SDL_VIDEO_DRIVER=wayland # Without a Wayland window, the app then stops and does not use X11.
 export EMP_TEST_SCALE=$scale # platform_real_window compares it with the scale of its window.
+export EMP_TEST_COMPOSITOR=$compositor # platform_wayland_image stops the compositor for a short time.
 unset DISPLAY
 wlr-randr --output HEADLESS-1 --scale "$scale"
 wlr-randr
