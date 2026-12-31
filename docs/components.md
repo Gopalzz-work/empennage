@@ -223,6 +223,7 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 - An array in the descriptor has a limit in `limits.h`. `emp_component_check_limit` checks it before a loop uses the number.
 - A text of the app can be a part of the old text of the component, for example `emp_text_input_text(input) + 1`. Copy it before you release or change the old text. `emp_component_set_text` and `emp_accessibility_set` do this. `lv_label_set_text` does not.
 - If the component has a value, add it to `emp_mcp_value_of` and to `test_tree.c` of the module `mcp`. A coding agent then sees it in the widget tree. If the public header has no get function for a part of the value, add an internal one to `component_value.h`.
+- An input for a password must not show its content to a coding agent. `emp_mcp_value_of` must hide the content, because all tools of the MCP server get it there. With `"all": true`, the tree also has the text of each inner label, thus this label must not contain the password. Add a test for both to `test_tree.c`, and then change the warning in `docs/mcp.md`.
 
 ## 7. Write the tests
 
