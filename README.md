@@ -4,7 +4,7 @@ Empennage is a UI framework for desktop apps in C11. It adds these parts to [LVG
 
 - **Styles** with the names and the scales of Tailwind CSS, as C structs. The compiler finds a wrong field name.
 - **Themes** that an app can change while it runs, with a light and a dark theme.
-- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table.
+- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table, and a box for the layout.
 - **A Vulkan renderer**, and the software renderer of LVGL for a computer without a usable GPU.
 
 An app can use the functions of LVGL and Empennage together.

@@ -4,9 +4,11 @@
 
 #include <string.h>
 
-enum { STEPS_MAX = 200 };
+/* A child of a box can draw 4 logical pixels outside of it (box.h). The display scale is 1. */
+enum { STEPS_MAX = 200, BOX_OUTSIDE = 4 };
 
-/* Returns true if no parent up to the screen cuts the widget or its focus ring. A text can be wider than its label. */
+/* Returns true if no parent up to the screen cuts the widget or its focus ring. A box also shows a ring outside of its
+ * edge. A text can be wider than its label. */
 static bool shows_ring(const lv_obj_t *widget)
 {
     lv_area_t ring;
@@ -18,6 +20,8 @@ static bool shows_ring(const lv_obj_t *widget)
     for (const lv_obj_t *parent = lv_obj_get_parent(widget); parent != NULL && visible; parent = lv_obj_get_parent(parent)) {
         lv_area_t area;
         lv_obj_get_coords(parent, &area);
+        const int32_t outside = lv_obj_is_overflow_visible(parent) ? BOX_OUTSIDE : 0;
+        lv_area_increase(&area, outside, outside);
         visible = ring.x1 >= area.x1 && ring.y1 >= area.y1 && ring.x2 <= area.x2 && ring.y2 <= area.y2;
     }
     return visible;

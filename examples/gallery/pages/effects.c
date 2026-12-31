@@ -22,7 +22,7 @@ static const radius_t radii[] = {
     {"4xl", EMP_RADIUS_4XL},   {"full", EMP_RADIUS_FULL},
 };
 
-/* LVGL cuts a shadow at the edge of the parent, thus the parent has space for it. */
+/* A box cuts all that is more than 4 logical pixels outside of its edge, thus it has space for the shadow. */
 static const emp_style_t shadow_space = {.pad_x = 6, .pad_t = 2, .pad_b = 14, .w = EMP_FIT, .h = EMP_FIT};
 
 static bool build(lv_obj_t *page)

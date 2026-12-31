@@ -19,7 +19,7 @@ emp_result_t gallery_take_error(void);
 
 /* --- Parts --- */
 
-/* Makes a widget that has only this style. It does not react to the mouse and does not scroll. */
+/* Makes a box with this style. After an error, it keeps the reason. */
 lv_obj_t *gallery_add_box(lv_obj_t *parent, const emp_style_t *style);
 
 /* Adds a card with a title. Returns the parent for the samples: a row that wraps. */
