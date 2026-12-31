@@ -20,7 +20,8 @@
 #error "Set LV_USE_SDL to 0 in lv_conf.h. It needs SDL2, but Empennage uses SDL3. See docs/build.md."
 #endif
 
-#if LV_USE_DRAW_SDL
+/* LVGL 10 does not have this setting. */
+#if defined(LV_USE_DRAW_SDL) && LV_USE_DRAW_SDL
 #error "Set LV_USE_DRAW_SDL to 0 in lv_conf.h. It needs SDL2, but Empennage uses SDL3. See docs/build.md."
 #endif
 
