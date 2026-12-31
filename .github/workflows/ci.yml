@@ -376,6 +376,7 @@ jobs:
             options: -D EMP_RENDERER_VULKAN=OFF -D EMP_FONT=none
           - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
           - { os: windows-2022, compiler: msvc, example: app_with_test, app: app_with_test, tests: 1 }
+          - { os: windows-2022, compiler: msvc, example: starter, app: starter, tests: 1, copy: ../starter, config: Debug }
           - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello, size: linux-gcc }
           - os: ubuntu-24.04
             compiler: gcc
@@ -393,6 +394,7 @@ jobs:
             options: -D EMP_RENDERER_VULKAN=OFF -D EMP_FONT=none
           - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
           - { os: ubuntu-24.04, compiler: gcc, example: app_with_test, app: app_with_test, tests: 1 }
+          - { os: ubuntu-24.04, compiler: gcc, example: starter, app: starter, tests: 1, copy: ../starter, config: Debug }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -412,11 +414,24 @@ jobs:
           for tool in glslc glslang glslangValidator spirv-as spirv-opt dxc slangc; do
             if command -v "$tool"; then echo "This computer has $tool."; exit 1; fi
           done
+      # A person copies the starter app out of the repo. Thus it must not need a file of the repo.
+      - if: matrix.copy
+        name: Copy the example
+        shell: bash
+        run: cp -R examples/${{ matrix.example }} ${{ matrix.copy }}
       - run: >
-          cmake -S examples/${{ matrix.example }} -B build/example -D CMAKE_BUILD_TYPE=Release
+          cmake -S ${{ matrix.copy || format('examples/{0}', matrix.example) }} -B build/example
+          -D CMAKE_BUILD_TYPE=${{ matrix.config || 'Release' }}
           -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=. ${{ matrix.options }}
           ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
-      - run: cmake --build build/example --config Release --parallel 4
+      - run: cmake --build build/example --config ${{ matrix.config || 'Release' }} --parallel 4
+      # AGENTS.md of the starter app has this command. .mcp.json starts the program.
+      - if: matrix.copy
+        name: Copy the program of the MCP server
+        shell: bash
+        run: |
+          cmake --build build/example --config ${{ matrix.config }} --target mcp_program
+          test -x ${{ matrix.copy }}/mcp/empennage_mcp
       - uses: ./.github/actions/save-build-cache
       # docs/build.md describes the limits.
       - if: matrix.size && needs.plan.outputs.mode != 'none'
@@ -432,15 +447,15 @@ jobs:
       - if: runner.os == 'Windows' && needs.plan.outputs.mode != 'none'
         name: Run the app
         shell: pwsh
-        run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
+        run: .github/run-example.ps1 build/example/${{ matrix.config || 'Release' }}/${{ matrix.app }}.exe
       # CTest must not list a test of Empennage or of a dependency. The test needs no monitor.
       - if: matrix.tests && needs.plan.outputs.mode != 'none'
         name: Test the app
         shell: bash
         run: |
-          ctest --test-dir build/example -C Release --show-only | tee build/tests.txt
+          ctest --test-dir build/example -C ${{ matrix.config || 'Release' }} --show-only | tee build/tests.txt
           grep -qx 'Total Tests: ${{ matrix.tests }}' build/tests.txt
-          ctest --test-dir build/example -C Release --output-on-failure
+          ctest --test-dir build/example -C ${{ matrix.config || 'Release' }} --output-on-failure
       - if: failure() && matrix.tests
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
