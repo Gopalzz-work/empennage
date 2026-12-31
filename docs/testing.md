@@ -90,6 +90,7 @@ A test preset runs 4 tests at the same time. A test that measures time or CPU ti
 | `platform_real_window` | A window opens, shows the widgets, changes its size and closes. The app starts and stops two times. |
 | `platform_real_input` | SDL3 events for the mouse, the wheel, fingers, the keyboard and text reach the widgets. The test puts the events into the queue of SDL3. |
 | `platform_real_focus` | The focus of two windows starts and moves with the keys of SDL3. A key changes only the focus of its own window. |
+| `platform_window_options` | A window without a border, above the others, or at a position. A position on no monitor has no effect. |
 | `platform_real_windows` | `EMP_WINDOWS_MAX` windows show their own UI, get only their own events and close in different orders. |
 | `platform_real_clipboard` | The app exchanges text with a different program. Invalid text and an image do not damage the app. |
 | `platform_event_loop` | An animation draws more than 40 frames in one second. An idle app uses 25 ms of CPU time or less in one second and draws no frame. A timer or a different thread ends the wait. |

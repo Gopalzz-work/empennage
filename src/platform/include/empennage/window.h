@@ -34,6 +34,15 @@ typedef struct emp_window_desc {
     /* The user wants to close the window. Return false to keep it open. NULL: the window closes. */
     bool (*on_close)(emp_window_t *window, void *user_data);
     void *user_data;
+
+    bool borderless;    /* The window has no title bar and no frame. The user cannot move it or change its size with the mouse. */
+    bool always_on_top; /* The window stays above the usual windows of other programs. */
+
+    /* The window opens at x and y: see emp_window_set_position. If no monitor shows a part of the window there, for example
+     * because the user removed a monitor, the system selects the position. false: the system selects the position. */
+    bool has_position;
+    int32_t x;
+    int32_t y;
 } emp_window_desc_t;
 
 /* Opens a window and writes its pointer to window. NULL is a description with all values 0. The function copies the
@@ -60,6 +69,15 @@ lv_group_t *emp_window_focus_group(const emp_window_t *window);
 
 /* Changes the size in logical pixels. The display then gets LV_EVENT_RESOLUTION_CHANGED. */
 emp_result_t emp_window_set_size(emp_window_t *window, int32_t width, int32_t height);
+
+/* Moves the window. x and y are the left upper corner of its content, without the title bar. They use the units of the
+ * desktop of all monitors, not logical pixels, and they can be negative. On Windows and X11, a unit is one pixel. X11 can
+ * move the window later. Returns EMP_ERROR_NOT_SUPPORTED on Wayland, because only the user can move a window there. */
+emp_result_t emp_window_set_position(emp_window_t *window, int32_t x, int32_t y);
+
+/* Writes the position of the window. An app can save it and give it to emp_window_open at the next start. Returns
+ * EMP_ERROR_NOT_SUPPORTED on Wayland. */
+emp_result_t emp_window_position(const emp_window_t *window, int32_t *x, int32_t *y);
 
 /* Changes the title. The function copies the text. */
 emp_result_t emp_window_set_title(emp_window_t *window, const char *title);

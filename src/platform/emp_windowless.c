@@ -22,7 +22,8 @@ static void stop(void)
 
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
-    (void)window;
+    window->windowless_x = desc->has_position ? desc->x : 0;
+    window->windowless_y = desc->has_position ? desc->y : 0;
     /* There is no monitor, thus the pixel order is not known. A test can send EMP_INPUT_PIXEL_ORDER. */
     *size = (emp_window_size_t){
         .width = desc->width,
@@ -48,6 +49,20 @@ static emp_result_t set_title(emp_window_t *window, const char *title)
 {
     (void)window;
     (void)title;
+    return EMP_OK;
+}
+
+static emp_result_t set_position(emp_window_t *window, int32_t x, int32_t y)
+{
+    window->windowless_x = x;
+    window->windowless_y = y;
+    return EMP_OK;
+}
+
+static emp_result_t get_position(const emp_window_t *window, int32_t *x, int32_t *y)
+{
+    *x = window->windowless_x;
+    *y = window->windowless_y;
     return EMP_OK;
 }
 
@@ -99,6 +114,8 @@ const emp_window_system_t emp_windowless_system = {
     .close = close_window,
     .set_size = set_size,
     .set_title = set_title,
+    .set_position = set_position,
+    .get_position = get_position,
     .handle_events = handle_events,
     .wake = wake,
     .set_clipboard = set_clipboard,

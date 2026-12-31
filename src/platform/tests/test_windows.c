@@ -51,6 +51,35 @@ static void check_open(void)
     emp_check(emp_window_open(NULL, NULL) == EMP_ERROR_INVALID_ARGUMENT, "a missing result pointer is an error");
 }
 
+/* There is no monitor, but a test of an app can check the position that the app saves. */
+static void check_position(void)
+{
+    emp_window_t *window = NULL;
+    int32_t x = 1;
+    int32_t y = 1;
+    emp_check(emp_window_open(NULL, &window) == EMP_OK && emp_window_position(window, &x, &y) == EMP_OK && x == 0 && y == 0,
+              "the position of a window without a description is 0, 0");
+    emp_check(emp_window_set_position(window, -20, 30) == EMP_OK && emp_window_position(window, &x, &y) == EMP_OK &&
+                  x == -20 && y == 30,
+              "the position can change");
+    emp_check(emp_window_position(window, NULL, &y) == EMP_ERROR_INVALID_ARGUMENT &&
+                  emp_window_position(window, &x, NULL) == EMP_ERROR_INVALID_ARGUMENT,
+              "a missing result pointer is an error");
+    emp_check(emp_window_set_position(window, 1000001, 0) == EMP_ERROR_INVALID_ARGUMENT &&
+                  emp_window_set_position(window, 0, -1000001) == EMP_ERROR_INVALID_ARGUMENT,
+              "a position far away is an error");
+    emp_check(emp_window_close(window) == EMP_OK, "the window closes");
+    emp_check(emp_window_position(window, &x, &y) == EMP_ERROR_INVALID_ARGUMENT, "a closed window has no position");
+
+    emp_window_desc_t desc = {.has_position = true, .x = 40, .y = 50};
+    emp_check(emp_window_open(&desc, &window) == EMP_OK && emp_window_position(window, &x, &y) == EMP_OK && x == 40 &&
+                  y == 50,
+              "a window opens at its position");
+    emp_check(emp_window_close(window) == EMP_OK, "the window closes");
+    desc.x = INT32_MAX;
+    emp_check(emp_window_open(&desc, &window) == EMP_ERROR_INVALID_ARGUMENT, "a window cannot open far away");
+}
+
 /* LVGL has rules that use its default display. The input must go to the correct window also without them. */
 static void check_input_of_second_window(void)
 {
@@ -106,6 +135,7 @@ int main(void)
     emp_check(emp_window_open(NULL, &window) == EMP_ERROR_NOT_STARTED, "a window needs emp_start");
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     check_open();
+    check_position();
     check_input_of_second_window();
     check_close_by_user();
     check_limit();

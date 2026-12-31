@@ -14,7 +14,8 @@
 enum {
     DEFAULT_WIDTH = 800,
     DEFAULT_HEIGHT = 600,
-    SIZE_MAX_PIXELS = 16384 /* The largest image of most GPUs. The size of an image in bytes is then below 2^31. */
+    SIZE_MAX_PIXELS = 16384, /* The largest image of most GPUs. The size of an image in bytes is then below 2^31. */
+    POSITION_MAX = 1000000   /* Far outside of all monitors. SDL3 gives larger numbers a special meaning. */
 };
 
 static emp_window_t windows[EMP_WINDOWS_MAX];
@@ -99,6 +100,15 @@ static bool is_valid_size(int32_t width, int32_t height)
         return true;
     }
     emp_log(EMP_LOG_ERROR, "A window cannot have the size %d x %d.", (int)width, (int)height);
+    return false;
+}
+
+static bool is_valid_position(int32_t x, int32_t y)
+{
+    if (x >= -POSITION_MAX && x <= POSITION_MAX && y >= -POSITION_MAX && y <= POSITION_MAX) {
+        return true;
+    }
+    emp_log(EMP_LOG_ERROR, "A window cannot have the position %d, %d.", (int)x, (int)y);
     return false;
 }
 
@@ -233,7 +243,7 @@ emp_result_t emp_window_open(const emp_window_desc_t *desc, emp_window_t **windo
     emp_window_desc_t used = desc != NULL ? *desc : (emp_window_desc_t){0};
     used.width = used.width != 0 ? used.width : DEFAULT_WIDTH;
     used.height = used.height != 0 ? used.height : DEFAULT_HEIGHT;
-    if (!is_valid_size(used.width, used.height)) {
+    if (!is_valid_size(used.width, used.height) || (used.has_position && !is_valid_position(used.x, used.y))) {
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     emp_window_t *place = find_window(NULL);
@@ -380,6 +390,31 @@ emp_result_t emp_window_set_title(emp_window_t *window, const char *title)
         return result;
     }
     return emp_platform_window_system()->set_title(window, title != NULL ? title : "");
+}
+
+emp_result_t emp_window_set_position(emp_window_t *window, int32_t x, int32_t y)
+{
+    const emp_result_t result = check_window(window);
+    if (result != EMP_OK) {
+        return result;
+    }
+    if (!is_valid_position(x, y)) {
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return emp_platform_window_system()->set_position(window, x, y);
+}
+
+emp_result_t emp_window_position(const emp_window_t *window, int32_t *x, int32_t *y)
+{
+    const emp_result_t result = check_window(window);
+    if (result != EMP_OK) {
+        return result;
+    }
+    if (x == NULL || y == NULL) {
+        emp_log(EMP_LOG_ERROR, "emp_window_position needs a place for x and for y.");
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return emp_platform_window_system()->get_position(window, x, y);
 }
 
 emp_present_mode_t emp_window_present_mode(const emp_window_t *window)

@@ -51,6 +51,8 @@ typedef struct emp_floating_size {
 struct emp_window {
     lv_display_t *display; /* NULL: this place is free. */
     struct SDL_Window *system_window; /* NULL in windowless mode */
+    int32_t windowless_x; /* the position in windowless mode, because no system keeps it */
+    int32_t windowless_y;
     bool key_repeats;                 /* The last event of the system was a key that the user holds. Its text is next. */
     bool show_failed;                 /* The window did not show the last image of the software renderer. */
     bool closing;          /* The window closes when the current event ends. */
@@ -88,6 +90,10 @@ typedef struct emp_window_system {
     /* Changes the size in logical pixels. The new size comes to emp_window_resized. */
     emp_result_t (*set_size)(emp_window_t *window, int32_t width, int32_t height);
     emp_result_t (*set_title)(emp_window_t *window, const char *title);
+
+    /* The position of the content in the units of the desktop. EMP_ERROR_NOT_SUPPORTED: the system has no positions. */
+    emp_result_t (*set_position)(emp_window_t *window, int32_t x, int32_t y);
+    emp_result_t (*get_position)(const emp_window_t *window, int32_t *x, int32_t *y);
 
     /* Waits for an event, but not longer than max_wait_ms or until the next LVGL timer. Then handles all events. */
     emp_result_t (*handle_events)(uint32_t max_wait_ms);
