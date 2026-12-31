@@ -6,6 +6,7 @@
 # - THIRD_PARTY.md has one row for each dependency.
 # - docs/versioning.md has one row for each public header, and each public name starts with emp_ or EMP_.
 # - docs/api-guide.md names each public function, and a coding agent can read it at one time.
+# - AGENTS.md of the starter app is short, and it names only documents that exist.
 #   cmake -P tests/docs/check_facts.cmake
 
 cmake_minimum_required(VERSION 3.28)
@@ -155,6 +156,23 @@ endforeach()
 if(name_count LESS 500)
   report("The check found only ${name_count} public names. It does not understand the headers.")
 endif()
+
+# --- The starter app
+file(READ "${root}/examples/starter/AGENTS.md" agents)
+string(REGEX REPLACE "[^\n]" "" agents_lines "${agents}")
+string(LENGTH "${agents_lines}" agents_count)
+if(agents_count GREATER 60)
+  report("examples/starter/AGENTS.md has ${agents_count} lines. The limit is 60.")
+endif()
+string(REGEX MATCHALL "docs/[a-z-]+\\.md" agents_documents "${agents}")
+if(NOT "docs/api-guide.md" IN_LIST agents_documents)
+  report("examples/starter/AGENTS.md does not name docs/api-guide.md.")
+endif()
+foreach(document IN LISTS agents_documents)
+  if(NOT EXISTS "${root}/${document}")
+    report("examples/starter/AGENTS.md names ${document}, which does not exist.")
+  endif()
+endforeach()
 
 # --- Links
 file(GLOB documents RELATIVE "${root}" "${root}/docs/*.md")

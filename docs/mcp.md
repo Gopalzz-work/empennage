@@ -24,7 +24,7 @@ if (emp_inspector_start(0) != EMP_OK || emp_mcp_start("My app") != EMP_OK) {
 claude mcp add empennage -- /path/to/empennage_mcp
 ```
 
-This repo has the file `.mcp.json` for its gallery. Claude Code then starts the program in the environment variable `EMPENNAGE_MCP`, or `empennage_mcp` from `PATH`.
+`examples/starter` has these steps already: its debug build has the server, and its target `mcp_program` copies the program. This repo has the file `.mcp.json` for its gallery. Claude Code then starts the program in the environment variable `EMPENNAGE_MCP`, or `empennage_mcp` from `PATH`.
 
 ## Use
 

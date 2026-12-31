@@ -6,6 +6,8 @@ Read the pages in this order. The first page is sufficient for most apps. Read t
 
 ## Write an app
 
+For a new app, copy the folder `examples/starter` and follow its `AGENTS.md`.
+
 - [API guide](docs/api-guide.md): each public function, field and value, one example for each component, and the usual wrong guesses
 - [README](README.md): the full first program and the build file
 - [Tests of an app](docs/testing-apps.md): a test without a window, and golden images
