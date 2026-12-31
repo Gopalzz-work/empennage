@@ -121,7 +121,7 @@ static void check_errors(void)
 static void check_tools(void)
 {
     SDL_Process *app = start_app("First", "normal");
-    emp_check(mcp_succeeds("get_widget_tree", "{}") && mcp_has("\\'component\\':\\'button\\'") && mcp_has("First"),
+    emp_check(mcp_succeeds("get_widget_tree", "{}") && mcp_has("'text':'3 button \\'First\\''}"),
               "the program waits for an app that starts, and finds its widgets");
     emp_check(mcp_succeeds("list_apps", "{}") && mcp_has("\\'app\\':\\'First\\'") && mcp_has("\\'state\\':\\'ready\\'"),
               "the list has the app");

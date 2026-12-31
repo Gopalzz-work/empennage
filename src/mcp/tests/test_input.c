@@ -192,8 +192,7 @@ static void check_refusals(void)
               "the select exists");
     const uint32_t select = agent_find("'component':'select'");
     emp_check(click(select) && !click(number) && agent_has_error("behind an open list"), "an open list is not a dialog");
-    emp_check(click(agent_find("'text':'Large'")) && agent_call("get_widget_tree", "{'widget':%u}", (unsigned int)select) &&
-                  agent_has("'value':1,'item':'Large'"),
+    emp_check(click(agent_find("'text':'Large'")) && agent_find("'name':'Size','value':1,'item':'Large',") == select,
               "the agent selects an item of the list");
 
     lv_obj_t *old_screen = emp_test_screen();

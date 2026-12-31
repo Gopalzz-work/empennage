@@ -47,7 +47,7 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | Tool | What the agent gets or does |
 | --- | --- |
 | `list_apps` | The running apps with their process numbers |
-| `get_widget_tree` | All widgets with their numbers, texts, values, boxes and states |
+| `get_widget_tree` | The components and the texts, one line for each. With `"all": true`, all widgets with their boxes and styles. |
 | `get_selected_widget` | The widget that you selected with F12 |
 | `describe_widget` | The values of the inspector: the styles and the source of each value |
 | `get_theme` | The design tokens |
@@ -60,7 +60,30 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `type_text` | Gives the focus to a widget and types a text |
 | `scroll` | Turns the mouse wheel above a widget |
 
-The widget tree has the value of each component that has one:
+The widget tree has one line for each component and each text: the number, the role, the name, the value and the states. The other tools need the number.
+
+```text
+4 switch "Dark theme" {"value":false}
+5 tabs "Pages"
+6 button "Colors"
+20 label "Altitude" {"text":"200 ft"}
+21 button "Save" disabled
+```
+
+- A label with a name that is not its text also has its text.
+- `hidden` is one of the states if the widget, or a widget around it, is hidden.
+- These arguments make the result smaller:
+
+  | Argument | Result |
+  | --- | --- |
+  | `widget` | Only this widget and the widgets in it |
+  | `role` | Only the widgets with this role, for example `button` |
+  | `name` | Only the widgets with this name. A part of the name does not fit. |
+
+- With `"all": true`, the result is JSON with all widgets, also the containers and the inner parts of the components. Use it to find the parent for a new widget, the box of a widget or its styles.
+- The list ends after 500 widgets, and the last line then says so.
+
+The value of a component is the same in both forms:
 
 | Component | Value |
 | --- | --- |
@@ -71,6 +94,8 @@ The widget tree has the value of each component that has one:
 | Table | `"rows":5000,"selected_row":7`. Without a selection, `"selected_row":null`. |
 
 The first item and the first row have the index 0.
+
+If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 
 ### Input
 
@@ -87,8 +112,6 @@ A tool returns an error and does nothing if a user cannot reach the widget:
 | A different widget covers the center | A user would click the other widget |
 | A different widget is in the center | The agent named a container, and a click would press for example a button in it |
 | The inspector is open | The inspector gets the mouse. Close it with F12. |
-
-If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 
 ## Problems
 

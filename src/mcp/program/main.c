@@ -229,6 +229,23 @@ static void write_tool_result(request_t *request, const char *text, const emp_mc
     end_result(request);
 }
 
+/* The agent gets a string without its JSON form, and each other value as JSON. The caller releases the text with emp_free. Returns
+ * NULL if there is no memory. */
+static char *copy_result(const emp_mcp_reply_t *reply, const emp_mcp_item_t *result)
+{
+    char *text = emp_alloc(result->length + 1U);
+    if (text == NULL) {
+        return NULL;
+    }
+    if (result->kind == EMP_JSON_STRING) { /* The text is not longer than its JSON form. */
+        (void)emp_mcp_find_text(reply->text, reply->length, "result", text, result->length + 1U);
+    } else {
+        (void)memcpy(text, result->text, result->length);
+        text[result->length] = '\0';
+    }
+    return text;
+}
+
 /* If the agent did not select an app, the result names the app. It can be a different one than before. */
 static void write_reply(request_t *request, emp_mcp_reply_t *reply, bool is_selected)
 {
@@ -236,12 +253,16 @@ static void write_reply(request_t *request, emp_mcp_reply_t *reply, bool is_sele
     emp_mcp_item_t image;
     if (reply->error[0] == '\0' && emp_mcp_find_item(reply->text, reply->length, "result", &result)) {
         const bool has_image = emp_mcp_find_item(reply->text, reply->length, "png", &image);
-        /* The result becomes a text of its own. The byte after it is not a part of the image. */
-        reply->text[(size_t)(result.text - reply->text) + result.length] = '\0';
+        char *text = copy_result(reply, &result);
+        if (text == NULL) {
+            write_tool_result(request, "There is no memory for the result.", NULL, NULL, true);
+            return;
+        }
         char note[EMP_MCP_APP_NAME_SIZE + 64];
         (void)snprintf(note, sizeof(note), "This is the app \"%s\", process %u.", reply->app.name,
                        (unsigned int)reply->app.process);
-        write_tool_result(request, result.text, has_image ? &image : NULL, is_selected ? NULL : note, false);
+        write_tool_result(request, text, has_image ? &image : NULL, is_selected ? NULL : note, false);
+        emp_free(text);
         return;
     }
     if (reply->error[0] == '\0' &&

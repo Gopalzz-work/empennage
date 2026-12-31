@@ -156,13 +156,10 @@ static void check_stop_by_click(client_t *client, emp_result_t (*stop)(void))
               "the server allows input");
     const emp_button_desc_t quit = {.text = "Quit", .on_click = stop_from_button};
     emp_check(emp_button_create(emp_test_screen(), &quit) != NULL, "the app has a button that stops the server");
-    call(client, "{\"tool\":\"get_widget_tree\",\"arguments\":{}}\n");
-    const char *button = strstr(client->answer, "\"name\":\"Quit\"");
-    unsigned long number = 0;
-    for (const char *place = strstr(client->answer, "{\"widget\":"); place != NULL && place < button;
-         place = strstr(place + 1, "{\"widget\":")) {
-        number = strtoul(place + strlen("{\"widget\":"), NULL, 10);
-    }
+    call(client, "{\"tool\":\"get_widget_tree\",\"arguments\":{\"role\":\"button\"}}\n");
+    static const char start[] = "{\"result\":\""; /* The number of the only button is next. */
+    const char *line = strstr(client->answer, start);
+    const unsigned long number = line != NULL ? strtoul(line + strlen(start), NULL, 10) : 0UL;
     char message[96];
     (void)snprintf(message, sizeof(message), "{\"tool\":\"click\",\"arguments\":{\"widget\":%lu}}\n", number);
     *client = (client_t){.message = message};
