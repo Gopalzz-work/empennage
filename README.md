@@ -11,6 +11,10 @@ An app can use the functions of LVGL and Empennage together.
 
 ![A page of the gallery app with an open dialog](examples/gallery/tests/golden/software/dialog_open_light.png)
 
+## Start here
+
+Copy the folder [examples/starter](examples/starter) out of this repo. It is a small app with a form, a test and a golden image, and CMake downloads Empennage. The first lines of its `CMakeLists.txt` have the commands. For a coding agent, it has `AGENTS.md` with the rules and `.mcp.json` for the running app.
+
 ## A window with a styled button
 
 <!-- code: part of examples/fetch_content/main.c -->
@@ -54,7 +58,8 @@ static emp_result_t run_app(void)
 
 int main(void)
 {
-    emp_result_t result = emp_start(NULL);
+    /* The reason for the software renderer: this window uses 8 MB of memory, and with Vulkan, the default, 100 MB. */
+    emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
     if (result == EMP_OK) {
         result = run_app();
         (void)emp_stop(); /* It can fail only before emp_start or on a different thread. */
@@ -66,6 +71,8 @@ int main(void)
     return EXIT_SUCCESS;
 }
 ```
+
+The example selects the software renderer, because it is a small app. The default is Vulkan. [A table](docs/renderers.md#which-renderer-for-which-app) helps you to choose.
 
 ## Add Empennage to an app
 
@@ -89,7 +96,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 
 **With a copy of the source code**, for example a git submodule: use `add_subdirectory`. CMake downloads the dependencies.
 
-[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing-apps.md](docs/testing-apps.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
+[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are the smallest full projects for the two ways. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing-apps.md](docs/testing-apps.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
 
 ## Platforms
 

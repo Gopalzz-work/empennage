@@ -93,7 +93,11 @@ emp_result_t emp_test_click(lv_obj_t *widget);
 /* A finger touches, moves (pressed is true again) or leaves the screen. Each finger has its own number. */
 emp_result_t emp_test_touch(uint32_t finger, bool pressed, float x, float y);
 
-/* Presses and releases a key. key is a value of lv_key_t or emp_key_t, and modifiers are flags of emp_modifier_t. */
+/* Presses and releases a key with the rules of a real window. key is a value of lv_key_t or emp_key_t, or the character on
+ * the key, and modifiers are flags of emp_modifier_t. LV_KEY_PREV is Shift+Tab, and EMP_KEY_COPY is Ctrl+C, the same as
+ * 'c' with EMP_MODIFIER_CONTROL.
+ * Returns EMP_ERROR_NOT_SUPPORTED for a key that a window ignores, and the log names the key. This is each character
+ * without a command, for example 's', also with EMP_MODIFIER_CONTROL. To type a character, use emp_test_text. */
 emp_result_t emp_test_key(uint32_t key, uint32_t modifiers);
 
 /* Types UTF-8 text. Space is a character: " ". */

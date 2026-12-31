@@ -2,6 +2,26 @@
 
 An app looks almost equal with the software renderer of LVGL and with the Vulkan renderer. This document describes which renderer an app gets, the differences that you can see, what the Vulkan renderer cannot draw, and what occurs after a reset of the GPU driver. `docs/testing.md` describes how to run a test on both renderers.
 
+## Which renderer for which app
+
+Vulkan is the default. Empennage cannot know at the start how large an app becomes, thus the developer of a small app selects the software renderer.
+
+| App | `renderer` of `emp_config_t` | Reason |
+| --- | --- | --- |
+| Small tool: a small window with some components and little motion | `EMP_RENDERER_SOFTWARE` | A window with one button uses 8 MB of private memory on Windows, and 100 MB with Vulkan. The text is grayscale. |
+| Usual app: a large window, more windows, or text that the user reads for a long time | `EMP_RENDERER_AUTO`, the default | The text can be subpixel text, and the GPU draws large areas. Without a usable GPU, the software renderer draws the UI. |
+| App with much motion or many pictures: animations, gauges, blur, images with a scale or a rotation | `EMP_RENDERER_AUTO`, the default | The software renderer uses the CPU for each changed pixel. Full frames at 62 Hz in a window of 1920 x 1080 use 374 ms of CPU time in one second. Lines and arcs move smoothly only with Vulkan. |
+
+This line selects the software renderer:
+
+<!-- code: part of examples/fetch_content/main.c -->
+```c
+    emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
+```
+
+- An app that always uses the software renderer can also leave Vulkan out of the program. See "A build with one renderer".
+- `docs/benchmark.md` has the memory after each step of the start, and the limits that CI checks. The conditions of the CPU time are below the next table of measurements.
+
 ## Selection of the renderer
 
 The app selects the renderer with `renderer` of `emp_config_t`.
@@ -141,7 +161,7 @@ The pixels in the texture stay valid until one of these events:
 | Limit | Value | Reason |
 | --- | --- | --- |
 | Images with a width and a height of 128 pixels or less | They share textures of 512 x 512 pixels. | The GPU module has 1024 textures, and one draw command uses one texture. |
-| Images | 2048 | |
+| Images | 2048 | The table of the images starts with 64 places at the first image, and it grows to this limit. If there is no memory for more places, the limit is the number of places that it has. |
 | Larger images | 512, with 256 MB together | One image above 256 MB works if it is the only one. |
 
 If a limit is reached, the image that the app did not use for the longest time loses its texture. The renderer reads it again when a frame needs it.

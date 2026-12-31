@@ -11,10 +11,12 @@
 static void check_app(lv_obj_t *root);
 
 static emp_window_t *app_window;
+static emp_config_t app_config; /* what the app gave to emp_start */
 
 static emp_result_t start_example(const emp_config_t *config)
 {
-    return emp_test_start(&(emp_test_desc_t){.config = config != NULL ? *config : (emp_config_t){0}});
+    app_config = config != NULL ? *config : (emp_config_t){0};
+    return emp_test_start(&(emp_test_desc_t){.config = app_config});
 }
 
 static emp_result_t open_example(const emp_window_desc_t *desc, emp_window_t **window)

@@ -163,14 +163,6 @@ static void write_plain(emp_json_writer_t *lines, const char *text)
     lines->needs_comma = false;
 }
 
-static bool is_in_hidden(const lv_obj_t *widget)
-{
-    while (widget != NULL && !lv_obj_is_hidden(widget)) {
-        widget = lv_obj_get_parent(widget);
-    }
-    return widget != NULL;
-}
-
 /* Writes the value as in the full tree. For a label with a different name, the text is the value. */
 static void write_line_value(emp_json_writer_t *lines, const lv_obj_t *widget, const emp_mcp_value_t *value)
 {
@@ -207,7 +199,7 @@ static void write_line(emp_json_writer_t *lines, lv_obj_t *widget)
         write_plain(lines, " ");
         write_plain(lines, states[i]);
     }
-    if (is_in_hidden(widget)) {
+    if (emp_mcp_is_hidden(widget)) {
         write_plain(lines, " hidden");
     }
 }

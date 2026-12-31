@@ -44,6 +44,14 @@ typedef struct emp_input {
 /* Sends one input event to the widgets of the window. The callbacks of the widgets run before the function returns. */
 emp_result_t emp_window_input(emp_window_t *window, const emp_input_t *input);
 
+/* Makes the EMP_INPUT_KEY event that a window sends for a key. It has the rules for the
+ * commands, for example Ctrl+C. The caller sets pressed and repeated.
+ * key is a value of lv_key_t or emp_key_t, or the character on the key, for example 'c'. LV_KEY_PREV is Tab with Shift,
+ * and EMP_KEY_COPY is C with Ctrl. The same is true for the other commands.
+ * Returns false if a window sends no such event: a character without a command, or an unknown key. The character of a
+ * key is a separate event, EMP_INPUT_TEXT. key and modifiers of the event then name the key that the caller asked for. */
+bool emp_input_set_key(emp_input_t *input, uint32_t key, uint32_t modifiers);
+
 /* Returns the open window of a display, or NULL. */
 emp_window_t *emp_window_of_display(const lv_display_t *display);
 

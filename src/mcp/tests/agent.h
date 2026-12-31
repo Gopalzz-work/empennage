@@ -12,6 +12,9 @@
 /* Calls a tool. The arguments have the format of printf, with ' in place of ". Returns true if the tool succeeded. */
 bool agent_call(const char *tool, const char *format, ...) EMP_PRINTF_ARGUMENTS;
 
+/* If the last call waits, runs the app for this time or until the call has its answer. Returns true if the tool succeeded. */
+bool agent_wait(uint32_t milliseconds);
+
 /* The last answer. It is valid until the next call. */
 const emp_mcp_answer_t *agent_answer(void);
 

@@ -40,6 +40,14 @@ const char *emp_mcp_name_of(const lv_obj_t *widget)
     return is_plain_text(widget) ? lv_label_get_text(widget) : emp_accessibility_name(widget);
 }
 
+bool emp_mcp_is_hidden(const lv_obj_t *widget)
+{
+    while (widget != NULL && !lv_obj_is_hidden(widget)) {
+        widget = lv_obj_get_parent(widget);
+    }
+    return widget != NULL;
+}
+
 /* Returns the next component or widget with a role around the widget, or NULL. */
 static const lv_obj_t *owner_of(const lv_obj_t *widget)
 {

@@ -1,9 +1,13 @@
 /* The keyboard reaches the widget with the focus. */
 
 #include <empennage/key.h>
+#include <empennage/log.h>
 #include <empennage/testkit.h>
 #include <lvgl.h>
+#include <stdio.h>
 #include <string.h>
+
+enum { MESSAGE_SIZE = 256 };
 
 typedef struct received {
     unsigned int clicks;
@@ -20,6 +24,8 @@ static void receive(lv_event_t *event)
     const lv_event_code_t code = lv_event_get_code(event);
     if (code == LV_EVENT_CLICKED) {
         received->clicks++;
+    } else if (code == LV_EVENT_FOCUSED) {
+        received->last_modifiers = emp_key_modifiers();
     } else if (code == LV_EVENT_KEY) {
         received->last_key = lv_event_get_key(event);
         received->last_modifiers = emp_key_modifiers();
@@ -71,6 +77,7 @@ static void check_focus(void)
     emp_check(lv_obj_has_state(first, LV_STATE_FOCUSED), "Shift and Tab move the focus back");
     emp_check(emp_test_key(LV_KEY_PREV, 0) == EMP_OK && lv_obj_has_state(second, LV_STATE_FOCUSED),
               "LV_KEY_PREV moves the focus back");
+    emp_check(received[1].last_modifiers == EMP_MODIFIER_SHIFT, "LV_KEY_PREV is Tab with the Shift key");
 
     emp_check(emp_test_click(first) == EMP_OK, "the user clicks the other button");
     emp_check(lv_obj_has_state(first, LV_STATE_FOCUSED), "a click moves the focus");
@@ -93,6 +100,74 @@ static void check_keys(void)
     lv_obj_delete(button);
     emp_check(emp_test_key(LV_KEY_ENTER, 0) == EMP_OK && emp_test_text("a") == EMP_OK,
               "keys without a widget have no effect");
+}
+
+static void check_shortcuts(void)
+{
+    static const struct {
+        uint32_t key;
+        uint32_t modifiers;
+        uint32_t expected;
+        uint32_t expected_modifiers;
+        const char *name;
+    } keys[] = {
+        {'c', EMP_MODIFIER_CONTROL, EMP_KEY_COPY, EMP_MODIFIER_CONTROL, "Ctrl+C copies"},
+        {'x', EMP_MODIFIER_CONTROL, EMP_KEY_CUT, EMP_MODIFIER_CONTROL, "Ctrl+X cuts"},
+        {'v', EMP_MODIFIER_CONTROL, EMP_KEY_PASTE, EMP_MODIFIER_CONTROL, "Ctrl+V pastes"},
+        {'A', EMP_MODIFIER_CONTROL, EMP_KEY_SELECT_ALL, EMP_MODIFIER_CONTROL, "Ctrl+A selects all"},
+        {'c', EMP_MODIFIER_CONTROL | EMP_MODIFIER_SHIFT, EMP_KEY_COPY, EMP_MODIFIER_CONTROL | EMP_MODIFIER_SHIFT,
+         "Shift does not change a command"},
+        {EMP_KEY_PASTE, 0, EMP_KEY_PASTE, EMP_MODIFIER_CONTROL, "EMP_KEY_PASTE is V with the Ctrl key"},
+        {LV_KEY_LEFT, EMP_MODIFIER_CONTROL, LV_KEY_LEFT, EMP_MODIFIER_CONTROL, "an arrow key keeps its modifiers"},
+    };
+    received_t received = {0};
+    lv_obj_t *button = make_button(0, &received);
+    lv_group_focus_obj(button);
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        received.last_key = 0;
+        emp_check(emp_test_key(keys[i].key, keys[i].modifiers) == EMP_OK && received.last_key == keys[i].expected &&
+                      received.last_modifiers == keys[i].expected_modifiers,
+                  keys[i].name);
+    }
+    lv_obj_delete(button);
+}
+
+static void keep_message(emp_log_level_t level, const char *message, void *user_data)
+{
+    if (level == EMP_LOG_ERROR) {
+        (void)snprintf(user_data, MESSAGE_SIZE, "%s", message);
+    }
+}
+
+/* A test must not pass for a shortcut that no user can use. */
+static void check_ignored_keys(void)
+{
+    static const struct {
+        uint32_t key;
+        uint32_t modifiers;
+        const char *name; /* in the log */
+    } keys[] = {
+        {'s', EMP_MODIFIER_CONTROL, " Ctrl+S."},
+        {'s', 0, " S."},
+        {'v', EMP_MODIFIER_CONTROL | EMP_MODIFIER_ALT, " Ctrl+Alt+V."},
+        {EMP_KEY_PASTE, EMP_MODIFIER_ALT, " Ctrl+Alt+V."},
+        {' ', EMP_MODIFIER_SHIFT, " Shift+Space."},
+        {EMP_KEY_F12 + 0x100, 0, " 0x120C00."},
+        {EMP_KEY_F1 + 1, 0, " 0x120001."},
+    };
+    received_t received = {0};
+    lv_obj_t *button = make_button(0, &received);
+    lv_group_focus_obj(button);
+    char message[MESSAGE_SIZE];
+    emp_log_set(keep_message, message);
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+        message[0] = '\0';
+        emp_check(emp_test_key(keys[i].key, keys[i].modifiers) == EMP_ERROR_NOT_SUPPORTED && received.presses == 0U,
+                  "a key that a window ignores is an error");
+        emp_check(strstr(message, keys[i].name) != NULL, keys[i].name);
+    }
+    emp_log_set(NULL, NULL);
+    lv_obj_delete(button);
 }
 
 static void check_held_character(void)
@@ -160,6 +235,8 @@ int main(void)
     emp_check(emp_test_start(NULL) == EMP_OK, "the test app starts");
     check_focus();
     check_keys();
+    check_shortcuts();
+    check_ignored_keys();
     check_held_character();
     check_enter_moves_focus();
     check_text();

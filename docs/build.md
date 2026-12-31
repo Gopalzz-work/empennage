@@ -108,7 +108,7 @@ The size of the program of `examples/fetch_content` in a release build, in MB (1
 | Vulkan only | 2.48 | 2.94 |
 
 - With both options off, CMake stops with an error.
-- `EMP_RENDERER_AUTO` uses the renderer of the build. If the app selects the other one, `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the option. `docs/renderers.md` describes what a build with Vulkan only loses.
+- `EMP_RENDERER_AUTO` uses the renderer of the build. If the app selects the other one, `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the option. Thus `examples/fetch_content`, which selects the software renderer, does not start in a build with Vulkan only. `docs/renderers.md` describes what a build with Vulkan only loses.
 - Without the Vulkan renderer, CMake does not download the Vulkan headers.
 - Without the software renderer, Empennage sets `LV_USE_DRAW_SW` of LVGL to 0. If your app supplies its own LVGL, set this value in your `lv_conf.h`. If you do not set it, LVGL keeps its software renderer, and the program is larger.
 - The benchmark needs both renderers. A build with one renderer does not have it.
@@ -163,7 +163,7 @@ set_target_properties(counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(counter PRIVATE empennage::empennage)
 ```
 
-The folders `examples/fetch_content`, `examples/subdirectory` and `examples/app_with_test` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
+The folders `examples/starter`, `examples/fetch_content`, `examples/subdirectory` and `examples/app_with_test` are projects of their own and not a part of this build. To build `examples/fetch_content` with your local copy, run this command in the root folder of the repo:
 
 ```sh
 cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
@@ -274,7 +274,7 @@ Tests of the build are in `tests/`, examples are in `examples/`, and the benchma
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. Two jobs build and test Empennage with only one of the two renderers. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. One job runs these tests on Wayland with `.github/run-wayland.sh`. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window. The job of `examples/app_with_test` also runs the test of the app, and `ctest` must list only this test.
+`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. Two jobs build and test Empennage with only one of the two renderers. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. One job runs these tests on Wayland with `.github/run-wayland.sh`. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window. The jobs of `examples/app_with_test` and `examples/starter` also run the test of the app, and `ctest` must list only this test. The job of `examples/starter` first copies the folder out of the repo, and it uses the debug build, which has the MCP server.
 
 The first job, `Plan`, decides what must run. `.github/plan.sh` describes the rules:
 
