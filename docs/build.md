@@ -130,6 +130,23 @@ cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENN
 
 The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
 
+### Integer or float coordinates
+
+Empennage sets `LV_USE_FLOAT` of LVGL to 1. The points of lines and triangles and the angles of arcs (`lv_value_precise_t`) are then `float` values. LVGL itself has the default 0, with integers.
+
+- With integers, the tip of a slow needle in a gauge moves in visible steps. With floats, it moves smoothly with the Vulkan renderer. The software renderer rounds the values in both cases.
+- LVGL also calculates the letters of an `lv_arclabel` with exact angles. The distances between the letters are then even.
+- The example `examples/fetch_content` is 2.5 KB larger. A measurement with 1,000 lines, triangles or arcs in each frame showed no difference in the draw time.
+- MSVC gives the warning C4244 if an app writes an `int32_t` variable into such a value. Add a cast to `lv_value_precise_t`.
+
+To use integers, set the value for the target `lvgl` after you add Empennage. The app and Empennage then get the same value:
+
+```cmake
+target_compile_definitions(lvgl PUBLIC LV_USE_FLOAT=0)
+```
+
+An app that supplies its own LVGL selects the value in its `lv_conf.h`. Empennage works with both.
+
 ### Supply your own LVGL or SDL3
 
 Empennage does not add a dependency if its target exists. Make the target before you add Empennage:

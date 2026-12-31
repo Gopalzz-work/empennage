@@ -24,6 +24,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 
 ### Changed
 
+- `LV_USE_FLOAT` of LVGL is 1 (#110). With the Vulkan renderer, lines, triangles and arcs can have a position between two pixels, thus a slow needle moves smoothly. MSVC can give the warning C4244 for an `int32_t` coordinate. `docs/build.md` tells how to use integers.
 - The memory rule of the spec (#1): Empennage code allocates nothing in a steady frame. LVGL can allocate short blocks in a frame that draws, but the memory in use does not grow.
 - A program with one button has 2.69 MB, not 4.47 MB (Windows, MSVC). ADR-0007 names the removed parts of SDL3 and FreeType. CI checks the size.
 - A change between the light and the dark theme needs 4 ms to 7 ms of CPU time for 1,729 widgets, not 109 ms to 126 ms. `emp_theme_set` does not refresh the widgets for a change in an `lv_style_t` of the app any more, if the new theme has only new colors.

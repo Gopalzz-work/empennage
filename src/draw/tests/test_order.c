@@ -78,8 +78,8 @@ static void draw_line(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     lv_draw_line_dsc_init(&line);
     line.color = color_of(index);
     line.width = 9;
-    line.p1 = (lv_point_precise_t){area->x1, area->y2};
-    line.p2 = (lv_point_precise_t){area->x2, area->y1};
+    line.p1 = point_at(area->x1, area->y2);
+    line.p2 = point_at(area->x2, area->y1);
     lv_draw_line(layer, &line);
 }
 
@@ -91,7 +91,7 @@ static void draw_arc(lv_layer_t *layer, const lv_area_t *area, int32_t index)
     arc.width = 6;
     arc.radius = ITEM_HEIGHT / 2;
     arc.center = (lv_point_t){area->x1 + ITEM_WIDTH / 2, area->y1 + ITEM_HEIGHT / 2};
-    arc.start_angle = index % 360;
+    arc.start_angle = (lv_value_precise_t)(index % 360);
     arc.end_angle = arc.start_angle + 250;
     lv_draw_arc(layer, &arc);
 }
@@ -101,9 +101,9 @@ static void draw_triangle(lv_layer_t *layer, const lv_area_t *area, int32_t inde
     lv_draw_triangle_dsc_t triangle;
     lv_draw_triangle_dsc_init(&triangle);
     triangle.color = color_of(index);
-    triangle.p[0] = (lv_point_precise_t){area->x1, area->y1};
-    triangle.p[1] = (lv_point_precise_t){area->x2, area->y1 + 10};
-    triangle.p[2] = (lv_point_precise_t){area->x1 + 12, area->y2};
+    triangle.p[0] = point_at(area->x1, area->y1);
+    triangle.p[1] = point_at(area->x2, area->y1 + 10);
+    triangle.p[2] = point_at(area->x1 + 12, area->y2);
     lv_draw_triangle(layer, &triangle);
 }
 

@@ -50,6 +50,7 @@ Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubu
 | Turned letters | It cuts the smooth edge at the end of a glyph image. | It draws the full edge. One edge pixel can have a large difference. The size and the position are equal. |
 | Gradients and transparent colors | It rounds each step down. | It rounds one time. The difference is 3 from 255 or less. |
 | Diagonal lines | It moves a line to full pixels. | The line is up to one half of a pixel to the side. |
+| Lines, triangles and arcs between two pixels | It rounds the points to full pixels and the angles to full degrees. A slow needle moves in steps. | It uses the fractions. The needle moves smoothly. |
 | Vertical lines with dashes | | A dash can start one pixel later. |
 | Transparent lines with round ends | The end and the line cover each other. This part is darker. | No part is darker. |
 | Images with a scale or a rotation | It rounds the position of each pixel down to 1/256 of a pixel. | The edge of a turned image is smoother. The size and the position are equal. |

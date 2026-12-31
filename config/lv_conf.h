@@ -10,6 +10,12 @@
 #define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 #define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
+/* Points of lines and triangles, and angles of arcs, are floats. With integers, the tip of a slow needle moves in visible
+ * steps. Only the Vulkan renderer uses the fractions. An app can select 0: see docs/build.md. */
+#ifndef LV_USE_FLOAT
+#define LV_USE_FLOAT 1
+#endif
+
 #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888
 
 /* bytes. LVGL draws a widget with opacity into a layer, and it divides a larger layer into strips. The Vulkan renderer
