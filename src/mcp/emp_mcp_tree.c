@@ -3,6 +3,7 @@
 #include "mcp_private.h"
 
 #include <emp_internal/inspector.h>
+#include <emp_internal/memory.h>
 #include <emp_internal/style.h>
 #include <empennage/component.h>
 #include <empennage/display.h>
@@ -11,26 +12,15 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { WIDGETS_MAX = 500 }; /* in one result */
+enum {
+    WIDGETS_MAX = 500, /* in one result */
+    STATES_MAX = 7
+};
 
-/* --- Widget tree --- */
+static const char limit_note[] =
+    "The list ends after 500 widgets. Use the argument \"widget\" to list a smaller part.";
 
-/* Returns the next widget in the order of the tree, or NULL after the last one in root. */
-static lv_obj_t *next_widget(const lv_obj_t *root, lv_obj_t *widget)
-{
-    if (lv_obj_get_child_count(widget) > 0U) {
-        return lv_obj_get_child(widget, 0);
-    }
-    while (widget != root) {
-        lv_obj_t *parent = lv_obj_get_parent(widget);
-        const int32_t next = lv_obj_get_index(widget) + 1;
-        if (next < (int32_t)lv_obj_get_child_count(parent)) {
-            return lv_obj_get_child(parent, next);
-        }
-        widget = parent;
-    }
-    return NULL;
-}
+/* --- The facts of a widget --- */
 
 static void write_length(emp_json_writer_t *json, const char *key, int32_t display_pixels, float scale)
 {
@@ -38,7 +28,8 @@ static void write_length(emp_json_writer_t *json, const char *key, int32_t displ
     emp_json_write_number(json, (double)((float)display_pixels / scale));
 }
 
-static void write_states(emp_json_writer_t *json, const lv_obj_t *widget, const emp_mcp_value_t *value)
+/* Returns the count of the states. */
+static size_t find_states(const lv_obj_t *widget, const emp_mcp_value_t *value, const char *found[STATES_MAX])
 {
     static const struct {
         lv_state_t state;
@@ -48,18 +39,31 @@ static void write_states(emp_json_writer_t *json, const lv_obj_t *widget, const 
         {LV_STATE_DISABLED, "disabled"}, {LV_STATE_CHECKED, "checked"},
     };
     const unsigned int states = (unsigned int)lv_obj_get_state(widget);
-    emp_json_write_key(json, "states");
-    emp_json_write_array(json);
+    size_t count = 0;
     for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
         if ((states & (unsigned int)names[i].state) != 0U) {
-            emp_json_write_text(json, names[i].name);
+            found[count++] = names[i].name;
         }
     }
     if (value->is_read_only) {
-        emp_json_write_text(json, "read_only");
+        found[count++] = "read_only";
     }
     if (value->has_error) {
-        emp_json_write_text(json, "error");
+        found[count++] = "error";
+    }
+    return count;
+}
+
+/* --- The full tree: one object for each widget --- */
+
+static void write_states(emp_json_writer_t *json, const lv_obj_t *widget, const emp_mcp_value_t *value)
+{
+    const char *states[STATES_MAX];
+    const size_t count = find_states(widget, value, states);
+    emp_json_write_key(json, "states");
+    emp_json_write_array(json);
+    for (size_t i = 0; i < count; i++) {
+        emp_json_write_text(json, states[i]);
     }
     emp_json_write_array_end(json);
 }
@@ -81,16 +85,10 @@ static void write_styles(emp_json_writer_t *json, const lv_obj_t *widget)
 
 static void write_texts(emp_json_writer_t *json, const lv_obj_t *widget)
 {
-    static const char *const role_names[] = {
-        [EMP_ROLE_NONE] = NULL,         [EMP_ROLE_TEXT] = "label",         [EMP_ROLE_BUTTON] = "button",
-        [EMP_ROLE_TEXT_INPUT] = "text_input", [EMP_ROLE_CHECKBOX] = "checkbox", [EMP_ROLE_SWITCH] = "switch",
-        [EMP_ROLE_SLIDER] = "slider",   [EMP_ROLE_SELECT] = "select",      [EMP_ROLE_TABS] = "tabs",
-        [EMP_ROLE_DIALOG] = "dialog",   [EMP_ROLE_TABLE] = "table",
-    };
     const emp_role_t role = emp_accessibility_role(widget);
     if (role != EMP_ROLE_NONE) {
         emp_json_write_key(json, "component");
-        emp_json_write_text(json, role_names[role]);
+        emp_json_write_text(json, emp_mcp_role_name(role));
         emp_json_write_key(json, "name");
         emp_json_write_text(json, emp_accessibility_name(widget));
     }
@@ -136,47 +134,142 @@ static void write_widget(emp_json_writer_t *json, lv_obj_t *widget)
     emp_json_write_object_end(json);
 }
 
-/* Writes the widget and all widgets in it. count is the number of widgets in the result. */
-static void write_tree(emp_json_writer_t *json, uint32_t number, uint32_t *count)
+static void write_full_tree(emp_json_writer_t *json, const emp_mcp_search_t *search, lv_obj_t *root)
 {
-    lv_obj_t *root = emp_mcp_lay_out(number); /* NULL: the app deleted it. The tree is then empty. */
-    for (lv_obj_t *widget = root; widget != NULL && *count <= WIDGETS_MAX; widget = next_widget(root, widget)) {
-        if (*count < WIDGETS_MAX) {
-            write_widget(json, widget);
-        }
-        *count += 1U;
+    uint32_t count = 0;
+    emp_json_write_object(json);
+    emp_json_write_key(json, "widgets");
+    emp_json_write_array(json);
+    lv_obj_t *widget = emp_mcp_find_widget(search, root, NULL);
+    for (; widget != NULL && count < WIDGETS_MAX; count++) {
+        write_widget(json, widget);
+        widget = emp_mcp_find_widget(search, root, widget);
+    }
+    emp_json_write_array_end(json);
+    if (widget != NULL) {
+        emp_json_write_key(json, "note");
+        emp_json_write_text(json, limit_note);
+    }
+    emp_json_write_object_end(json);
+}
+
+/* --- The short tree: one line for each component and each text --- */
+
+/* The lines are not JSON, but the writer has the memory, the limit and the quotation marks for them. */
+static void write_plain(emp_json_writer_t *lines, const char *text)
+{
+    lines->needs_comma = false;
+    emp_json_write_value(lines, text, strlen(text));
+    lines->needs_comma = false;
+}
+
+static bool is_in_hidden(const lv_obj_t *widget)
+{
+    while (widget != NULL && !lv_obj_is_hidden(widget)) {
+        widget = lv_obj_get_parent(widget);
+    }
+    return widget != NULL;
+}
+
+/* Writes the value as in the full tree. For a label with a different name, the text is the value. */
+static void write_line_value(emp_json_writer_t *lines, const lv_obj_t *widget, const emp_mcp_value_t *value)
+{
+    const bool has_text = lv_obj_check_type(widget, &lv_label_class) &&
+                          strcmp(lv_label_get_text(widget), emp_mcp_name_of(widget)) != 0;
+    if (value->kind == EMP_MCP_VALUE_NONE && !has_text) {
+        return;
+    }
+    write_plain(lines, " ");
+    emp_json_write_object(lines);
+    emp_mcp_write_value(lines, value);
+    if (has_text) {
+        emp_json_write_key(lines, "text");
+        emp_json_write_text(lines, lv_label_get_text(widget));
+    }
+    emp_json_write_object_end(lines);
+}
+
+static void write_line(emp_json_writer_t *lines, lv_obj_t *widget)
+{
+    const emp_mcp_value_t value = emp_mcp_value_of(widget);
+    const char *states[STATES_MAX];
+    const size_t count = find_states(widget, &value, states);
+    if (lines->length > 0U) {
+        write_plain(lines, "\n");
+    }
+    emp_json_write_number(lines, emp_mcp_number_of(widget));
+    write_plain(lines, " ");
+    write_plain(lines, emp_mcp_role_name(emp_mcp_role_of(widget)));
+    write_plain(lines, " ");
+    emp_json_write_text(lines, emp_mcp_name_of(widget));
+    write_line_value(lines, widget, &value);
+    for (size_t i = 0; i < count; i++) {
+        write_plain(lines, " ");
+        write_plain(lines, states[i]);
+    }
+    if (is_in_hidden(widget)) {
+        write_plain(lines, " hidden");
+    }
+}
+
+/* The result is one JSON string with all lines. The program empennage_mcp gives the agent its text. */
+static void write_short_tree(emp_json_writer_t *json, const emp_mcp_search_t *search, lv_obj_t *root)
+{
+    emp_json_writer_t lines = emp_json_writer_open(json->limit);
+    lv_obj_t *widget = emp_mcp_find_widget(search, root, NULL);
+    for (uint32_t count = 0; widget != NULL && count < WIDGETS_MAX; count++) {
+        write_line(&lines, widget);
+        widget = emp_mcp_find_widget(search, root, widget);
+    }
+    if (widget != NULL) {
+        write_plain(&lines, "\n");
+        write_plain(&lines, limit_note);
+    } else if (lines.length == 0U) {
+        write_plain(&lines, "No widget fits.");
+    }
+    if (emp_json_writer_result(&lines) == EMP_OK) {
+        emp_json_write_text(json, lines.text);
+    } else {
+        json->result = emp_json_writer_result(&lines); /* The call then has the error. */
+    }
+    emp_free(lines.text);
+}
+
+/* --- The tool --- */
+
+/* A callback of the app for the new layout can delete a widget. Thus the layout comes before the list. */
+static void lay_out_windows(void)
+{
+    lv_display_t *display = lv_display_get_next(NULL);
+    while (display != NULL) {
+        (void)emp_mcp_lay_out(emp_mcp_number_of(lv_display_get_screen_active(display)));
+        (void)emp_mcp_lay_out(emp_mcp_number_of(lv_display_get_layer_top(display)));
+        display = lv_display_get_next(display);
     }
 }
 
 void emp_mcp_get_widget_tree(emp_mcp_call_t *call)
 {
-    emp_json_writer_t *json = &call->answer->json;
+    emp_mcp_search_t search;
     lv_obj_t *root = emp_mcp_read_widget(call, "widget");
-    if (call->answer->error[0] != '\0') {
+    if (!emp_mcp_read_search(call, &search) || call->answer->error[0] != '\0') {
         return;
     }
-    uint32_t count = 0;
-    emp_json_write_object(json);
-    emp_json_write_key(json, "widgets");
-    emp_json_write_array(json);
-    if (root != NULL) {
-        write_tree(json, emp_mcp_number_of(root), &count);
-    }
-    /* Dialogs and open lists are on the top layer. The inspector is on the system layer, and it is not a part of the app. */
-    lv_display_t *display = root == NULL ? lv_display_get_next(NULL) : NULL;
-    while (display != NULL) {
-        write_tree(json, emp_mcp_number_of(lv_display_get_screen_active(display)), &count);
-        if (lv_obj_get_child_count(lv_display_get_layer_top(display)) > 0U) {
-            write_tree(json, emp_mcp_number_of(lv_display_get_layer_top(display)), &count);
+    search.has_all = emp_mcp_read_bool(call, "all");
+    if (root == NULL) {
+        lay_out_windows();
+    } else {
+        root = emp_mcp_lay_out(emp_mcp_number_of(root));
+        if (root == NULL) {
+            (void)emp_mcp_fail(call, "The app deleted the widget when its layout changed.");
+            return;
         }
-        display = lv_display_get_next(display);
     }
-    emp_json_write_array_end(json);
-    if (count > WIDGETS_MAX) {
-        emp_json_write_key(json, "note");
-        emp_json_write_text(json, "The list ends after 500 widgets. Use the argument \"widget\" to list a smaller part.");
+    if (search.has_all) {
+        write_full_tree(&call->answer->json, &search, root);
+    } else {
+        write_short_tree(&call->answer->json, &search, root);
     }
-    emp_json_write_object_end(json);
 }
 
 /* --- Theme --- */

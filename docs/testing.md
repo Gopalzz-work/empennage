@@ -278,4 +278,4 @@ A build with tests compiles each block of C code in the README and in `docs/*.md
 | `<!-- code: with` and more lines before `-->` | The lines are C code that the block needs, but the reader does not see. |
 | `<!-- code: part of <file> -->` | The block is equal to a part of this file. This is also possible for other languages. |
 
-The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links.
+The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links. The test `docs_api_guide` fails if a list in `docs/api-guide.md` is old. `docs/build.md` has the command that updates the lists.
