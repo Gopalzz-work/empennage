@@ -661,5 +661,7 @@ EMP_DEPS_DIR (empty): Folder with local copies of the dependencies: lvgl, sdl3, 
 EMP_BUILD_TESTKIT (OFF): Build the testkit, for the tests of an app. EMP_BUILD_TESTS also builds it
 EMP_BUILD_DEVTOOLS (OFF): Build the devtools module
 EMP_BUILD_MCP (OFF): Build the MCP server for coding agents. It needs EMP_BUILD_DEVTOOLS
+EMP_RENDERER_VULKAN (ON): Build the Vulkan renderer
+EMP_RENDERER_SOFTWARE (ON): Build the software renderer of LVGL
 ```
 <!-- end -->

@@ -25,7 +25,8 @@ emp_add_test(component_slider_input MODULE component SOURCES test_slider_input.c
 emp_add_test(component_table MODULE component SOURCES test_table.c table_app.c)
 emp_add_test(component_table_input MODULE component SOURCES test_table_input.c table_app.c)
 emp_add_test(component_table_images MODULE component SOURCES test_table_images.c table_app.c VULKAN)
-emp_add_test(component_table_steps MODULE component SOURCES test_table_steps.c table_app.c)
+# An LVGL display without a window. Only the software renderer draws it.
+emp_add_test(component_table_steps NEEDS_SOFTWARE MODULE component SOURCES test_table_steps.c table_app.c)
 emp_add_test(component_dialog MODULE component SOURCES test_dialog.c dialog_tools.c)
 emp_add_test(component_dialog_callbacks MODULE component SOURCES test_dialog_callbacks.c dialog_tools.c INTERNALS core)
 emp_add_test(component_dialog_default MODULE component SOURCES test_dialog_default.c dialog_tools.c INTERNALS platform)

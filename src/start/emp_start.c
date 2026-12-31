@@ -13,6 +13,19 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+/* The CMake options EMP_RENDERER_VULKAN and EMP_RENDERER_SOFTWARE select the renderers of the build. NULL: the build does not
+ * have the renderer. */
+#if EMP_HAS_VULKAN
+static const emp_render_driver_t *const vulkan_driver = &emp_vulkan_driver;
+#else
+static const emp_render_driver_t *const vulkan_driver = NULL;
+#endif
+#if EMP_HAS_SOFTWARE
+static const emp_render_driver_t *const software_driver = &emp_software_driver;
+#else
+static const emp_render_driver_t *const software_driver = NULL;
+#endif
+
 static const emp_render_driver_t *render_driver;
 static bool stops; /* emp_stop stops the modules now. */
 
@@ -41,32 +54,45 @@ static emp_result_t replace_vulkan(emp_result_t reason)
     emp_log(EMP_LOG_WARNING, "Vulkan cannot show images in a window: %s. The slower software renderer draws the UI.",
             emp_result_text(reason));
     stop_renderer();
-    return start_driver(&emp_software_driver, &(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
+    return start_driver(software_driver, &(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
 }
 
-/* With EMP_RENDERER_AUTO, the reasons of a failure are not errors, because the software renderer replaces Vulkan. */
-static emp_result_t start_vulkan(const emp_config_t *config)
+/* With a fallback, the reasons of a failure are not errors, because the software renderer replaces Vulkan. */
+static emp_result_t start_vulkan(const emp_config_t *config, bool has_fallback)
 {
-    emp_log_set_fallback(config->renderer == EMP_RENDERER_AUTO);
-    const emp_result_t result = start_driver(&emp_vulkan_driver, config);
+    emp_log_set_fallback(has_fallback);
+    const emp_result_t result = start_driver(vulkan_driver, config);
     emp_log_set_fallback(false);
+    if (result == EMP_OK && has_fallback) {
+        emp_platform_set_renderer_fallback(replace_vulkan);
+    }
     return result;
+}
+
+static emp_result_t refuse_renderer(const char *name, const char *option)
+{
+    emp_log(EMP_LOG_ERROR, "This build does not have the %s renderer, because the CMake option %s is off.", name, option);
+    return EMP_ERROR_NOT_SUPPORTED;
 }
 
 static emp_result_t start_renderer(const emp_config_t *config)
 {
-    if (config->renderer != EMP_RENDERER_SOFTWARE) {
-        const emp_result_t result = start_vulkan(config);
-        if (result == EMP_OK && config->renderer == EMP_RENDERER_AUTO) {
-            emp_platform_set_renderer_fallback(replace_vulkan);
-        }
-        if (result == EMP_OK || config->renderer == EMP_RENDERER_VULKAN) {
+    if (config->renderer == EMP_RENDERER_VULKAN && vulkan_driver == NULL) {
+        return refuse_renderer("Vulkan", "EMP_RENDERER_VULKAN");
+    }
+    if (config->renderer == EMP_RENDERER_SOFTWARE && software_driver == NULL) {
+        return refuse_renderer("software", "EMP_RENDERER_SOFTWARE");
+    }
+    if (config->renderer != EMP_RENDERER_SOFTWARE && vulkan_driver != NULL) {
+        const bool has_fallback = config->renderer == EMP_RENDERER_AUTO && software_driver != NULL;
+        const emp_result_t result = start_vulkan(config, has_fallback);
+        if (result == EMP_OK || !has_fallback) {
             return result;
         }
         emp_log(EMP_LOG_WARNING, "Vulkan did not start: %s. The slower software renderer draws the UI.",
                 emp_result_text(result));
     }
-    return start_driver(&emp_software_driver, config);
+    return start_driver(software_driver, config);
 }
 
 static emp_result_t start_style(const emp_config_t *config)
