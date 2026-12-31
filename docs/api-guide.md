@@ -633,7 +633,7 @@ emp_test_reset_gpu(void);
 
 ## Tools for developers
 
-The libraries are `empennage::devtools` and `empennage::mcp`. `emp_inspector_start(0)` opens the [inspector](inspector.md) with F12. With the [MCP server](mcp.md), a coding agent sees the running app.
+The libraries are `empennage::devtools` and `empennage::mcp`. `emp_inspector_start(0)` opens the [inspector](inspector.md) with F12. With the [MCP server](mcp.md), a coding agent sees the running app. With `emp_mcp_start_with` and `allow_input`, it can also click and type.
 
 <!-- list: devtools.h mcp.h -->
 ```text
@@ -641,7 +641,12 @@ emp_inspector_start(uint32_t key);
 emp_inspector_stop(void);
 emp_theme_watch(const char *path);
 emp_theme_unwatch(void);
+emp_mcp_desc_t {
+  const char *name; /* as in emp_mcp_start */
+  bool allow_input; /* The agent can click, press keys, type and scroll in the app, as a user */
+}
 emp_mcp_start(const char *name);
+emp_mcp_start_with(const emp_mcp_desc_t *desc);
 emp_mcp_stop(void);
 ```
 <!-- end -->

@@ -270,7 +270,7 @@ For an `#error` in a source file of a module, use `DEFINITIONS` and `TEXT` and n
 
 Tests of the build are in `tests/`, examples are in `examples/`, and the benchmark is in `benchmarks/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
 
-`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector.
+`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector. With the MCP server, a coding agent can see it, change it, click and type in it.
 
 ## CI
 

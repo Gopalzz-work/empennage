@@ -157,7 +157,7 @@ emp_result_t emp_gpu_pipeline_create(const emp_gpu_pipeline_desc_t *desc, emp_gp
     }
     emp_gpu_pipeline_t *made = emp_alloc_zeroed(1, sizeof(*made));
     if (made == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
+        return emp_gpu_check(VK_ERROR_OUT_OF_HOST_MEMORY, "emp_gpu_pipeline_create"); /* The frame is then incomplete. */
     }
     made->push_constant_size = desc->push_constant_size;
 
@@ -192,8 +192,8 @@ void emp_gpu_pipeline_destroy(emp_gpu_pipeline_t *pipeline)
         return;
     }
     const VkDevice device = emp_gpu_device()->device;
-    (void)emp_gpu_wait(); /* After an error, the GPU does not use the pipeline. */
     if (pipeline->pipeline != VK_NULL_HANDLE) {
+        (void)emp_gpu_wait(); /* After an error, the GPU does not use the pipeline. */
         emp_vk.DestroyPipeline(device, pipeline->pipeline, NULL);
     }
     if (pipeline->layout != VK_NULL_HANDLE) {

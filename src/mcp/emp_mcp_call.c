@@ -25,6 +25,9 @@ static const handler_t handlers[] = {
     {"describe_widget", emp_mcp_describe_widget}, {"get_theme", emp_mcp_get_theme},
     {"get_screenshot", emp_mcp_get_screenshot},   {"set_style", emp_mcp_set_style},
     {"create_widget", emp_mcp_create_widget},     {"remove_preview", emp_mcp_remove_preview},
+    {"get_log", emp_mcp_get_log},
+    {"click", emp_mcp_click},                     {"press_key", emp_mcp_press_key},
+    {"type_text", emp_mcp_type_text},             {"scroll", emp_mcp_scroll},
 };
 
 /* --- Arguments --- */
@@ -167,6 +170,11 @@ void emp_mcp_run(const char *tool, const char *arguments, size_t length, emp_mcp
     const emp_mcp_tool_t *found = emp_mcp_find_tool(tool);
     if (found == NULL) {
         (void)emp_mcp_fail(&call, "The app has no tool \"%s\".", tool);
+        return;
+    }
+    if (emp_mcp_is_input_tool(found) && !emp_mcp_allows_input()) {
+        (void)emp_mcp_fail(&call, "This app does not allow input from an agent. The developer can allow it with the field "
+                                  "allow_input of emp_mcp_desc_t and the function emp_mcp_start_with.");
         return;
     }
     if (!check_arguments(&call, found)) {

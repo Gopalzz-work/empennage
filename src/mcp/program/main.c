@@ -44,7 +44,8 @@ enum {
 static const char instructions[] =
     "Empennage is a UI framework for C. These tools show and change an app that runs now. Changes are previews: they do not "
     "change the source code, and they end with the app. To keep a change, write it in the C code with the same field names and "
-    "token names, build the app and start it again.";
+    "token names, build the app and start it again. The tools click, press_key, type_text and scroll are not previews: they "
+    "start the real actions of the app, for example a delete.";
 
 typedef struct request {
     emp_mcp_item_t id;

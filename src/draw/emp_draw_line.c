@@ -34,26 +34,20 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 7, .format = VK_FORMAT_R32_UINT, .offset = offsetof(shape_t, kind)},
 };
 
-static emp_gpu_pipeline_t *pipeline;
-
-emp_result_t emp_draw_lines_start(void)
-{
-    return emp_draw_pipeline_create(
-        (emp_gpu_pipeline_desc_t){
-            .vertex = {line_vert, sizeof(line_vert)},
-            .fragment = {line_frag, sizeof(line_frag)},
-            .instance_size = sizeof(shape_t),
-            .attributes = attributes,
-            .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .blend = EMP_GPU_BLEND_ALPHA,
-        },
-        &pipeline);
-}
+static emp_draw_pipeline_t pipeline = {
+    .desc = {
+        .vertex = {line_vert, sizeof(line_vert)},
+        .fragment = {line_frag, sizeof(line_frag)},
+        .instance_size = sizeof(shape_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_ALPHA,
+    },
+};
 
 void emp_draw_lines_stop(void)
 {
-    emp_gpu_pipeline_destroy(pipeline);
-    pipeline = NULL;
+    emp_draw_pipeline_destroy(&pipeline);
 }
 
 /* LVGL has integers or floats for a point. The result is a position in the image that the pass draws into. */
@@ -65,7 +59,7 @@ static point_t point_in_image(const emp_draw_frame_t *frame, const lv_point_prec
 static void add_shape(emp_draw_frame_t *frame, shape_t *shape, const lv_area_t *bounds, const lv_area_t *clip)
 {
     if (emp_draw_visible(bounds, clip, shape->area)) {
-        emp_draw_add(frame, pipeline, NULL, shape, sizeof(*shape));
+        emp_draw_add(frame, &pipeline, NULL, shape, sizeof(*shape));
     }
 }
 

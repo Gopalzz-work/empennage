@@ -33,45 +33,41 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 4, .format = VK_FORMAT_R8G8B8A8_UNORM, .offset = offsetof(glyph_item_t, color)},
 };
 
-static emp_gpu_pipeline_t *grayscale_pipeline;
-static emp_gpu_pipeline_t *subpixel_pipeline; /* NULL: the GPU has no dual-source blending. */
-static bool image_failed; /* A glyph of the active frame has no image. */
+static emp_draw_pipeline_t grayscale_pipeline = {
+    .desc = {
+        .vertex = {glyph_vert, sizeof(glyph_vert)},
+        .fragment = {glyph_frag, sizeof(glyph_frag)},
+        .instance_size = sizeof(glyph_item_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_ALPHA,
+    },
+};
 
-static emp_result_t create_pipeline(emp_gpu_shader_t fragment, emp_gpu_blend_t blend, emp_gpu_pipeline_t **pipeline)
-{
-    return emp_draw_pipeline_create(
-        (emp_gpu_pipeline_desc_t){
-            .vertex = {glyph_vert, sizeof(glyph_vert)},
-            .fragment = fragment,
-            .instance_size = sizeof(glyph_item_t),
-            .attributes = attributes,
-            .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
-            .blend = blend,
-        },
-        pipeline);
-}
+/* Only for a GPU with dual-source blending */
+static emp_draw_pipeline_t subpixel_pipeline = {
+    .desc = {
+        .vertex = {glyph_vert, sizeof(glyph_vert)},
+        .fragment = {glyph_subpixel_frag, sizeof(glyph_subpixel_frag)},
+        .instance_size = sizeof(glyph_item_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_DUAL_SOURCE,
+    },
+};
+
+static bool image_failed; /* A glyph of the active frame has no image. */
 
 emp_result_t emp_draw_text_start(void)
 {
     image_failed = false;
-    emp_result_t result = emp_glyph_texture_start();
-    if (result == EMP_OK) {
-        result = create_pipeline((emp_gpu_shader_t){glyph_frag, sizeof(glyph_frag)}, EMP_GPU_BLEND_ALPHA,
-                                 &grayscale_pipeline);
-    }
-    if (result == EMP_OK && emp_gpu_device()->dual_source_blending) {
-        result = create_pipeline((emp_gpu_shader_t){glyph_subpixel_frag, sizeof(glyph_subpixel_frag)},
-                                 EMP_GPU_BLEND_DUAL_SOURCE, &subpixel_pipeline);
-    }
-    return result;
+    return emp_glyph_texture_start();
 }
 
 void emp_draw_text_stop(void)
 {
-    emp_gpu_pipeline_destroy(subpixel_pipeline);
-    subpixel_pipeline = NULL;
-    emp_gpu_pipeline_destroy(grayscale_pipeline);
-    grayscale_pipeline = NULL;
+    emp_draw_pipeline_destroy(&subpixel_pipeline);
+    emp_draw_pipeline_destroy(&grayscale_pipeline);
     emp_glyph_texture_stop();
 }
 
@@ -108,12 +104,16 @@ void emp_draw_text_forget_order(emp_subpixel_t order)
 
 /* Subpixel text has one alpha for each color, but an image has only one alpha. Thus the image below the text must be
  * opaque, and this is only true for the image of the display. LVGL can also turn a layer and change its size, and then the
- * three parts of a pixel are at the wrong position. */
+ * three parts of a pixel are at the wrong position. After an error of the subpixel pipeline, the text is grayscale until
+ * the end of the frame. */
 static emp_glyph_format_t select_format(const emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph)
 {
     const bool is_display = frame->surface.texture == NULL;
     const bool is_turned = glyph->rotation % FULL_ROTATION != 0;
-    return subpixel_pipeline != NULL && is_display && !is_turned ? get_format(frame->pixel_order) : EMP_GLYPH_GRAYSCALE;
+    const emp_glyph_format_t format = is_display && !is_turned ? get_format(frame->pixel_order) : EMP_GLYPH_GRAYSCALE;
+    const bool is_possible = format == EMP_GLYPH_GRAYSCALE || (emp_gpu_device()->dual_source_blending &&
+                                                               emp_draw_pipeline_make(&subpixel_pipeline) == EMP_OK);
+    return is_possible ? format : EMP_GLYPH_GRAYSCALE;
 }
 
 /* --- Images --- */
@@ -230,7 +230,7 @@ bool emp_draw_glyph(emp_draw_frame_t *frame, const emp_draw_glyph_t *glyph, cons
     const int32_t rotation = glyph->rotation % FULL_ROTATION;
     const lv_area_t bounds = rotation != 0 ? write_rotation(&item, &box, &glyph->pivot, rotation) : box;
     if (write_area(&item, &bounds, clip)) {
-        emp_draw_add(frame, image->is_subpixel ? subpixel_pipeline : grayscale_pipeline, image->texture, &item,
+        emp_draw_add(frame, image->is_subpixel ? &subpixel_pipeline : &grayscale_pipeline, image->texture, &item,
                      sizeof(item));
     }
     return true;
