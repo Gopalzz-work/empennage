@@ -168,7 +168,7 @@ static void fail_missing(const paths_t *paths, const image_t *actual)
     save(paths->actual, actual);
     char message[PATH_MAX_LENGTH * 3];
     (void)snprintf(message, sizeof(message),
-                   "The golden image %s is missing or damaged. The actual image is %s. See docs/testing.md.",
+                   "The golden image %s is missing or damaged. The actual image is %s. See docs/testing-apps.md.",
                    paths->golden, paths->actual);
     emp_check(false, message);
 }
