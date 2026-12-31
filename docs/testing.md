@@ -1,6 +1,62 @@
 # Tests
 
-A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract. An app can use the testkit for its own tests.
+A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract.
+
+## Test an app
+
+`examples/app_with_test` is a small app with one test and one golden image. Copy its structure: `ui.c` makes the widgets, `main.c` shows them in a window, and `test_ui.c` tests them without a window. This is the main part of the test:
+
+<!-- code: part of examples/app_with_test/test_ui.c -->
+```c
+    emp_check(emp_test_click(button) == EMP_OK && emp_test_run(1000) == EMP_OK, "the user clicks the button");
+    emp_check(strcmp(emp_accessibility_name(label), "Saved") == 0, "the label has the new text");
+    emp_check_image("saved");
+```
+
+The option `EMP_BUILD_TESTKIT` builds the library `empennage::testkit`. It does not build the tests of Empennage, thus `ctest` lists only the tests of the app. Set it before you add Empennage:
+
+<!-- code: part of examples/app_with_test/CMakeLists.txt -->
+```cmake
+set(EMP_BUILD_TESTKIT ON) # The library empennage::testkit, without the tests of Empennage
+add_subdirectory("${EMPENNAGE_DIR}" empennage)
+```
+
+Then add the test:
+
+<!-- code: part of examples/app_with_test/CMakeLists.txt -->
+```cmake
+add_executable(test_ui test_ui.c ui.c)
+target_link_libraries(test_ui PRIVATE empennage::testkit)
+set_target_properties(app_with_test test_ui PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+
+enable_testing()
+add_test(NAME ui COMMAND test_ui)
+set_tests_properties(ui PROPERTIES ENVIRONMENT
+  "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-images")
+```
+
+The folder is a project of its own. These commands build it and run its test:
+
+```sh
+cmake -S examples/app_with_test -B build/app_with_test
+cmake --build build/app_with_test --config Debug
+ctest --test-dir build/app_with_test -C Debug --output-on-failure
+```
+
+The first run of a new test fails, because its golden image is missing. This command makes the image. Look at it before you commit it:
+
+```sh
+cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --test-dir build/app_with_test -C Debug
+```
+
+The testkit reads these environment variables:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
+| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |
+| `EMP_TEST_UPDATE_IMAGES` | `1` writes the golden images that are missing or different | `0` |
+| `EMP_TEST_RENDERER` | `software` or `vulkan`. See [Renderers](#renderers). | `software` |
 
 ## Write a test
 
@@ -267,12 +323,3 @@ A build with tests compiles each block of C code in the README and in `docs/*.md
 | `<!-- code: part of <file> -->` | The block is equal to a part of this file. This is also possible for other languages. |
 
 The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links.
-
-## Use the testkit in an app
-
-Link `empennage::testkit`. The testkit reads two more environment variables. CTest sets them for the tests of this repo:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
-| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |
