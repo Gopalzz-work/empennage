@@ -48,7 +48,8 @@ static void check_new_protocol(void)
               "the list of the tools starts with the tool of the program");
     static const char *const tools[] = {"get_widget_tree", "get_selected_widget", "describe_widget", "get_theme",
                                         "get_screenshot",  "set_style",           "create_widget",   "remove_preview",
-                                        "click",           "press_key",           "type_text",       "scroll"};
+                                        "click",           "press_key",           "type_text",       "scroll",
+                                        "get_log"};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); i++) {
         emp_check(mcp_has(tools[i]), "the list has each tool");
     }
@@ -135,6 +136,8 @@ static void check_tools(void)
     emp_check(mcp_succeeds("create_widget", "{'parent':1,'type':'label','text':'New \\'text\\''}"), "the agent makes a widget");
     emp_check(mcp_succeeds("get_widget_tree", "{}") && mcp_has("New "), "the new widget is in the app");
     emp_check(mcp_succeeds("remove_preview", "{}"), "the agent removes the previews");
+    emp_check(mcp_succeeds("get_log", "{'level':'error'}") && mcp_has("\\'messages\\':[],"),
+              "the agent reads the log, which has no error");
     emp_check(!mcp_call("click", "{'widget':1}") && mcp_has("does not allow input from an agent"),
               "the agent cannot click in an app that does not allow it");
     mcp_send("{'jsonrpc':'2.0','id':7,'method':'tools/call','params':{'name':'get_theme'}}");

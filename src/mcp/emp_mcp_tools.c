@@ -71,6 +71,16 @@ static const emp_mcp_tool_t tools[] = {
      "Removes the changes of set_style and create_widget. Call it before the developer starts to use the app again.",
      false,
      {{"widget", EMP_MCP_WIDGET, false, "Removes only the changes of this widget. Without it, removes all changes."}}},
+    {"get_log",
+     "Returns messages of Empennage, the oldest first, each with its number, its level and its text. A wrong call of the app "
+     "writes its reason here. Call this tool after a change of the code, or if a widget is missing or looks wrong. The output of "
+     "the app itself is not here. The app keeps the last 200 messages: \"lost\" is the number of messages that are not there any "
+     "more. For the next call, use \"last\" as \"after\", then the result has only new messages. The numbers start again with the "
+     "app, thus call the tool without \"after\" after a restart.",
+     true,
+     {{"after", EMP_MCP_NUMBER, false, "Returns only the messages after this number. Without it, returns all messages."},
+      {"level", EMP_MCP_TEXT, false,
+       "error returns only errors. warning returns errors and warnings. Without it, the result has all levels."}}},
 };
 
 #define INPUT_NOTE \
