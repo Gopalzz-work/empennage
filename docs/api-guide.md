@@ -10,7 +10,7 @@ All that an app needs from Empennage, on one page. The headers have the full con
 
 - Include `<empennage/empennage.h>`. It includes all headers of this page except `testkit.h`, `devtools.h` and `mcp.h`.
 - Use designated initializers. A field that you do not set is 0 and has its default.
-- `emp_result_t` is `EMP_OK` or an error, and the log has the reason. A create function returns NULL after an error, and `emp_last_error` has the code. The short examples do not check this, but an app must.
+- `emp_result_t` is `EMP_OK` or an error, and the log has the reason. A create function returns NULL after an error, and `emp_last_error` has the code. The short examples ignore the result with `(void)`, but an app must check it.
 - Empennage copies the texts and the styles that it gets. `user_data` belongs to the app.
 - Only the thread of `emp_start` calls `emp_` and `lv_` functions. Other threads use `emp_post`.
 - Widgets are LVGL 9.6 objects: `lv_obj_delete`, `lv_obj_set_hidden`, `lv_obj_set_state(widget, LV_STATE_DISABLED, true)` and `lv_timer_create` work. Do not call `lv_init` or `lv_timer_handler`.
@@ -116,7 +116,8 @@ emp_focus_join(lv_obj_t *widget);
 <!-- code: in a function -->
 ```c
 static const emp_style_t row = {.flow = EMP_ROW, .items = EMP_CENTER, .gap = 2, .w = EMP_FULL};
-lv_obj_t *box = emp_box_create(parent, &(emp_box_desc_t){.style = &row}); /* the parent of the widgets in the row */
+lv_obj_t *box = emp_box_create(parent, &(emp_box_desc_t){.style = &row});
+(void)emp_label_create(box, &(emp_label_desc_t){.text = "In the row"});
 ```
 
 A box has the size of its content and does not scroll. [using-components.md](using-components.md#arrange-components) has a box that scrolls.
@@ -133,7 +134,7 @@ static void save(lv_obj_t *button, void *user_data)
 static void add_save(lv_obj_t *parent)
 {
     lv_obj_t *label = emp_label_create(parent, &(emp_label_desc_t){.text = "Not saved", .variant = EMP_LABEL_MUTED});
-    emp_button_create(parent, &(emp_button_desc_t){.text = "Save", .on_click = save, .user_data = label});
+    (void)emp_button_create(parent, &(emp_button_desc_t){.text = "Save", .on_click = save, .user_data = label});
 }
 ```
 
@@ -167,8 +168,8 @@ static void set_dark(lv_obj_t *widget, bool on, void *user_data)
 
 static void add_choices(lv_obj_t *parent)
 {
-    emp_checkbox_create(parent, &(emp_checkbox_desc_t){.text = "Send reports", .checked = true});
-    emp_switch_create(parent, &(emp_switch_desc_t){.text = "Dark theme", .on_change = set_dark});
+    (void)emp_checkbox_create(parent, &(emp_checkbox_desc_t){.text = "Send reports", .checked = true});
+    (void)emp_switch_create(parent, &(emp_switch_desc_t){.text = "Dark theme", .on_change = set_dark});
 }
 ```
 
@@ -198,7 +199,7 @@ bool emp_switch_is_on(const lv_obj_t *switch_object);
 
 <!-- code: in a function -->
 ```c
-emp_slider_create(parent, &(emp_slider_desc_t){.max = 10, .step = 0.5, .value = 4, .accessible_name = "Volume"});
+(void)emp_slider_create(parent, &(emp_slider_desc_t){.max = 10, .step = 0.5, .value = 4, .accessible_name = "Volume"});
 ```
 
 <!-- list: slider.h -->
@@ -223,7 +224,7 @@ double emp_slider_value(const lv_obj_t *slider);
 <!-- code: in a function -->
 ```c
 static const char *const sizes[] = {"Small", "Large"};
-emp_select_create(parent, &(emp_select_desc_t){.items = sizes, .item_count = 2, .placeholder = "Size"});
+(void)emp_select_create(parent, &(emp_select_desc_t){.items = sizes, .item_count = 2, .placeholder = "Size"});
 ```
 
 <!-- list: select.h -->
@@ -246,7 +247,7 @@ One line. The text of a callback is valid only during the call.
 
 <!-- code: in a function -->
 ```c
-emp_text_input_create(parent, &(emp_text_input_desc_t){.placeholder = "Name", .max_length = 40});
+(void)emp_text_input_create(parent, &(emp_text_input_desc_t){.placeholder = "Name", .max_length = 40});
 ```
 
 <!-- list: text_input.h -->
@@ -273,7 +274,7 @@ emp_text_input_set_error(lv_obj_t *input, bool error);
 ```c
 static const emp_tab_t pages[] = {{.text = "General"}, {.text = "Network"}};
 lv_obj_t *tabs = emp_tabs_create(parent, &(emp_tabs_desc_t){.tabs = pages, .tab_count = 2});
-emp_label_create(emp_tabs_panel(tabs, 0), &(emp_label_desc_t){.text = "In the first tab"});
+(void)emp_label_create(emp_tabs_panel(tabs, 0), &(emp_label_desc_t){.text = "In the first tab"});
 ```
 
 <!-- list: tabs.h -->
@@ -313,7 +314,7 @@ static void ask(lv_obj_t *parent, bool *save_file)
 {
     static const emp_dialog_button_t buttons[] = {
         {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE}, {.text = "Save", .is_default = true}};
-    emp_dialog_create(parent, &(emp_dialog_desc_t){.title = "Save the file?", .buttons = buttons, .button_count = 2,
+    (void)emp_dialog_create(parent, &(emp_dialog_desc_t){.title = "Save the file?", .buttons = buttons, .button_count = 2,
                                                    .dismissible = true, .on_select = answer, .user_data = save_file});
 }
 ```
@@ -357,7 +358,7 @@ static void get_cell(lv_obj_t *table, uint32_t row, uint32_t column, char *text,
 static void add_table(lv_obj_t *parent)
 {
     static const emp_table_column_t columns[] = {{.title = "Name"}, {.title = "Value", .width = 30, .align = EMP_END}};
-    emp_table_create(parent, &(emp_table_desc_t){.columns = columns, .column_count = 2, .row_count = 1000,
+    (void)emp_table_create(parent, &(emp_table_desc_t){.columns = columns, .column_count = 2, .row_count = 1000,
                                                  .get_cell = get_cell, .accessible_name = "Values"});
 }
 ```
