@@ -657,7 +657,7 @@ static emp_result_t set_fallback(emp_fallback_t *fallback, lv_obj_t *widget)
     return EMP_OK;
 }
 
-emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget)
+static emp_result_t set_key_widget(lv_display_t *display, lv_obj_t *widget, bool is_enter)
 {
     const emp_result_t check = emp_check_ui_call();
     if (check != EMP_OK) {
@@ -665,24 +665,20 @@ emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widg
     }
     emp_window_t *window = emp_window_of_display(display);
     if (window == NULL) {
-        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for Escape.");
+        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for %s.", is_enter ? "Enter" : "Escape");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    return set_fallback(&window->keyboard.cancel, widget);
+    return set_fallback(is_enter ? &window->keyboard.enter : &window->keyboard.cancel, widget);
+}
+
+emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget)
+{
+    return set_key_widget(display, widget, false);
 }
 
 emp_result_t emp_display_set_enter_widget(lv_display_t *display, lv_obj_t *widget)
 {
-    const emp_result_t check = emp_check_ui_call();
-    if (check != EMP_OK) {
-        return check;
-    }
-    emp_window_t *window = emp_window_of_display(display);
-    if (window == NULL) {
-        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for Enter.");
-        return EMP_ERROR_INVALID_ARGUMENT;
-    }
-    return set_fallback(&window->keyboard.enter, widget);
+    return set_key_widget(display, widget, true);
 }
 
 /* --- Start and stop --- */

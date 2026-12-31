@@ -185,7 +185,7 @@ if(EMP_RENDERER_VULKAN AND (WIN32 OR X11_FOUND))
       WINDOW
       VULKAN_ONLY
       MODULE platform
-      SOURCES test_${name}.c vulkan_window.c real_window.c system_user_$<IF:$<BOOL:${WIN32}>,win32,x11>.c
+      SOURCES test_${name}.c vulkan_window.c vulkan_spy_loader.c real_window.c system_user_$<IF:$<BOOL:${WIN32}>,win32,x11>.c
       INTERNALS core platform
       LIBRARIES SDL3::SDL3 Vulkan::Headers $<$<BOOL:${X11_FOUND}>:X11::X11>)
     emp_use_vulkan_spy(platform_${name})

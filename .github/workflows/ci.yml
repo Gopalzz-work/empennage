@@ -210,7 +210,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      TESTS: ^(platform_(real_window|real_windows|real_input|real_focus|event_loop|messages_window|stop_window|pixel_order|wayland_image)|devtools_theme_watch_idle|mcp_idle)$
+      TESTS: ^(platform_(real_window|real_windows|real_input|real_focus|window_options|event_loop|messages_window|stop_window|pixel_order|wayland_image)|devtools_theme_watch_idle|mcp_idle)$
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # platform_wayland_image proves that an app loads no OpenGL library, thus this computer must have these libraries.

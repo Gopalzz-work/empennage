@@ -9,7 +9,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <stdlib.h>
 #include <string.h>
 
 enum {
@@ -29,17 +28,6 @@ typedef struct content {
     unsigned char *data;
     size_t size;
 } content_t;
-
-static vulkan_spy_t *load_spy(void)
-{
-    const char *library_path = getenv("EMP_TEST_VULKAN_SPY");
-    SDL_SharedObject *library = library_path != NULL ? SDL_LoadObject(library_path) : NULL;
-    const vulkan_spy_fn_t get_spy =
-        library != NULL ? (vulkan_spy_fn_t)SDL_LoadFunction(library, "emp_test_vulkan_spy") : NULL;
-    emp_check(get_spy != NULL && SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, library_path),
-              "the Vulkan library for tests loads");
-    return get_spy != NULL ? get_spy() : NULL;
-}
 
 static void count_warnings(emp_log_level_t level, const char *message, void *user_data)
 {
@@ -222,7 +210,7 @@ int main(void)
 {
     (void)SDL_RemovePath(path);
     emp_log_set(count_warnings, NULL);
-    spy = load_spy();
+    spy = emp_test_open_vulkan_spy();
     if (spy != NULL) {
         check_without_file();
         const content_t good = check_two_starts();

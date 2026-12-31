@@ -24,7 +24,7 @@ if(TARGET empennage::mcp)
     NEEDS_SOFTWARE
     MODULE gallery
     SOURCES test_agent_input.c ${mcp_tests}/program_client.c ${PROJECT_SOURCE_DIR}/src/platform/tests/socket_folder.c
-    LIBRARIES SDL3::SDL3)
+    LIBRARIES example_gallery_ui SDL3::SDL3)
   emp_use_socket_folder(gallery_agent_input)
   add_dependencies(test_gallery_agent_input empennage_mcp_program example_gallery)
   target_compile_definitions(test_gallery_agent_input PRIVATE

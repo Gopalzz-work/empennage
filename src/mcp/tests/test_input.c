@@ -106,6 +106,93 @@ static void check_click(void)
     lv_obj_delete(form);
 }
 
+/* What a hover callback of the app does to its widget */
+typedef struct hover_action {
+    lv_obj_t *widget;
+    void (*change)(lv_obj_t *widget);
+} hover_action_t;
+
+static void change_in_hover(lv_event_t *event)
+{
+    const hover_action_t *action = lv_event_get_user_data(event);
+    action->change(action->widget);
+}
+
+static void hide(lv_obj_t *widget)
+{
+    lv_obj_set_hidden(widget, true);
+}
+
+static void move_away(lv_obj_t *widget)
+{
+    lv_obj_set_pos(widget, 0, 100);
+}
+
+static void disable(lv_obj_t *widget)
+{
+    lv_obj_add_state(widget, LV_STATE_DISABLED);
+}
+
+static lv_obj_t *add_placed(lv_obj_t *parent, lv_obj_t *widget)
+{
+    emp_check(lv_obj_get_parent(widget) == parent, "the widget is on the page");
+    lv_obj_set_ignore_layout(widget, true);
+    lv_obj_set_pos(widget, 0, 0);
+    return widget;
+}
+
+/* Two buttons are at the same place. The mouse changes the front one before the press. */
+static void check_change_in_hover(void)
+{
+    static const struct {
+        void (*change)(lv_obj_t *widget);
+        const char *error;
+        bool is_gone; /* The button behind it then gets clicks. */
+    } cases[] = {{hide, "is hidden", true},
+                 {move_away, "moved away", true},
+                 {disable, "is disabled", false},
+                 {lv_obj_clean, "deleted the widget", false}}; /* LVGL 9.6.1 cannot delete the widget below the mouse itself. */
+    static const emp_style_t page = {.name = "page", .w = 100, .h = 100};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        lv_obj_t *box = emp_box_create(emp_test_screen(), &(emp_box_desc_t){.style = &page});
+        (void)add_placed(box, add_button(box, "Delete"));
+        lv_obj_t *front = add_placed(box, add_button(box, "Preview"));
+        hover_action_t action = {.widget = front, .change = cases[i].change};
+        emp_check(lv_obj_add_event_cb(front, change_in_hover, LV_EVENT_HOVER_OVER, &action) != NULL, "the app waits for the mouse");
+        const uint32_t number = agent_find("'text':'Preview'"); /* the text in the button */
+        clicks = 0;
+        emp_check(emp_test_mouse_move(-1, -1) == EMP_OK && !click(number) && agent_has_error(cases[i].error) && clicks == 0U,
+                  "a widget that changes below the mouse gets no click, and the button behind it neither");
+        emp_check(!cases[i].is_gone || (click(agent_find("'name':'Delete'")) && clicks == 1U),
+                  "the agent can use the button behind it now");
+        lv_obj_delete(box);
+    }
+}
+
+/* The app can close the window while the mouse button or the key is down. The input was then successful. */
+static void close_window(lv_event_t *event)
+{
+    if (lv_event_get_code(event) != LV_EVENT_KEY || lv_event_get_key(event) == LV_KEY_ESC) {
+        emp_check(emp_window_close(lv_event_get_user_data(event)) == EMP_OK, "the callback closes the window");
+    }
+}
+
+static void check_closed_window(void)
+{
+    static const lv_event_code_t codes[] = {LV_EVENT_PRESSED, LV_EVENT_KEY};
+    for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++) {
+        emp_window_t *window = NULL;
+        emp_check(emp_window_open(&(emp_window_desc_t){.width = 200, .height = 100}, &window) == EMP_OK, "a second window opens");
+        lv_obj_t *button = add_button(emp_window_screen(window), "Close");
+        emp_check(lv_obj_add_event_cb(button, close_window, codes[i], window) != NULL, "the button closes the window");
+        const uint32_t number = agent_find("'name':'Close'");
+        emp_check((codes[i] == LV_EVENT_KEY ? agent_call("press_key", "{'widget':%u,'key':'Escape'}", (unsigned int)number)
+                                            : click(number)) &&
+                      agent_has("'deleted':true}"),
+                  "the answer says that the widget is gone");
+    }
+}
+
 static void check_place(void)
 {
     static const emp_style_t tall = {.name = "tall", .h = 400, .w = 10};
@@ -240,6 +327,16 @@ static void check_keys(void)
     emp_check(!press(slider, "right") && agent_has_error("PageDown") && !press(slider, "F13") && !press(slider, "x") &&
                   agent_has_error("type_text"),
               "an unknown key is an error that names the keys");
+    emp_check(agent_call("press_key", "{'widget':%u,'key':'Space','shift':true}", (unsigned int)mute) &&
+                  agent_has("'value':true}"),
+              "Shift and Space are a space, as in a window");
+    static const char *const ignored[] = {"'Space','control':true", "'Space','alt':true", "'A','control':true,'alt':true", "'A'"};
+    for (size_t i = 0; i < sizeof(ignored) / sizeof(ignored[0]); i++) {
+        emp_check(!agent_call("press_key", "{'widget':%u,'key':%s}", (unsigned int)mute, ignored[i]) &&
+                      agent_has_error("ignores the key"),
+                  "a key that a window ignores is an error");
+    }
+    emp_check(agent_find("'name':'Mute','value':true") == mute, "an ignored key does not change the switch");
     lv_obj_delete(form);
 }
 
@@ -350,6 +447,18 @@ static void check_scroll(void)
               "a very large number is not an error");
     emp_check(!agent_call("scroll", "{'widget':%u}", (unsigned int)number) && agent_has_error("\"down\" or \"right\""),
               "a distance is necessary");
+
+    /* The wheel would move the list behind the glass. */
+    static const emp_style_t cover = {.name = "glass", .w = 100, .h = 50};
+    lv_obj_scroll_to(box, 0, 0, LV_ANIM_OFF);
+    lv_obj_t *glass = add_placed(box, emp_box_create(box, &(emp_box_desc_t){.style = &cover}));
+    lv_obj_set_clickable(glass, true);
+    hover_action_t action = {.widget = glass, .change = hide};
+    emp_check(lv_obj_add_event_cb(glass, change_in_hover, LV_EVENT_HOVER_OVER, &action) != NULL, "the app waits for the mouse");
+    emp_check(emp_test_mouse_move(-1, -1) == EMP_OK &&
+                  !agent_call("scroll", "{'widget':%u,'down':1}", (unsigned int)agent_find("'styles':['box','glass']")) &&
+                  agent_has_error("is hidden") && lv_obj_get_scroll_y(box) == 0,
+              "a widget that hides below the mouse gets no wheel, and the list behind it neither");
     lv_obj_delete(box);
 }
 
@@ -361,6 +470,8 @@ int main(void)
     check_permission();
     emp_check(emp_mcp_start_with(&with_input) == EMP_OK, "the server starts again");
     check_click();
+    check_change_in_hover();
+    check_closed_window();
     check_place();
     check_button_in_center();
     check_inspector();

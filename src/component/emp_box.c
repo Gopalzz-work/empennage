@@ -1,4 +1,4 @@
-/* The box component: a plain LVGL widget that only arranges its children. */
+/* The box: a component that only arranges the widgets in it. */
 
 #include "component_private.h"
 

@@ -4,6 +4,8 @@ A coding agent such as Claude Code can see your running app, change it as a prev
 
 **The agent gets the texts, the images and the log of your app, and sends them to its model provider.** Do not show private data in the app while an agent uses it. Do not give an app with `empennage::mcp` to a customer.
 
+**Do not start the server in an app where a user types a password.** Empennage has no password input yet, and the widget tree shows the content of each text input.
+
 **If you allow input, a click of the agent starts the real action of your app, for example a delete or a payment.** The agent can make a mistake, and a text in the app can mislead it. Input is off until the app allows it. Use test data while it is on.
 
 ## Setup
@@ -150,6 +152,7 @@ A tool returns an error and does nothing if a user cannot reach the widget:
 | The widget is behind a dialog, or behind an open list | The answer names the dialog or the list. The agent must use or close it first. |
 | A different widget covers the center | A user would click the other widget |
 | A different widget is in the center | The agent named a container, and a click would press for example a button in it |
+| The widget moved away from the mouse | The app moved the widget when the mouse came. The tool repeats all checks before the press or the wheel. |
 | The inspector is open | The inspector gets the mouse. Close it with F12. |
 
 ## Problems

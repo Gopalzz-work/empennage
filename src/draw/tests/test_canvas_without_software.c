@@ -52,7 +52,7 @@ int main(void)
     static unsigned int report_count;
     emp_log_set(count_report, &report_count);
     emp_check(emp_test_start(&(emp_test_desc_t){.width = 64, .height = 48}) == EMP_OK, "the test app starts");
-    emp_log_watch(NULL, NULL); /* The report is intentional, and the testkit makes it a failed check. */
+    emp_log_unwatch(NULL, NULL); /* The report is intentional, and the testkit makes it a failed check. */
     lv_obj_t *canvas = lv_canvas_create(emp_test_screen());
     lv_canvas_set_buffer(canvas, pixels, WIDTH, HEIGHT, LV_COLOR_FORMAT_XRGB8888);
     lv_canvas_fill_bg(canvas, lv_color_hex(0x3B82F6), LV_OPA_COVER);
