@@ -66,20 +66,18 @@ void emp_mcp_log_stop(void)
     kept_count = 0;
 }
 
-/* Reads the argument "level". Returns false after an error. */
+/* Reads the argument "level". A call without it does not change the value. Returns false after an error. */
 static bool read_level(emp_mcp_call_t *call, emp_log_level_t *level)
 {
     char name[LEVEL_SIZE];
     if (!emp_mcp_read_text(call, "level", name, sizeof(name))) {
         return false;
     }
-    if (name[0] == '\0') {
-        *level = EMP_LOG_DEBUG;
-    } else if (strcmp(name, "warning") == 0) {
+    if (strcmp(name, "warning") == 0) {
         *level = EMP_LOG_WARNING;
     } else if (strcmp(name, "error") == 0) {
         *level = EMP_LOG_ERROR;
-    } else {
+    } else if (name[0] != '\0') {
         return emp_mcp_fail(call, "The level \"%s\" does not exist. Use error or warning.", name);
     }
     return true;
@@ -124,7 +122,7 @@ static void write_log(emp_json_writer_t *json, double after, emp_log_level_t lev
 
 void emp_mcp_get_log(emp_mcp_call_t *call)
 {
-    emp_log_level_t level;
+    emp_log_level_t level = EMP_LOG_DEBUG;
     if (!read_level(call, &level)) {
         return;
     }
