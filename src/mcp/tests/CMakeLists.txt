@@ -50,6 +50,13 @@ emp_add_test(mcp_server
   LIBRARIES empennage::mcp SDL3::SDL3)
 emp_use_socket_folder(mcp_server)
 
+emp_add_test(mcp_log
+  MODULE mcp
+  SOURCES test_log.c agent.c ${platform_tests}/socket_folder.c
+  INTERNALS mcp
+  LIBRARIES empennage::mcp SDL3::SDL3)
+emp_use_socket_folder(mcp_log)
+
 # This test opens a window on the monitor. docs/testing.md describes it.
 emp_add_test(mcp_idle
   NEEDS_SOFTWARE
