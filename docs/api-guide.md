@@ -50,7 +50,7 @@ static int run_app(void)
 }
 ```
 
-`on_close` returns false to keep the window open. `emp_config_t` selects the renderer: see [renderers.md](renderers.md).
+`on_close` returns false to keep the window open. `emp_config_t` selects the renderer. For a small app, use `.renderer = EMP_RENDERER_SOFTWARE`: 8 MB of memory, and not 100 MB as with Vulkan, the default. See [renderers.md](renderers.md#which-renderer-for-which-app).
 
 <!-- list: core.h window.h -->
 ```text
