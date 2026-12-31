@@ -297,7 +297,11 @@ static struct emp_wayland_image *make_image(emp_window_t *window, int32_t width,
         return NULL;
     }
     struct emp_wayland_image *image = emp_alloc_zeroed(1, sizeof(*image));
-    const int file = image != NULL ? make_file((size_t)size) : NO_FILE;
+    if (image == NULL) {
+        (void)SDL_OutOfMemory(); /* It only sets the error. */
+        return NULL;
+    }
+    const int file = make_file((size_t)size);
     if (file == NO_FILE) {
         emp_free(image);
         return NULL;
