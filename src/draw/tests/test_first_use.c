@@ -242,7 +242,7 @@ static void check_subpixel_text(void)
     static uint8_t subpixel[FRAME_SIZE];
     show_text(EMP_SUBPIXEL_OFF, 100, grayscale);
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
-    unsigned int before = spy->pipelines;
+    const unsigned int before = spy->pipelines;
     show_text(EMP_SUBPIXEL_RGB, 100, subpixel);
     emp_renderer_info_t info = {0};
     emp_check(emp_renderer_info(&info) == EMP_OK, "the app can ask for the renderer");
@@ -251,7 +251,6 @@ static void check_subpixel_text(void)
     emp_check(emp_test_stop() == EMP_OK, "the test app stops");
 
     if (info.dual_source_blending) {
-        before = spy->pipelines;
         spy->failing_function = "vkCreateGraphicsPipelines";
         spy->failure = (vulkan_spy_fault_t){VK_ERROR_OUT_OF_DEVICE_MEMORY, 1};
         spy->failure_skip = 1; /* The background has the first pipeline. */
