@@ -318,8 +318,10 @@ jobs:
         include:
           - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello, size: windows-msvc }
           - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
+          - { os: windows-2022, compiler: msvc, example: app_with_test, app: app_with_test, tests: 1 }
           - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello, size: linux-gcc }
           - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
+          - { os: ubuntu-24.04, compiler: gcc, example: app_with_test, app: app_with_test, tests: 1 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -360,6 +362,20 @@ jobs:
         name: Run the app
         shell: pwsh
         run: .github/run-example.ps1 build/example/Release/${{ matrix.app }}.exe
+      # CTest must not list a test of Empennage or of a dependency. The test needs no monitor.
+      - if: matrix.tests && needs.plan.outputs.mode != 'none'
+        name: Test the app
+        shell: bash
+        run: |
+          ctest --test-dir build/example -C Release --show-only | tee build/tests.txt
+          grep -qx 'Total Tests: ${{ matrix.tests }}' build/tests.txt
+          ctest --test-dir build/example -C Release --output-on-failure
+      - if: failure() && matrix.tests
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-images-${{ matrix.example }}-${{ matrix.compiler }}
+          path: build/example/test-images/
+          if-no-files-found: ignore
 
   # LVGL changed parts that Empennage uses, mostly in src/draw/emp_draw_unit.c and src/draw/emp_draw_image_source.c. This job
   # can have errors only in the files that docs/modules.md names.

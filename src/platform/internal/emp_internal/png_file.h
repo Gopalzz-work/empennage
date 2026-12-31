@@ -1,5 +1,5 @@
 /* PNG files for the golden images of the testkit, and PNG data for the screenshots of the MCP server. Only a build with
- * EMP_BUILD_TESTS or EMP_BUILD_MCP has these functions, thus an app does not contain them. They use SDL3, and only the platform module calls SDL3. They work before emp_start. */
+ * EMP_BUILD_TESTKIT or EMP_BUILD_MCP has these functions, thus an app does not contain them. They use SDL3, and only the platform module calls SDL3. They work before emp_start. */
 
 #ifndef EMP_INTERNAL_PNG_FILE_H
 #define EMP_INTERNAL_PNG_FILE_H

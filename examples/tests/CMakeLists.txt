@@ -1,3 +1,12 @@
 # The apps of examples/fetch_content and examples/subdirectory in a windowless app.
 emp_add_test(example_hello MODULE example SOURCES test_hello.c)
 emp_add_test(example_counter MODULE example SOURCES test_counter.c)
+
+# examples/app_with_test, with the warnings of Empennage and the code rules. Its golden image is in its own folder.
+set(app_with_test "${CMAKE_CURRENT_SOURCE_DIR}/../app_with_test")
+add_executable(example_app_with_test "${app_with_test}/main.c" "${app_with_test}/ui.c")
+emp_target_defaults(example_app_with_test)
+target_link_libraries(example_app_with_test PRIVATE empennage::empennage)
+emp_add_test(example_app_with_test_ui MODULE example SOURCES "${app_with_test}/test_ui.c" "${app_with_test}/ui.c")
+set_tests_properties(example_app_with_test_ui PROPERTIES
+  ENVIRONMENT_MODIFICATION "EMP_TEST_GOLDEN_DIR=set:${app_with_test}/golden")
