@@ -21,6 +21,7 @@ if(TARGET empennage::mcp)
 
   # A coding agent uses the program of the gallery itself.
   emp_add_test(gallery_agent_input
+    NEEDS_SOFTWARE
     MODULE gallery
     SOURCES test_agent_input.c ${mcp_tests}/program_client.c ${PROJECT_SOURCE_DIR}/src/platform/tests/socket_folder.c
     LIBRARIES SDL3::SDL3)
