@@ -114,9 +114,11 @@ emp_result_t emp_test_start(const emp_test_desc_t *desc)
     if (result != EMP_OK) {
         return result;
     }
+    if (!emp_log_watch(check_renderer, NULL)) {
+        return EMP_ERROR_LIMIT_REACHED;
+    }
     now = START_TIME;
     frame_count = 0;
-    emp_log_watch(check_renderer, NULL);
     emp_system_set_reduced_motion(used.reduced_motion);
     emp_platform_set_windowless(true);
     emp_vulkan_accept_cpu(true); /* The computers of CI have no GPU. */
@@ -125,7 +127,7 @@ emp_result_t emp_test_start(const emp_test_desc_t *desc)
         emp_platform_set_windowless(false);
         emp_vulkan_accept_cpu(false);
         emp_system_set_reduced_motion(false);
-        emp_log_watch(NULL, NULL);
+        emp_log_unwatch(check_renderer, NULL);
         return result;
     }
     started = true;
@@ -146,7 +148,7 @@ emp_result_t emp_test_stop(void)
         return result;
     }
     emp_vulkan_accept_cpu(false);
-    emp_log_watch(NULL, NULL);
+    emp_log_unwatch(check_renderer, NULL);
     started = false;
     first_window = NULL;
     selected_window = NULL;
