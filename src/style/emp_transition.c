@@ -559,6 +559,11 @@ lv_style_t *emp_transition_overlay(const lv_obj_t *widget, lv_part_t part)
     return run != NULL ? &run->overlay : NULL;
 }
 
+bool emp_style_has_transition(void)
+{
+    return active_count > 0U;
+}
+
 emp_result_t emp_transitions_start(void)
 {
     timer_period = DEFAULT_PERIOD;
