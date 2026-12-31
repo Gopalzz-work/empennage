@@ -1,5 +1,5 @@
 /* A coding agent sees and changes the running app. The separate library empennage::mcp has these functions. Do not give an app
- * with this library to a customer: each program of the user can then read the texts and the images of the app. */
+ * with this library to a customer: each program of the user can then read the texts, the images and the log of the app. */
 
 #ifndef EMPENNAGE_MCP_H
 #define EMPENNAGE_MCP_H

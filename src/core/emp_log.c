@@ -23,8 +23,12 @@ static void print_message(emp_log_level_t level, const char *message, void *user
 static emp_log_fn_t log_fn = print_message;
 static void *log_user_data;
 
-static emp_log_fn_t watch_fn;
-static void *watch_user_data;
+typedef struct watch {
+    emp_log_fn_t fn; /* NULL: the place is free. */
+    void *user_data;
+} watch_t;
+
+static watch_t watches[EMP_LOG_WATCHES_MAX];
 
 static bool failure_has_fallback;
 
@@ -34,10 +38,31 @@ void emp_log_set(emp_log_fn_t fn, void *user_data)
     log_user_data = user_data;
 }
 
-void emp_log_watch(emp_log_fn_t fn, void *user_data)
+bool emp_log_watch(emp_log_fn_t fn, void *user_data)
 {
-    watch_fn = fn;
-    watch_user_data = user_data;
+    watch_t *place = NULL;
+    for (size_t i = 0; i < EMP_LOG_WATCHES_MAX; i++) {
+        if (watches[i].fn == fn && watches[i].user_data == user_data) {
+            return true;
+        }
+        if (watches[i].fn == NULL && place == NULL) {
+            place = &watches[i];
+        }
+    }
+    if (place == NULL) {
+        return false;
+    }
+    *place = (watch_t){.fn = fn, .user_data = user_data};
+    return true;
+}
+
+void emp_log_unwatch(emp_log_fn_t fn, const void *user_data)
+{
+    for (size_t i = 0; i < EMP_LOG_WATCHES_MAX; i++) {
+        if (fn == NULL || (watches[i].fn == fn && watches[i].user_data == user_data)) {
+            watches[i] = (watch_t){0};
+        }
+    }
 }
 
 void emp_log_set_fallback(bool has_fallback)
@@ -58,8 +83,10 @@ void emp_log(emp_log_level_t level, const char *format, ...)
     const int length = vsnprintf(message, sizeof(message), format, arguments);
     va_end(arguments);
     const char *text = length >= 0 ? message : format;
-    if (watch_fn != NULL) {
-        watch_fn(level, text, watch_user_data);
+    for (size_t i = 0; i < EMP_LOG_WATCHES_MAX; i++) {
+        if (watches[i].fn != NULL) {
+            watches[i].fn(level, text, watches[i].user_data);
+        }
     }
     log_fn(level, text, log_user_data);
 }
