@@ -13,6 +13,18 @@ A test is a program with a windowless app. It creates widgets with the public AP
     emp_check_image("saved");
 ```
 
+The test gets the widgets by their role and their name, because `ui.c` made them:
+
+<!-- code: part of examples/app_with_test/test_ui.c -->
+```c
+    lv_obj_t *label = emp_test_find(emp_test_screen(), EMP_ROLE_TEXT, "Not saved");
+    lv_obj_t *button = emp_test_find(emp_test_screen(), EMP_ROLE_BUTTON, "Save");
+```
+
+- The name of a label is its text. Thus `emp_accessibility_name(label)` reads the text that the user sees. If the app sets `accessible_name`, the name is that value.
+- `emp_test_find` needs the full name. If no widget or more than one matches, it returns `NULL`, and the log lists the candidates.
+- A plain LVGL widget has no role. Give it one with `emp_accessibility_set`.
+
 The option `EMP_BUILD_TESTKIT` builds the library `empennage::testkit`. It does not build the tests of Empennage, thus `ctest` lists only the tests of the app. Set it before you add Empennage:
 
 <!-- code: part of examples/app_with_test/CMakeLists.txt -->
