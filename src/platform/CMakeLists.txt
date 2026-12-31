@@ -1,7 +1,7 @@
 # Only the testkit and the MCP server use these sources. An app does not get them.
-set(test_sources "")
-if(EMP_BUILD_TESTS OR EMP_BUILD_MCP)
-  set(test_sources emp_png_file.c)
+set(png_sources "")
+if(EMP_BUILD_TESTKIT OR EMP_BUILD_MCP)
+  set(png_sources emp_png_file.c)
 endif()
 
 # Only the devtools use these sources.
@@ -38,7 +38,7 @@ emp_add_module(platform
     emp_vulkan_surface.c
     emp_window.c
     emp_windowless.c
-    ${test_sources}
+    ${png_sources}
     ${devtools_sources}
     ${mcp_sources}
   DEPENDS core
