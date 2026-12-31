@@ -78,7 +78,8 @@ static const emp_mcp_tool_t input_tools[] = {
      false,
      {{"widget", EMP_MCP_WIDGET, true, "The number of the widget."}}},
     {"press_key",
-     "Gives the focus to a widget, then presses and releases a key. For letters and digits, use type_text." INPUT_NOTE,
+     "Gives the focus to a widget, then presses and releases a key. In a dialog, the focus does not move: Enter selects the "
+     "default button, and Escape closes the dialog if this is possible. For letters and digits, use type_text." INPUT_NOTE,
      false,
      {{"widget", EMP_MCP_WIDGET, true, "The number of the widget that gets the key."},
       {"key", EMP_MCP_TEXT, true,

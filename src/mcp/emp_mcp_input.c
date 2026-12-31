@@ -274,6 +274,9 @@ static lv_obj_t *keyboard_widget(const target_t *target, const lv_group_t *group
 /* Gives the focus to the target. If the target cannot have it, the result is is_optional. */
 static bool focus(emp_mcp_call_t *call, const target_t *target, bool is_optional)
 {
+    if (emp_component_role(target->widget) == EMP_ROLE_DIALOG) {
+        return true; /* The focus stays, thus Enter selects the default button and not the first one. */
+    }
     lv_obj_t *widget = keyboard_widget(target, emp_display_focus_group(target->display));
     if (widget == NULL) {
         return is_optional || emp_mcp_fail(call, "The widget %u cannot have the focus of the keyboard.",

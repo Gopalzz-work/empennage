@@ -249,6 +249,16 @@ static bool has_focus(const lv_obj_t *widget)
     return lv_group_get_focused(lv_obj_get_group(widget)) == widget;
 }
 
+static uint32_t selected;
+
+static bool remember_selection(lv_obj_t *dialog, uint32_t index, void *user_data)
+{
+    (void)dialog;
+    (void)user_data;
+    selected = index;
+    return true;
+}
+
 static void check_focus(void)
 {
     lv_obj_t *form = add_column(emp_test_screen());
@@ -271,6 +281,13 @@ static void check_focus(void)
     emp_check(!press(first_number, "Enter") && agent_has_error("is behind a dialog"), "a widget behind a dialog gets no key");
     emp_check(press(agent_find("'component':'dialog'"), "Escape") && agent_has("'deleted':true}"),
               "Escape closes the dialog");
+
+    static const emp_dialog_button_t buttons[] = {{.text = "Keep"}, {.text = "Delete", .is_default = true}};
+    selected = EMP_NO_INDEX;
+    emp_check(emp_dialog_create(form, &(emp_dialog_desc_t){.title = "Delete?", .variant = EMP_DIALOG_DANGER, .buttons = buttons,
+                                                           .button_count = 2, .on_select = remember_selection}) != NULL &&
+                  press(agent_find("'component':'dialog'"), "Enter") && agent_has("'deleted':true}") && selected == 1U,
+              "Enter selects the default button of a dialog, and not the first one");
     lv_obj_delete(form);
 }
 
