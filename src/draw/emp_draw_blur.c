@@ -39,33 +39,32 @@ static const VkVertexInputAttributeDescription attributes[] = {
     {.location = 3, .format = VK_FORMAT_R32G32B32A32_SFLOAT, .offset = offsetof(step_t, values)},
 };
 
-static emp_gpu_pipeline_t *blur_pipeline;
-static emp_gpu_pipeline_t *mix_pipeline;
-
-emp_result_t emp_draw_blur_start(void)
-{
-    emp_gpu_pipeline_desc_t desc = {
+static emp_draw_pipeline_t blur_pipeline = {
+    .desc = {
         .vertex = {blur_vert, sizeof(blur_vert)},
         .fragment = {blur_frag, sizeof(blur_frag)},
         .instance_size = sizeof(step_t),
         .attributes = attributes,
         .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
         .blend = EMP_GPU_BLEND_NONE,
-    };
-    const emp_result_t result = emp_draw_pipeline_create(desc, &blur_pipeline);
-    if (result != EMP_OK) {
-        return result;
-    }
-    desc.fragment = (emp_gpu_shader_t){blur_mix_frag, sizeof(blur_mix_frag)};
-    return emp_draw_pipeline_create(desc, &mix_pipeline);
-}
+    },
+};
+
+static emp_draw_pipeline_t mix_pipeline = {
+    .desc = {
+        .vertex = {blur_vert, sizeof(blur_vert)},
+        .fragment = {blur_mix_frag, sizeof(blur_mix_frag)},
+        .instance_size = sizeof(step_t),
+        .attributes = attributes,
+        .attribute_count = sizeof(attributes) / sizeof(attributes[0]),
+        .blend = EMP_GPU_BLEND_NONE,
+    },
+};
 
 void emp_draw_blur_stop(void)
 {
-    emp_gpu_pipeline_destroy(mix_pipeline);
-    emp_gpu_pipeline_destroy(blur_pipeline);
-    mix_pipeline = NULL;
-    blur_pipeline = NULL;
+    emp_draw_pipeline_destroy(&mix_pipeline);
+    emp_draw_pipeline_destroy(&blur_pipeline);
 }
 
 /* Returns the distance in pixels where the weight is 1 / e. The software renderer uses only each second pixel for a large
@@ -94,7 +93,7 @@ static void draw_step(emp_draw_frame_t *frame, const emp_draw_pool_texture_t *ta
         .texture = target->texture, .width = target->width, .height = target->height, .area = *area};
     write_rectangle(step->area, area);
     emp_draw_pass_begin(frame, &surface, false);
-    emp_draw_add(frame, blur_pipeline, source->texture, step, sizeof(*step));
+    emp_draw_add(frame, &blur_pipeline, source->texture, step, sizeof(*step));
     emp_draw_pass_end(frame);
 }
 
@@ -126,7 +125,7 @@ static void draw_mix(emp_draw_frame_t *frame, const emp_draw_pool_texture_t *cop
     };
     write_rectangle(step.area, visible);
     write_rectangle(step.source, blurred);
-    emp_draw_add(frame, mix_pipeline, copy->texture, &step, sizeof(step));
+    emp_draw_add(frame, &mix_pipeline, copy->texture, &step, sizeof(step));
 }
 
 /* Returns false if the pass changes no pixel of the area. */
@@ -153,6 +152,10 @@ void emp_draw_blur(emp_draw_frame_t *frame, const lv_draw_blur_dsc_t *blur, cons
     static const char users[2] = {0}; /* Their addresses identify the two textures. */
     VkRect2D visible;
     if (blur->blur_radius <= 0 || !visible_area(frame, area, clip, &visible)) {
+        return;
+    }
+    /* Without one of the pipelines, the last step would draw old pixels of the textures. */
+    if (emp_draw_pipeline_make(&blur_pipeline) != EMP_OK || emp_draw_pipeline_make(&mix_pipeline) != EMP_OK) {
         return;
     }
     const float length = blur_length(blur);

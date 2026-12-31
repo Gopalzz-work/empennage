@@ -110,7 +110,7 @@ The report has four steps between the start of `main` and the first image. Two o
 
 - All values are the time on a clock, not the CPU time.
 - In one run, the parts of a step are always equal to the step. But each row shows the median of its own values. If other programs make a different part slow in each run, the sum of the medians is different. The report says so if the difference is more than 5 percent. Then close other programs or use more runs.
-- A pipeline that is made after `emp_start` is not in the row "Pipelines". Its time is a part of the first frame.
+- The row "Pipelines" has only the pipeline of the boxes. The first frame that needs a different pipeline makes it after `emp_start`, thus its time is a part of the first frame.
 - The benchmark starts SDL3 itself, directly before `emp_start`. The work and the full time are the same.
 - Without the Vulkan library of the benchmark (see "GPU time" below), only the parts SDL3 and first layout are available.
 
