@@ -17,14 +17,15 @@ This document describes the interfaces between the modules and the reasons for t
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
 | mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
-| testkit | core, platform | `testkit.h` | none |
+| testkit | core, platform, component | `testkit.h` | none |
 
-Four points are different from the table in the spec:
+Five points are different from the table in the spec:
 
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h`, `input.h` and `utf8.h`.
 - **devtools uses platform** for the key codes, the files and the input.
+- **testkit uses component** for the roles and the names of the widgets.
 
 ## Start and stop
 

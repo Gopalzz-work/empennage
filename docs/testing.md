@@ -1,62 +1,8 @@
-# Tests
+# Tests of Empennage
+
+This page is for a developer of Empennage. [testing-apps.md](testing-apps.md) is for the developer of an app. Read it first: its rules for time, input, geometry and the keyboard also apply here.
 
 A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract.
-
-## Test an app
-
-`examples/app_with_test` is a small app with one test and one golden image. Copy its structure: `ui.c` makes the widgets, `main.c` shows them in a window, and `test_ui.c` tests them without a window. This is the main part of the test:
-
-<!-- code: part of examples/app_with_test/test_ui.c -->
-```c
-    emp_check(emp_test_click(button) == EMP_OK && emp_test_run(1000) == EMP_OK, "the user clicks the button");
-    emp_check(strcmp(emp_accessibility_name(label), "Saved") == 0, "the label has the new text");
-    emp_check_image("saved");
-```
-
-The option `EMP_BUILD_TESTKIT` builds the library `empennage::testkit`. It does not build the tests of Empennage, thus `ctest` lists only the tests of the app. Set it before you add Empennage:
-
-<!-- code: part of examples/app_with_test/CMakeLists.txt -->
-```cmake
-set(EMP_BUILD_TESTKIT ON) # The library empennage::testkit, without the tests of Empennage
-add_subdirectory("${EMPENNAGE_DIR}" empennage)
-```
-
-Then add the test:
-
-<!-- code: part of examples/app_with_test/CMakeLists.txt -->
-```cmake
-add_executable(test_ui test_ui.c ui.c)
-target_link_libraries(test_ui PRIVATE empennage::testkit)
-set_target_properties(app_with_test test_ui PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
-
-enable_testing()
-add_test(NAME ui COMMAND test_ui)
-set_tests_properties(ui PROPERTIES ENVIRONMENT
-  "EMP_TEST_GOLDEN_DIR=${CMAKE_CURRENT_SOURCE_DIR}/golden;EMP_TEST_OUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/test-images")
-```
-
-The folder is a project of its own. These commands build it and run its test:
-
-```sh
-cmake -S examples/app_with_test -B build/app_with_test
-cmake --build build/app_with_test --config Debug
-ctest --test-dir build/app_with_test -C Debug --output-on-failure
-```
-
-The first run of a new test fails, because its golden image is missing. This command makes the image. Look at it before you commit it:
-
-```sh
-cmake -E env EMP_TEST_UPDATE_IMAGES=1 ctest --test-dir build/app_with_test -C Debug
-```
-
-The testkit reads these environment variables:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
-| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |
-| `EMP_TEST_UPDATE_IMAGES` | `1` writes the golden images that are missing or different | `0` |
-| `EMP_TEST_RENDERER` | `software` or `vulkan`. See [Renderers](#renderers). | `software` |
 
 ## Write a test
 
@@ -77,11 +23,7 @@ The testkit reads these environment variables:
     return emp_check_exit_code();
 ```
 
-- **Time** moves only in `emp_test_run`. Each frame is 10 ms or less, and each frame draws the changes.
-- **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
-- **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
-- **Keyboard:** a widget receives keys only if it is in the focus group of its window and has the focus. In a new window, no widget has the focus: press Tab, click the widget, or call `lv_group_focus_obj`. A component adds itself to the group. For a plain LVGL widget, use `emp_focus_join`. To hold a key, use `emp_test_hold_text`.
 
 `docs/build.md` describes the test list.
 
