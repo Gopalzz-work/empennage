@@ -10,7 +10,7 @@ This document describes the interfaces between the modules and the reasons for t
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h`, `local_socket.h`, `thread.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
-| draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
+| draw | core, platform, text, and gpu for the Vulkan renderer | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
 | component | core, platform, style | `component.h` and one header for each component | `component_value.h` |
@@ -34,7 +34,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
 3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module. A build can leave out one of the two drivers, and its pointer in `emp_start.c` is then `NULL`.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
@@ -76,6 +76,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
+- **Short tree:** the result of `get_widget_tree` is one JSON string with one line for each widget. `empennage_mcp` gives the agent the text of the string. A name is in JSON form, thus a line end in it does not start a new line.
+- **Search:** `emp_mcp_find_widget` in `emp_mcp_search.c` returns the next widget with a role and a name, in all windows or in one widget. Each tool that looks for a widget must use it. `emp_mcp_read_search` reads the arguments `role` and `name`. A label of LVGL has the role `label`, and its text is its name. It is an inner part, and the search ignores it, if it repeats the name of the component around it, or if it is in a component other than tabs or a dialog.
 - **Values of components:** `emp_mcp_value_of` in `emp_mcp_value.c` returns the value of a widget, and `emp_mcp_write_value` writes it. Each tool must use them. The value depends on the component and not on `emp_accessibility_role`, because an app can give a role to its own widgets. `component_value.h` of the component module has the facts that no public header has, for example the number of rows of a table.
 - **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
 - **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.

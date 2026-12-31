@@ -3,9 +3,17 @@
 emp_add_test(dependencies
   MODULE build
   SOURCES test_dependencies.c
-  LIBRARIES SDL3::SDL3 Freetype::Freetype mimalloc-static Vulkan::Headers)
+  LIBRARIES SDL3::SDL3 Freetype::Freetype mimalloc-static $<$<BOOL:${EMP_RENDERER_VULKAN}>:Vulkan::Headers>)
+target_compile_definitions(test_dependencies PRIVATE ${emp_renderer_definitions})
 
 add_subdirectory(docs)
+
+# A build without a renderer stops with a clear message.
+add_test(NAME no_renderer COMMAND ${CMAKE_COMMAND} -G "${CMAKE_GENERATOR}" -D "CMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+  -D EMP_RENDERER_VULKAN=OFF -D EMP_RENDERER_SOFTWARE=OFF
+  -S "${PROJECT_SOURCE_DIR}" -B "${CMAKE_CURRENT_BINARY_DIR}/no_renderer")
+set_tests_properties(no_renderer PROPERTIES LABELS build TIMEOUT 120
+  PASS_REGULAR_EXPRESSION "EMP_RENDERER_VULKAN and EMP_RENDERER_SOFTWARE are both off")
 
 # The size check accepts a program below its limit and rejects a program above it. CMakeLists.txt is only a file with a size.
 add_test(NAME size_check_accepts COMMAND ${CMAKE_COMMAND} -D NAME=test -D LIMIT=1000000

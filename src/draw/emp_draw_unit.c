@@ -27,11 +27,18 @@ static bool is_on_display(const lv_layer_t *layer)
 }
 
 /* The unit takes each task for a display. LVGL then does not give it to the software renderer, which has no image to draw
- * into. The software renderer draws into the memory of the app, because the app can read these pixels at any time. */
+ * into. The software renderer draws into the memory of the app, because the app can read these pixels at any time. In a build
+ * without the software renderer, nobody can draw these tasks. The unit then takes them too, because LVGL waits for some of them
+ * without an end. */
+static bool takes_tasks_of(const lv_layer_t *layer)
+{
+    return is_active && (is_on_display(layer) || LV_USE_DRAW_SW == 0);
+}
+
 static int32_t evaluate(lv_draw_unit_t *unit, lv_draw_task_t *task)
 {
     (void)unit;
-    if (is_active && is_on_display(task->target_layer)) {
+    if (takes_tasks_of(task->target_layer)) {
         task->preference_score = 0;
         task->preferred_draw_unit_id = UNIT_ID;
     }
@@ -231,8 +238,17 @@ static void draw(emp_draw_frame_t *frame, lv_draw_task_t *task)
 }
 
 /* The areas of a task are on the display, and the drawing functions need positions in the image of the layer. */
-static void draw_in_layer(emp_draw_frame_t *frame, lv_draw_task_t *task)
+static void draw_in_layer(lv_layer_t *layer, lv_draw_task_t *task)
 {
+    if (!is_on_display(layer)) {
+        emp_draw_unsupported("an item in the memory of the app, for example in a canvas, because the CMake option "
+                             "EMP_RENDERER_SOFTWARE is off");
+        return;
+    }
+    emp_draw_frame_t *frame = emp_draw_frame(layer);
+    if (frame == NULL) {
+        return;
+    }
     const lv_point_t origin = frame->surface.origin;
     lv_area_move(&task->area, -origin.x, -origin.y);
     lv_area_move(&task->clip_area, -origin.x, -origin.y);
@@ -246,7 +262,7 @@ static void draw_in_layer(emp_draw_frame_t *frame, lv_draw_task_t *task)
 static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
 {
     (void)unit;
-    if (!is_active || !is_on_display(layer)) {
+    if (!takes_tasks_of(layer)) {
         return LV_DRAW_UNIT_IDLE;
     }
     int32_t count = 0;
@@ -258,10 +274,7 @@ static int32_t dispatch(lv_draw_unit_t *unit, lv_layer_t *layer)
         if (task->state != LV_DRAW_TASK_STATE_WAITING) {
             break;
         }
-        emp_draw_frame_t *frame = emp_draw_frame(layer);
-        if (frame != NULL) {
-            draw_in_layer(frame, task);
-        }
+        draw_in_layer(layer, task);
         task->state = LV_DRAW_TASK_STATE_FINISHED; /* A task that is not supported does not come again either. */
         count++;
     }

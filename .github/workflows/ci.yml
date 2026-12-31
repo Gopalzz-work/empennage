@@ -53,7 +53,7 @@ jobs:
         run: bash .github/install-linux-packages.sh
       - run: cmake --preset ${{ matrix.configure }}
       - run: cmake --build --preset ${{ matrix.preset }} --target docs_code docs_component_code
-      - run: ctest --preset ${{ matrix.preset }} -R '^docs_facts$'
+      - run: ctest --preset ${{ matrix.preset }} -R '^docs_(facts|api_guide)$'
 
   build:
     name: ${{ matrix.name || matrix.preset }}
@@ -165,6 +165,40 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-images-vulkan
+          path: build/*/test-images/
+          if-no-files-found: ignore
+
+  # docs/testing.md describes these builds. The other jobs have both renderers.
+  one-renderer:
+    name: Only the ${{ matrix.renderer }} renderer
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { renderer: software, options: -D EMP_RENDERER_VULKAN=OFF }
+          - { renderer: vulkan, options: -D EMP_RENDERER_SOFTWARE=OFF, packages: libvulkan1 mesa-vulkan-drivers vulkan-validationlayers }
+    # The golden images of the Vulkan renderer come from the driver of this system, as in the job "vulkan".
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash .github/install-linux-packages.sh ccache ${{ matrix.packages }}
+      - uses: ./.github/actions/restore-build-cache
+        with:
+          name: only-${{ matrix.renderer }}
+      - run: cmake --preset linux-gcc-debug ${{ matrix.options }} -D CMAKE_DISABLE_PRECOMPILE_HEADERS=ON
+      - run: cmake --build --preset linux-gcc-debug
+      - uses: ./.github/actions/save-build-cache
+      - if: needs.plan.outputs.mode != 'none'
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" ctest --preset linux-gcc-debug
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-images-only-${{ matrix.renderer }}
           path: build/*/test-images/
           if-no-files-found: ignore
 
@@ -317,7 +351,7 @@ jobs:
 
   # Each example is a project of its own. It uses the code of this commit and not the code of the main branch.
   examples:
-    name: Example ${{ matrix.example }} (${{ matrix.os }}, ${{ matrix.compiler }})
+    name: Example ${{ matrix.example }}${{ matrix.variant }} (${{ matrix.os }}, ${{ matrix.compiler }})
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.mode != 'docs' && (needs.plan.outputs.mode != 'none' || github.ref == 'refs/heads/main') }}
     strategy:
@@ -325,9 +359,23 @@ jobs:
       matrix:
         include:
           - { os: windows-2022, compiler: msvc, example: fetch_content, app: hello, size: windows-msvc }
+          - os: windows-2022
+            compiler: msvc
+            example: fetch_content
+            variant: -software
+            app: hello
+            size: windows-msvc-software
+            options: -D EMP_RENDERER_VULKAN=OFF
           - { os: windows-2022, compiler: msvc, example: subdirectory, app: counter }
           - { os: windows-2022, compiler: msvc, example: app_with_test, app: app_with_test, tests: 1 }
           - { os: ubuntu-24.04, compiler: gcc, example: fetch_content, app: hello, size: linux-gcc }
+          - os: ubuntu-24.04
+            compiler: gcc
+            example: fetch_content
+            variant: -software
+            app: hello
+            size: linux-gcc-software
+            options: -D EMP_RENDERER_VULKAN=OFF
           - { os: ubuntu-24.04, compiler: clang, example: subdirectory, app: counter }
           - { os: ubuntu-24.04, compiler: gcc, example: app_with_test, app: app_with_test, tests: 1 }
     runs-on: ${{ matrix.os }}
@@ -339,7 +387,7 @@ jobs:
       # The job downloads the dependencies, as an app does.
       - uses: ./.github/actions/restore-build-cache
         with:
-          name: example-${{ matrix.example }}-${{ matrix.compiler }}
+          name: example-${{ matrix.example }}${{ matrix.variant }}-${{ matrix.compiler }}
           dependencies: false
       # An app needs no shader tools. If a new image has one of them, this job proves nothing.
       - name: No shader tools
@@ -351,7 +399,7 @@ jobs:
           done
       - run: >
           cmake -S examples/${{ matrix.example }} -B build/example -D CMAKE_BUILD_TYPE=Release
-          -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
+          -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=. ${{ matrix.options }}
           ${{ matrix.compiler != 'msvc' && format('-D CMAKE_C_COMPILER={0}', matrix.compiler) || '' }}
       - run: cmake --build build/example --config Release --parallel 4
       - uses: ./.github/actions/save-build-cache

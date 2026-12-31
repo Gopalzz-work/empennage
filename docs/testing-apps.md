@@ -103,4 +103,5 @@ cmake -E env EMP_TEST_RENDERER=vulkan ctest --test-dir build/app_with_test -C De
 
 - Each renderer has its own golden images, in the folders `software` and `vulkan`. [renderers.md](renderers.md) lists the visible differences.
 - The computer needs a driver with Vulkan 1.3 and the Vulkan validation layers. If one of them is missing, the test fails. [testing.md](testing.md#renderers) names the packages.
+- An app without the software renderer (`EMP_RENDERER_SOFTWARE` is off) must set this variable to `vulkan` for all of its tests.
 - Different GPUs can give small differences in an image. Make and check the Vulkan images on one type of computer.

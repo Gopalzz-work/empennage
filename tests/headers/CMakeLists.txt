@@ -34,4 +34,5 @@ if(EMP_BUILD_MCP)
 endif()
 
 emp_check_headers(internal_headers emp_internal ${internal_headers})
-target_link_libraries(internal_headers PRIVATE ${internal_libraries} lvgl::lvgl Vulkan::Headers)
+target_link_libraries(internal_headers PRIVATE ${internal_libraries} lvgl::lvgl
+  $<$<BOOL:${EMP_RENDERER_VULKAN}>:Vulkan::Headers>)
