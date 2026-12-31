@@ -315,7 +315,7 @@ static void ask(lv_obj_t *parent, bool *save_file)
     static const emp_dialog_button_t buttons[] = {
         {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE}, {.text = "Save", .is_default = true}};
     (void)emp_dialog_create(parent, &(emp_dialog_desc_t){.title = "Save the file?", .buttons = buttons, .button_count = 2,
-                                                   .dismissible = true, .on_select = answer, .user_data = save_file});
+                                                         .dismissible = true, .on_select = answer, .user_data = save_file});
 }
 ```
 
@@ -359,7 +359,7 @@ static void add_table(lv_obj_t *parent)
 {
     static const emp_table_column_t columns[] = {{.title = "Name"}, {.title = "Value", .width = 30, .align = EMP_END}};
     (void)emp_table_create(parent, &(emp_table_desc_t){.columns = columns, .column_count = 2, .row_count = 1000,
-                                                 .get_cell = get_cell, .accessible_name = "Values"});
+                                                       .get_cell = get_cell, .accessible_name = "Values"});
 }
 ```
 
