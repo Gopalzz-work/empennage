@@ -46,6 +46,18 @@ static emp_result_t set_window_title(void)
     return emp_window_set_title(window, "title");
 }
 
+static emp_result_t set_window_position(void)
+{
+    return emp_window_set_position(window, 10, 10);
+}
+
+static emp_result_t read_window_position(void)
+{
+    int32_t x = 0;
+    int32_t y = 0;
+    return emp_window_position(window, &x, &y);
+}
+
 static emp_result_t read_window_screen(void)
 {
     return emp_window_screen(window) == NULL ? EMP_ERROR_WRONG_THREAD : EMP_OK; /* It has no other error value. */
@@ -165,6 +177,8 @@ static const call_t calls[] = {
     {"emp_window_close", close_window},
     {"emp_window_set_size", set_window_size},
     {"emp_window_set_title", set_window_title},
+    {"emp_window_set_position", set_window_position},
+    {"emp_window_position", read_window_position},
     {"emp_window_screen", read_window_screen},
     {"emp_window_focus_group", read_focus_group},
     {"emp_renderer_info", read_renderer_info},

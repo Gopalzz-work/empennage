@@ -394,15 +394,66 @@ static SDL_WindowFlags renderer_flags(void)
     return info.renderer == EMP_RENDERER_VULKAN ? SDL_WINDOW_VULKAN : 0U;
 }
 
+static bool is_wayland(void)
+{
+    return SDL_strcmp(SDL_GetCurrentVideoDriver(), "wayland") == 0;
+}
+
+/* Returns the monitor that shows a part of a window at the position of the description, or 0. */
+static SDL_DisplayID find_monitor(const emp_window_desc_t *desc)
+{
+    int count = 0;
+    SDL_DisplayID found = 0;
+    SDL_DisplayID *monitors = SDL_GetDisplays(&count);
+    for (int i = 0; monitors != NULL && i < count && found == 0; i++) {
+        const float units = emp_sdl_valid_scale(SDL_GetDisplayContentScale(monitors[i]));
+        const SDL_Rect area = {.x = desc->x,
+                               .y = desc->y,
+                               .w = emp_to_display_pixels(desc->width, units),
+                               .h = emp_to_display_pixels(desc->height, units)};
+        SDL_Rect bounds;
+        found = SDL_GetDisplayBounds(monitors[i], &bounds) && SDL_HasRectIntersection(&area, &bounds) ? monitors[i] : 0;
+    }
+    SDL_free(monitors);
+    return found;
+}
+
+static SDL_WindowFlags window_flags(const emp_window_desc_t *desc)
+{
+    return SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | renderer_flags() |
+           (desc->fixed_size ? 0U : SDL_WINDOW_RESIZABLE) | (desc->borderless ? SDL_WINDOW_BORDERLESS : 0U) |
+           (desc->always_on_top ? SDL_WINDOW_ALWAYS_ON_TOP : 0U);
+}
+
+/* Returns NULL after an error of SDL3. monitor is 0 if the system selects the position. */
+static SDL_Window *create_window(const emp_window_desc_t *desc, SDL_DisplayID monitor, float units)
+{
+    const SDL_PropertiesID options = SDL_CreateProperties();
+    const int x = monitor != 0 ? desc->x : (int)SDL_WINDOWPOS_UNDEFINED;
+    const int y = monitor != 0 ? desc->y : (int)SDL_WINDOWPOS_UNDEFINED;
+    const bool complete =
+        SDL_SetStringProperty(options, SDL_PROP_WINDOW_CREATE_TITLE_STRING, desc->title != NULL ? desc->title : "") &&
+        SDL_SetNumberProperty(options, SDL_PROP_WINDOW_CREATE_X_NUMBER, x) &&
+        SDL_SetNumberProperty(options, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y) &&
+        SDL_SetNumberProperty(options, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, emp_to_display_pixels(desc->width, units)) &&
+        SDL_SetNumberProperty(options, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER,
+                              emp_to_display_pixels(desc->height, units)) &&
+        SDL_SetNumberProperty(options, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, (Sint64)window_flags(desc));
+    SDL_Window *system_window = complete ? SDL_CreateWindowWithProperties(options) : NULL;
+    SDL_DestroyProperties(options);
+    return system_window;
+}
+
 static emp_result_t open_window(emp_window_t *window, const emp_window_desc_t *desc, emp_window_size_t *size)
 {
-    /* The window opens on the primary monitor. If the system selects a different one, the first event corrects the size. */
-    const float units = emp_sdl_valid_scale(SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay()));
-    const SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY | renderer_flags() |
-                                  (desc->fixed_size ? 0U : SDL_WINDOW_RESIZABLE);
-    window->system_window =
-        SDL_CreateWindow(desc->title != NULL ? desc->title : "", emp_to_display_pixels(desc->width, units),
-                         emp_to_display_pixels(desc->height, units), flags);
+    if (is_wayland() && (desc->has_position || desc->always_on_top)) {
+        emp_log(EMP_LOG_WARNING, "Wayland ignores the position of a window and always_on_top.");
+    }
+    /* If the system selects a different monitor, the first event corrects the size. */
+    const SDL_DisplayID monitor = desc->has_position ? find_monitor(desc) : 0;
+    const float units =
+        emp_sdl_valid_scale(SDL_GetDisplayContentScale(monitor != 0 ? monitor : SDL_GetPrimaryDisplay()));
+    window->system_window = create_window(desc, monitor, units);
     int width = 0;
     int height = 0;
     if (window->system_window == NULL || !set_up_window(window) ||
@@ -434,6 +485,22 @@ static emp_result_t set_size(emp_window_t *window, int32_t width, int32_t height
 static emp_result_t set_title(emp_window_t *window, const char *title)
 {
     return SDL_SetWindowTitle(window->system_window, title) ? EMP_OK : system_error("change the title of a window");
+}
+
+static emp_result_t set_position(emp_window_t *window, int32_t x, int32_t y)
+{
+    if (is_wayland()) {
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    return SDL_SetWindowPosition(window->system_window, x, y) ? EMP_OK : system_error("move a window");
+}
+
+static emp_result_t get_position(const emp_window_t *window, int32_t *x, int32_t *y)
+{
+    if (is_wayland()) {
+        return EMP_ERROR_NOT_SUPPORTED;
+    }
+    return SDL_GetWindowPosition(window->system_window, x, y) ? EMP_OK : system_error("read the position of a window");
 }
 
 void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row)
@@ -523,6 +590,8 @@ const emp_window_system_t emp_sdl_window_system = {
     .close = close_window,
     .set_size = set_size,
     .set_title = set_title,
+    .set_position = set_position,
+    .get_position = get_position,
     .handle_events = handle_events,
     .wake = wake,
     .set_clipboard = emp_sdl_set_clipboard,

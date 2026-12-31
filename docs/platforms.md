@@ -27,6 +27,12 @@ Nobody tested Empennage on a Raspberry Pi yet (#39). These facts come from the d
 - MinGW: the first configure step can take more than 5 minutes.
 - Only LVGL 9.6.1 is tested. The development version of LVGL after it does not compile with the Vulkan renderer.
 
+**Windows**
+
+- Wayland does not let an app select or read the position of a window, or keep it above others. `emp_window_set_position` and `emp_window_position` return `EMP_ERROR_NOT_SUPPORTED`. `emp_window_open` ignores the position and `always_on_top`, and the log has a warning.
+- On X11, the window manager can ignore the position, the missing border and `always_on_top`.
+- The user cannot move a window without a border with the mouse. The app can move it with `emp_window_set_position`.
+
 **Text**
 
 - The library has no text shaping. Scripts that need it, for example Arabic, do not look correct.
