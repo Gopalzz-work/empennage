@@ -3,6 +3,7 @@
 #ifndef EMP_WINDOW_PRIVATE_H
 #define EMP_WINDOW_PRIVATE_H
 
+#include <emp_internal/input.h>
 #include <emp_internal/utf8.h>
 #include <empennage/display.h>
 #include <empennage/window.h>
@@ -169,9 +170,6 @@ bool emp_window_is_open(const emp_window_t *window);
 
 /* Returns true if a minimum of one window is open. */
 bool emp_windows_any_open(void);
-
-/* Returns the open window of a display, or NULL. */
-emp_window_t *emp_window_of_display(const lv_display_t *display);
 
 /* Changes a length in logical pixels to display pixels. The result is a minimum of 1. */
 int32_t emp_to_display_pixels(int32_t length, float scale);
