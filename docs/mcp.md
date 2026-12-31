@@ -36,7 +36,7 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | Tool | What the agent gets or does |
 | --- | --- |
 | `list_apps` | The running apps with their process numbers |
-| `get_widget_tree` | All widgets with their numbers, texts, boxes and states |
+| `get_widget_tree` | All widgets with their numbers, texts, values, boxes and states |
 | `get_selected_widget` | The widget that you selected with F12 |
 | `describe_widget` | The values of the inspector: the styles and the source of each value |
 | `get_theme` | The design tokens |
@@ -44,6 +44,18 @@ This repo has the file `.mcp.json` for its gallery. Claude Code then starts the 
 | `set_style` | Changes the style of a widget as a preview |
 | `create_widget` | Makes a component or a container as a preview |
 | `remove_preview` | Removes one preview or all of them |
+
+The widget tree has the value of each component that has one:
+
+| Component | Value |
+| --- | --- |
+| Checkbox, switch | `"value":true` or `"value":false` |
+| Slider | `"value":40` |
+| Text input | `"value":"Ada"`. The states also contain `read_only` and `error`. |
+| Select, tabs | `"value":1,"item":"Large"`: the index and the text of the selected item. Without a selection, `"value":null`. |
+| Table | `"rows":5000,"selected_row":7`. Without a selection, `"selected_row":null`. |
+
+The first item and the first row have the index 0.
 
 If more than one app runs, the agent selects one with the argument `app`. Without this argument, the result names the app that answered.
 

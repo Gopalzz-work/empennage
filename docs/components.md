@@ -15,6 +15,7 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
 | `emp_accessibility.c` | Role and name |
+| `emp_internal/component_value.h` | The facts that only the MCP server needs |
 | `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
 | `emp_table.c`, `emp_table_rows.c`, `emp_table_text.c`, `table_private.h` | Only for the table. See "The table". |
 | `emp_select.c`, `emp_select_list.c`, `emp_select_search.c`, `select_private.h` | Only for the select. See "The select". |
@@ -221,6 +222,7 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 - A get function returns 0 if `emp_component_data` returns NULL. If the value is an index, it returns `EMP_NO_INDEX`, because 0 is the first item.
 - An array in the descriptor has a limit in `limits.h`. `emp_component_check_limit` checks it before a loop uses the number.
 - A text of the app can be a part of the old text of the component, for example `emp_text_input_text(input) + 1`. Copy it before you release or change the old text. `emp_component_set_text` and `emp_accessibility_set` do this. `lv_label_set_text` does not.
+- If the component has a value, add it to `emp_mcp_value_of` and to `test_tree.c` of the module `mcp`. A coding agent then sees it in the widget tree. If the public header has no get function for a part of the value, add an internal one to `component_value.h`.
 
 ## 7. Write the tests
 

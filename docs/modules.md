@@ -13,7 +13,7 @@ This document describes the interfaces between the modules and the reasons for t
 | draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
-| component | core, platform, style | `component.h` and one header for each component | none |
+| component | core, platform, style | `component.h` and one header for each component | `component_value.h` |
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
 | mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
@@ -75,6 +75,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
+- **Values of components:** `emp_mcp_value_of` in `emp_mcp_value.c` returns the value of a widget, and `emp_mcp_write_value` writes it. Each tool must use them. The value depends on the component and not on `emp_accessibility_role`, because an app can give a role to its own widgets. `component_value.h` of the component module has the facts that no public header has, for example the number of rows of a table.
 - **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
 - **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.
 - **Parents:** a component reads its own widgets at their places. Thus `create_widget` refuses a parent inside a component, except a button, the panel of a tab and the content of a dialog.

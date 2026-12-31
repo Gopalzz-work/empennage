@@ -1,6 +1,7 @@
 #include "app.h"
 #include "cases.h"
 #include "computer.h"
+#include "startup.h"
 
 #include <emp_internal/input.h>
 #include <emp_internal/platform.h>
@@ -21,11 +22,6 @@ static void write_sample(const char *key, double value, void *user_data)
 {
     (void)user_data;
     (void)printf("sample %s %.6f\n", key, value);
-}
-
-static void write_time(const char *key, uint64_t start, uint64_t end)
-{
-    write_sample(key, (double)(end - start) / 1e6, NULL);
 }
 
 static void write_memory(const char *key)
@@ -58,6 +54,7 @@ static vulkan_timer_t *load_timer(void)
     }
     vulkan_timer_t *timer = get_timer();
     timer->clock = computer_thread_time;
+    timer->wall_clock = SDL_GetTicksNS;
     timer->frame = VULKAN_TIMER_FRAMES_MAX;
     return timer;
 }
@@ -94,10 +91,27 @@ static bool ignore_input(emp_window_t *window, const emp_input_t *input)
     return true;
 }
 
-static emp_result_t start(benchmark_app_t *app)
+/* emp_start also starts SDL3. The benchmark does it first, thus it knows the time. emp_start then finds that SDL3 runs. */
+static void start_sdl(startup_times_t *times)
 {
-    /* The window must not take the keyboard focus from the user. */
-    (void)SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0"); /* The benchmark also works without it. */
+    static const char *const hints[][2] = {
+        /* The window must not take the keyboard focus from the user. */
+        {SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0"},
+        /* SDL3 reads these two at its start. The values are those of emp_start. */
+        {SDL_HINT_NO_SIGNAL_HANDLERS, "1"},
+        {SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1"},
+    };
+    for (size_t i = 0; i < sizeof(hints) / sizeof(hints[0]); i++) {
+        (void)SDL_SetHint(hints[i][0], hints[i][1]); /* The benchmark also works without them. */
+    }
+    times->sdl_begin = SDL_GetTicksNS();
+    (void)SDL_InitSubSystem(SDL_INIT_VIDEO); /* After an error, emp_start tries it again and reports the reason. */
+    times->sdl_end = SDL_GetTicksNS();
+}
+
+static emp_result_t start(benchmark_app_t *app, startup_times_t *times)
+{
+    start_sdl(times);
     const emp_config_t config = {.renderer = EMP_RENDERER_VULKAN, .subpixel_text = EMP_SUBPIXEL_OFF};
     emp_result_t result = emp_start(&config);
     emp_renderer_info_t info;
@@ -154,35 +168,55 @@ static bool write_window(const benchmark_app_t *app)
 
 /* --- Run --- */
 
+static emp_result_t create_scene(benchmark_app_t *app, emp_window_t *window)
+{
+    const emp_result_t result = app->ui->start(app->display);
+    return result == EMP_OK ? app->ui->create(emp_window_screen(window), &app->scene) : result;
+}
+
+/* Draws the first image and waits until the GPU completed it. */
+static emp_result_t show_image(benchmark_app_t *app, startup_times_t *times)
+{
+    lv_obj_update_layout(app->scene.page); /* The frame then finds no new layout. */
+    times->placed = SDL_GetTicksNS();
+    if (app->timer != NULL) {
+        app->timer->first_present = 0;
+    }
+    const emp_result_t result = benchmark_draw(app);
+    if (app->timer != NULL) {
+        app->timer->collect();
+        times->presented = app->timer->first_present;
+    }
+    times->shown = SDL_GetTicksNS();
+    return result;
+}
+
 /* Measures the time until the first image is in the window. */
 static emp_result_t show_scene(benchmark_app_t *app, uint64_t start_time)
 {
-    emp_result_t result = start(app);
-    const uint64_t started = SDL_GetTicksNS();
+    startup_times_t times = {.begin = start_time};
+    emp_result_t result = start(app, &times);
+    times.started = SDL_GetTicksNS();
+    if (app->timer != NULL) {
+        times.first_call = app->timer->first_call;
+        times.device_made = app->timer->device_made;
+        times.pipelines = app->timer->pipeline_time;
+    }
     emp_window_t *window = NULL;
     if (result == EMP_OK) {
         result = open_window(app, &window);
     }
-    const uint64_t opened = SDL_GetTicksNS();
+    times.opened = SDL_GetTicksNS();
     if (result == EMP_OK) {
-        result = app->ui->start(app->display);
+        result = create_scene(app, window);
+    }
+    times.created = SDL_GetTicksNS();
+    if (result == EMP_OK) {
+        result = show_image(app, &times);
     }
     if (result == EMP_OK) {
-        result = app->ui->create(emp_window_screen(window), &app->scene);
+        startup_add_samples(&times, write_sample, NULL);
     }
-    const uint64_t created = SDL_GetTicksNS();
-    if (result == EMP_OK) {
-        result = benchmark_draw(app);
-    }
-    if (app->timer != NULL) {
-        app->timer->collect(); /* The GPU also completed the image. */
-    }
-    const uint64_t shown = SDL_GetTicksNS();
-    write_time("startup.start", start_time, started);
-    write_time("startup.window", started, opened);
-    write_time("startup.create", opened, created);
-    write_time("startup.image", created, shown);
-    write_time("startup.total", start_time, shown);
     return result;
 }
 
@@ -227,5 +261,6 @@ int benchmark_run_app(const scene_ui_t *ui, uint32_t frames, uint64_t start_time
     if (result != EMP_OK && exit_code == EXIT_SUCCESS) {
         exit_code = fail("stop", result);
     }
+    SDL_Quit(); /* emp_stop does not stop SDL3, because start_sdl started it. */
     return exit_code;
 }
