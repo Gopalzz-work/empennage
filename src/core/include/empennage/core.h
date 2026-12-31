@@ -55,6 +55,10 @@ typedef struct emp_config {
     emp_renderer_t renderer;
     emp_subpixel_t subpixel_text;
     bool vulkan_validation; /* Use the Vulkan validation layers. The log contains their messages as errors. */
+    /* A file that keeps the Vulkan pipelines for the next start. NULL: no file. The path is UTF-8, and its folder must exist.
+     * emp_stop writes the file. It also replaces a damaged file and one from a different driver. If it cannot write the
+     * file, the log has a warning. The software renderer does not use the file. See docs/renderers.md. */
+    const char *pipeline_cache_file;
 } emp_config_t;
 
 /* Starts LVGL and all modules of Empennage. Call it before each other emp_ or lv_ function, but emp_log_set can be

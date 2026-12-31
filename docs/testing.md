@@ -83,6 +83,7 @@ cmake --preset linux-gcc-debug -B build/vulkan-only -D EMP_RENDERER_SOFTWARE=OFF
 | `draw_memory_growth` | The memory of LVGL and Empennage does not grow in 1500 frames of a steady UI, a UI that scrolls, and a UI that changes its states, with both renderers. |
 | `draw_full_memory` | The memory for the objects of a frame is full. The frame is then drawn again. |
 | `draw_first_use` | A frame makes each Vulkan pipeline that it needs for the first time, and no item is missing in this frame. An app without a blur does not make the pipelines of the blur, and a reset makes only the pipelines again that the UI needs. After an error, the frame is drawn again. |
+| `gpu_pipeline_cache` | The driver gets the data of the pipeline cache at the second start. A damaged file, a file of a different driver, and an error of the driver or of the file system have no effect except a new file or one warning. Without a path, Vulkan has no pipeline cache. |
 | `draw_changing_canvas` | A canvas that changes in each frame makes no new Vulkan buffer. |
 | `draw_failures` | A Vulkan function returns an error in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
 | `draw_failed_restarts` | After a reset, each Vulkan function returns an error, one after the other. The next try repairs the renderer. |
@@ -132,7 +133,7 @@ What each system proves:
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
-- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the pipelines, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback`, `draw_failures`, `draw_failed_restarts` and `draw_first_use` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the pipelines, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback`, `draw_failures`, `draw_failed_restarts`, `draw_first_use` and `gpu_pipeline_cache` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
 - **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
@@ -178,7 +179,7 @@ The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle'
+ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_file|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle'
 ```
 
 | Test | What it proves |
@@ -187,6 +188,7 @@ ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wro
 | `core_ui_thread` | Each thread sees that it is not the UI thread. |
 | `platform_event_loop` | A message of a different thread wakes the event loop. See the table above. |
 | `devtools_theme_watch` | The watch of a theme file refuses a different thread. |
+| `platform_file` | A thread reads a file while the UI thread replaces it. Each read gives the full old content or the full new content. |
 | `platform_local_socket` | Two threads exchange lines of up to 3 MB. A cancel ends the wait of a different thread and each later wait. |
 | `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs, also if a click of the agent starts the stop. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |

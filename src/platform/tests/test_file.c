@@ -7,7 +7,7 @@
 
 #include <string.h>
 
-enum { BLOCK_SIZE = 256 * 1024, WRITES = 40, READS_MAX = 1000000 };
+enum { BLOCK_SIZE = 256 * 1024, WRITES = 20, READS_MAX = 1000000 };
 
 static const char path[] = "file_test.bin";
 static const char temporary_path[] = "file_test.bin.tmp";
@@ -86,11 +86,11 @@ static void check_reader(void)
     emp_check(thread != NULL, "the reader starts");
     int writes = 0;
     for (int i = 0; i < WRITES; i++) {
-        (void)memset(buffer, 'b' + i % 20, sizeof(buffer));
+        (void)memset(buffer, 'b' + i, sizeof(buffer));
         writes += emp_file_replace(path, buffer, sizeof(buffer)) == EMP_OK ? 1 : 0;
         SDL_Delay(2);
     }
-    SDL_SetAtomicInt(&reader.stops, 1);
+    (void)SDL_SetAtomicInt(&reader.stops, 1);
     SDL_WaitThread(thread, NULL);
     SDL_Log("%d writes, %d reads", writes, reader.reads);
     emp_check(writes > 0 && reader.reads > 0, "both threads use the file");

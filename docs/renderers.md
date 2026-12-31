@@ -37,6 +37,22 @@ This table compares the software renderer with lavapipe, the CPU driver of Mesa.
 
 Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubuntu in WSL 2 on an Intel Core i9-10850K with 20 threads, and X11 windows. The UI has 60 cards (12 cards in the small window), each with a border, a shadow, a label and a button.
 
+### Keep the pipelines for the next start
+
+The driver compiles each pipeline. It can give the result to the app, and the app can keep it in a file for the next start. By default, Empennage writes no file. To use one, set `pipeline_cache_file`:
+
+<!-- code: in a function -->
+```c
+(void)emp_start(&(emp_config_t){.pipeline_cache_file = "my_app_data/pipelines.bin"});
+```
+
+- **Path:** use a folder for the data of the app that only the user can write to. The folder must exist. The path is UTF-8, and Empennage copies it.
+- **Time of the write:** `emp_stop` writes the file if the app made new pipelines. An app that ends without `emp_stop` writes no file.
+- **Wrong files:** a damaged file, or a file from a different GPU or driver version, has no effect. The log contains one message of the level `EMP_LOG_INFO`, and `emp_stop` writes a new file.
+- **Crash:** the new content is first in a second file with the ending `.tmp`, which then replaces the old file in one step. Thus the file never has only a part of the content.
+- **Errors:** if the app cannot write the file, the log contains one warning, and the app works as without the file.
+- **Effect:** many drivers also keep compiled pipelines themselves. The app then does not start faster with the file.
+
 ## A build with one renderer
 
 The CMake options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` leave out one of the renderers. `docs/build.md` describes them and gives the sizes.
