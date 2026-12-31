@@ -1,8 +1,13 @@
 # Handoff
 
-2026-12-30, branch `main` after #102
+2026-12-31, branch `main` after #113
 
 ## Done
+- A window can have no border and a position, and can stay above others (#109, merged with #111). The pilot app needed it.
+- The check for SDL2 compiles with an LVGL without `LV_USE_DRAW_SDL` (#112).
+- `LV_USE_FLOAT` of LVGL is 1 (#110, merged with #113). The maintainer accepted this on 2026-12-31.
+- Preparation of release 1.0 (#41): the changelog, the license list, the SBOM and the style table were compared with the code. `examples/fetch_content` was built from a new clone of `main`, with downloads: on Windows with MSVC, and in a new container of Ubuntu 24.04. Both programs opened a window. A test from the tag is still necessary.
+- The pilot app (#40) uses Empennage on Windows. The maintainer did not accept it yet.
 - An LVGL with SDL2 code stops the build (#99, merged with #101): `src/core/emp_lvgl_memory.c`, `docs/build.md`. `emp_add_compile_error_test` can now also test an `#error` of a module.
 - `docs/display-scale.md` tells an app with plain LVGL widgets how to follow the display scale (#100, merged with #102). `src/platform/tests/test_plain_widget_scale.c` runs its example.
 - ADR-0010 and ADR-0011 have the two decisions. The maintainer accepted them on 2026-12-30.
@@ -24,6 +29,8 @@ Nothing.
 3. Then publish release 1.0 (#41). After it, review and merge `ticket/memory-limit` (#65) and `ticket/wayland-ci` (#64), then start #66.
 
 ## Gotchas
+- `platform_event_loop` measures the speed of an animation. It failed one time in a full Debug run on 2026-12-31 and passed 10 of 10 runs alone.
+- The computers of CI have `make`, but a new Ubuntu does not. CI thus cannot find an error in the list of packages.
 - "Newest LVGL code" always fails, because Empennage does not support LVGL 10. `docs/modules.md` names the files that must change.
 - CI uses Visual Studio 2022. It gives warnings that a newer compiler does not give, for example for a bit field that becomes a `bool`.
 - LVGL 9.6.1 does not survive each failed allocation. A test without memory must let only the necessary allocation fail, as `src/component/tests/test_dialog_callbacks.c` does.

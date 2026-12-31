@@ -69,7 +69,7 @@ int main(void)
 
 ## Add Empennage to an app
 
-You need CMake 3.28 or later, a C compiler and a C++ compiler. Your app can use C only. You do not need the Vulkan SDK or a shader compiler. On Ubuntu, [install-linux-packages.sh](.github/install-linux-packages.sh) installs the packages for X11 and Wayland.
+You need CMake 3.28 or later, a C compiler and a C++ compiler. Your app can use C only. You do not need the Vulkan SDK or a shader compiler. On Ubuntu, [install-linux-packages.sh](.github/install-linux-packages.sh) installs the packages for X11 and Wayland. On a new system, `install-linux-packages.sh cmake g++ make` also installs the build tools.
 
 **With FetchContent.** CMake downloads Empennage and its dependencies. No release exists yet, thus the example uses the branch `main`. Use the full hash of a commit in `GIT_TAG` to get the same code in each build.
 
@@ -147,6 +147,6 @@ build/linux-gcc-release/examples/gallery/example_gallery
 
 ## License
 
-Empennage has the [MIT license](LICENSE). It contains the font Inter, which has the SIL Open Font License 1.1. Your app must give this license to its users: see [docs/fonts.md](docs/fonts.md#the-license-of-inter). [THIRD_PARTY.md](THIRD_PARTY.md) lists the licenses of all dependencies.
+Empennage has the [MIT license](LICENSE). It contains the fonts Inter, Montserrat and Font Awesome 5, which have the SIL Open Font License 1.1. Your app must give this license to its users: see [docs/fonts.md](docs/fonts.md#the-license-of-inter). [THIRD_PARTY.md](THIRD_PARTY.md) lists the licenses of all dependencies.
 
 To report a vulnerability, read [SECURITY.md](SECURITY.md). To change Empennage, read [CONTRIBUTING.md](CONTRIBUTING.md).

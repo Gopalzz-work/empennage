@@ -50,6 +50,11 @@ foreach(line IN LISTS lines)
   add_component(library "${name}" "${tag}" "${license}" "pkg:github/${repo}@${commit}")
 endforeach()
 add_component(library "Inter" "4.1" "OFL-1.1" "pkg:github/rsms/inter@v4.1")
+# LVGL contains these two fonts, but it does not name their versions.
+add_component(library "Montserrat" "in LVGL" "OFL-1.1" "pkg:github/julietaula/montserrat")
+add_component(library "Font Awesome Free" "5, in LVGL" "OFL-1.1" "pkg:github/fortawesome/font-awesome")
+add_component(library "stb_image" "2.30, in SDL3" "MIT OR Unlicense" "pkg:github/nothings/stb")
+add_component(library "zlib" "1.3.1, in FreeType" "Zlib" "pkg:github/madler/zlib@v1.3.1")
 
 file(STRINGS "${root}/src/core/include/empennage/version.h" version REGEX "^#define EMP_VERSION_(MAJOR|MINOR|PATCH) [0-9]+$")
 list(TRANSFORM version REPLACE "^.* " "")
