@@ -20,6 +20,10 @@
  * memory. */
 lv_obj_t *emp_overlay_create(lv_obj_t *owner);
 
+/* Call it before emp_overlay_open. While the overlay has the keyboard, it gets LV_EVENT_KEY for each new press of Enter,
+ * after the widget with the focus and also if no widget has the focus. See emp_display_set_enter_widget. */
+void emp_overlay_take_enter(lv_obj_t *overlay);
+
 /* The last step, after all widgets in the overlay exist: the overlay gets the keyboard.
  * on_dismiss runs for Escape, and for a click on the overlay itself, thus beside its content. It is the last step of its
  * event, thus it can delete the overlay. A held Escape key dismisses only one overlay. NULL: the user cannot dismiss the

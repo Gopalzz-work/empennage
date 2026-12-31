@@ -17,14 +17,15 @@ This document describes the interfaces between the modules and the reasons for t
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
 | mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
-| testkit | core, platform | `testkit.h` | none |
+| testkit | core, platform, component | `testkit.h` | none |
 
-Four points are different from the table in the spec:
+Five points are different from the table in the spec:
 
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h`, `input.h` and `utf8.h`.
 - **devtools uses platform** for the key codes, the files and the input.
+- **testkit uses component** for the roles and the names of the widgets.
 
 ## Start and stop
 
@@ -96,7 +97,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 | Case | Result |
 | --- | --- |
-| New window or new dialog | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
+| New window, or new dialog without a default button | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
 | A click, or `lv_group_focus_obj` | The widget has the focus, and Tab continues from there. |
 | The widget with the focus is deleted or hidden, or a parent is hidden, or a different screen is active | No widget has the focus, and no widget gets a key. Tab continues from the old place. |
 | The widget with the focus is disabled | It keeps the focus and gets no key. Tab continues from there. |
@@ -108,7 +109,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - If the app removes the focused widget from its group with `lv_group_remove_obj`, LVGL gives the focus to the previous widget.
 - `emp_focus_group_delete` can run in a callback for the focus. LVGL still reads the group after such a callback, thus the platform module releases the group after the current event.
 
-**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. For a dialog with a default button, `emp_display_set_enter_widget` does the same for Enter: the dialog gets `LV_EVENT_KEY` after the widget with the focus. `uses_enter` in `emp_dialog.c` then finds out if that widget uses Enter itself. `docs/components.md` describes the steps for a component.
 
 **Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
