@@ -12,6 +12,8 @@ The code of Empennage has the MIT license, but Inter has the SIL Open Font Licen
 
 The license applies only to the font. It does not change the license of your app or of your documents.
 
+Each app also contains the default font of LVGL, which has parts of Montserrat and Font Awesome 5. Both have the same license as Inter. [THIRD_PARTY.md](../THIRD_PARTY.md) has the links to their license texts.
+
 FreeType has its own license. It asks you to name the FreeType project in the documentation of your app.
 
 ## Add a font

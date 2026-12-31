@@ -4,6 +4,20 @@ No release exists yet. Ticket #41 is the release 1.0.
 
 ## Unreleased
 
+Empennage is a UI framework for desktop apps in C11, on LVGL. "Changed" and "Fixed" compare this version with the first code on `main`.
+
+### Tested versions
+
+| Dependency | Release tag |
+| --- | --- |
+| LVGL | `v9.6.1` |
+| SDL3 | `release-3.4.22` |
+| FreeType | `VER-2-15-0` |
+| mimalloc | `v3.7.3` |
+| Vulkan headers | `v1.4.372` |
+
+CI tests Windows x64 with MSVC, and Ubuntu 24.04 with GCC on x64 and ARM64 and with Clang on x64. It runs the Vulkan tests on Ubuntu 26.04 with the software driver of Mesa. `docs/platforms.md` lists what nobody tested, and the known limits.
+
 ### Added
 
 - Styles as constant C structs with the names and the scales of Tailwind CSS: states, window widths, flex, grid and transitions.
@@ -12,7 +26,7 @@ No release exists yet. Ticket #41 is the release 1.0.
 - A Vulkan 1.3 renderer, and the software renderer of LVGL for a computer without a usable GPU.
 - Windows and input on SDL3, the clipboard, more than one window, and messages from other threads.
 - The inspector, the testkit, the gallery app, three small examples and the benchmark.
-- CI for Windows and Linux, also for each push to `main`.
+- CI for Windows and Linux, also for each push to `main`, and for Linux on ARM64 (#98).
 - `empennage/version.h` with the version, and `docs/versioning.md` with the public API and the rules for a change.
 - Fuzz tests for theme files, fonts and UTF-8 text.
 - `SECURITY.md`, `CONTRIBUTING.md`, the license list `THIRD_PARTY.md`, an SBOM, and a workflow for releases.
@@ -36,3 +50,4 @@ No release exists yet. Ticket #41 is the release 1.0.
 - A dialog or an open list learns that its parent was deleted, also if there was no memory for the callback.
 - An app can apply the first style of a widget and delete the widget in the same event.
 - An app can remove the last style of a widget in an event of this widget.
+- `THIRD_PARTY.md` and the SBOM name the fonts in LVGL (Montserrat and Font Awesome 5) and the code of other authors in SDL3 and FreeType.

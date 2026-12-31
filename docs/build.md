@@ -2,7 +2,7 @@
 
 Empennage needs CMake 3.28 or later, a C11 compiler and a C++ compiler. The C++ compiler is necessary because the LVGL build files enable C++. Empennage has no C++ code, and an app can use C only.
 
-On Ubuntu, `.github/install-linux-packages.sh` installs the packages that SDL3 needs.
+On Ubuntu, `.github/install-linux-packages.sh` installs the packages that SDL3 needs. Its arguments are more packages. On a new system, add the build tools: `bash .github/install-linux-packages.sh cmake g++ make`.
 
 ## Build and test this repo
 
