@@ -125,7 +125,7 @@ The pixels in the texture stay valid until one of these events:
 | Limit | Value | Reason |
 | --- | --- | --- |
 | Images with a width and a height of 128 pixels or less | They share textures of 512 x 512 pixels. | The GPU module has 1024 textures, and one draw command uses one texture. |
-| Images | 2048 | |
+| Images | 2048 | The table of the images starts with 64 places at the first image, and it grows to this limit. If there is no memory for more places, the limit is the number of places that it has. |
 | Larger images | 512, with 256 MB together | One image above 256 MB works if it is the only one. |
 
 If a limit is reached, the image that the app did not use for the longest time loses its texture. The renderer reads it again when a frame needs it.
