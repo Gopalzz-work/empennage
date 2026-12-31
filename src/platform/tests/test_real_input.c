@@ -242,7 +242,8 @@ static void check_keys(ui_t *ui)
     ui->last_key = 0;
     press_key(SDLK_V, SDL_KMOD_LCTRL | SDL_KMOD_RALT);
     press_key(SDLK_V, 0);
-    emp_check(ui->last_key == 0U, "a letter key without Ctrl is not a command, and AltGr is not Ctrl");
+    press_key(SDLK_S, SDL_KMOD_LCTRL);
+    emp_check(ui->last_key == 0U, "only four letters with Ctrl are commands, and AltGr is not Ctrl");
 
     const unsigned int clicks = ui->clicks;
     press_key(SDLK_RETURN, 0);
