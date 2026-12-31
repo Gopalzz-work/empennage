@@ -6,7 +6,7 @@ LVGL 9.6.1 supplies a desktop driver for the SDL2 API only. That driver can run 
 
 - **LVGL driver through `sdl2-compat`**: less work. Rejected because Windows gets only the SDL texture renderer.
 - **GLFW**: smaller than SDL3. Rejected in favor of the touch and text input support of SDL3.
-- **Our own Win32, Wayland and X11 code**: full control. Rejected because it is the most work.
+- **Our own Win32, Wayland and X11 code**: full control. Rejected because it is the most work. ADR-0014 has one small exception: on Wayland, own code shows the images of the software renderer.
 
 ## Consequences
 

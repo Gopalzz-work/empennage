@@ -86,9 +86,9 @@ function(emp_add_sdl3)
   set(SDL_HIDAPI OFF)
   set(SDL_JOYSTICK OFF)
   set(SDL_SENSOR OFF)
-  if(WIN32)
+  if(WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # The software renderer uses SDL_GetWindowSurface. On Windows and X11, SDL3 shows its image without the render module.
-    # On Wayland, SDL3 has only the render module for it. A Linux app selects X11 or Wayland when it starts.
+    # On Wayland, src/platform/emp_wayland_image.c shows it.
     set(SDL_RENDER OFF)
   endif()
   emp_fetch(sdl3 libsdl-org/SDL)
