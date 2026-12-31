@@ -34,6 +34,7 @@ CI tests Windows x64 with MSVC, and Ubuntu 24.04 with GCC on x64 and ARM64 and w
 - An MCP server, with the option `EMP_BUILD_MCP`. A coding agent sees the running app and changes it as a preview.
 - The build stops if the LVGL of the app has `LV_USE_SDL` or `LV_USE_DRAW_SDL` on. This code needs SDL2, which must not be in one program with SDL3.
 - A window can have no border, a position, and stay above other windows (#109). `emp_window_position` reads the position, and an app can save it.
+- CI opens windows on Wayland, in the compositor labwc.
 - `docs/display-scale.md`: how an app with plain LVGL widgets follows the display scale.
 
 ### Changed

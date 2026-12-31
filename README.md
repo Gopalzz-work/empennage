@@ -99,7 +99,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 | Ubuntu 24.04 with X11, x64 | GCC 13.3, Clang 18.1 | CI runs the tests with the software renderer. |
 | Ubuntu 26.04 with X11, x64 | GCC 15.2 | CI runs the Vulkan tests with the software Vulkan driver of Mesa. |
 | Ubuntu 24.04 with X11, ARM64 | GCC 13.3 | CI runs the tests with the software renderer. Nobody tested a real device, for example a Raspberry Pi. |
-| Linux with Wayland | | Not tested in CI |
+| Ubuntu 24.04 with Wayland, x64 | GCC 13.3 | CI runs the tests with a window and the gallery in the compositor labwc, with the software renderer. The Vulkan renderer is not tested there. |
 | Windows with MinGW-w64 | GCC, Clang | Not tested in CI |
 | macOS and others | | Not supported |
 

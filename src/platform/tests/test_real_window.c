@@ -93,6 +93,9 @@ static void check_size(const app_t *app)
     const lv_display_t *display = lv_obj_get_display(emp_window_screen(app->window));
     const float scale = emp_display_scale(display);
     emp_check(scale == SDL_GetWindowDisplayScale(emp_test_system_window()), "the display has the scale of the monitor");
+    const char *expected_scale = SDL_getenv("EMP_TEST_SCALE"); /* .github/run-wayland.sh sets it. */
+    emp_check(expected_scale == NULL || SDL_fabs((double)scale - SDL_atof(expected_scale)) < 0.01,
+              "the monitor has the scale that the caller of the test selected");
     emp_check(has_size(display, (int)SDL_roundf(320 * scale), (int)SDL_roundf(240 * scale)),
               "the window has the size of the description");
 

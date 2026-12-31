@@ -9,5 +9,6 @@ leak:X11_GetGlobalContentScale
 # that ask for a resource.
 leak:X11_CreateSystemCursor
 
-# Mesa keeps data for each OpenGL context. SDL3 shows the image of a Wayland window with OpenGL.
+# Mesa keeps data for the display and for each OpenGL context. SDL3 shows the image of a Wayland window with OpenGL.
+leak:SDL_EGL_LoadLibrary
 leak:GL_RunCommandQueue

@@ -6,7 +6,7 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 
 - **Vulkan on real GPUs:** CI has no GPU. It uses the software driver of Mesa on Linux. The Vulkan renderer was also tested on one Windows computer with an AMD GPU. There is no test result for a GPU of NVIDIA or Intel.
 - **A real reset of the GPU driver:** the tests return the errors of a reset from a Vulkan library for tests. [testing.md](testing.md#tests-of-errors-and-a-driver-reset) has a manual test with a real one.
-- **Wayland:** SDL3 supports it, and the build contains it, but no CI job uses it.
+- **Parts of Wayland:** CI opens windows with the software renderer in the compositor labwc, at a display scale of 1 and 1.5. It does not test the Vulkan renderer on Wayland, GNOME, KDE Plasma, the clipboard with a different program, input from the compositor, or a change of the scale while a window is open.
 - **MinGW-w64:** the repo has presets for GCC and Clang on Windows, but no CI job uses them.
 - **Real devices:** the tests send the events of a mouse, a touch screen and a keyboard. They do not use the devices.
 - **Several monitors:** monitors with different scales or frequencies have a manual test in [testing.md](testing.md#test-with-two-monitors).

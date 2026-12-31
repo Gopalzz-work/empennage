@@ -116,7 +116,8 @@ What each system proves:
 
 | System | Proves | Does not prove |
 | --- | --- | --- |
-| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | Wayland, a window manager, monitors with different scales |
+| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | A window manager, monitors with different scales |
+| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1 and of 1.5. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
@@ -125,7 +126,22 @@ What each system proves:
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
-- To test Wayland, use `cmake -E env SDL_VIDEO_DRIVER=wayland ctest --preset <preset> -R platform_real` on a Wayland desktop. CI does not do this.
+- To test Wayland as CI does, install `labwc` and `wlr-randr`, then run this command. The number is the display scale. `ci.yml` has the list of the tests.
+
+  ```sh
+  bash .github/run-wayland.sh 1.5 ctest --preset linux-gcc-asan -R 'platform_real_window|platform_event_loop'
+  ```
+
+- These tests with a window are not in the Wayland job:
+
+  | Test | Reason |
+  | --- | --- |
+  | `platform_x11_window` | A second X11 program moves the mouse and presses keys. A Wayland compositor does not permit this. |
+  | `platform_real_clipboard` | The other program is an X11 program. |
+  | `platform_vulkan_...` | They read the image of the window from the X server. |
+  | `platform_drag` | It is only for Windows. |
+
+- A new test with a window that does not need X11 must be in the `TESTS` value of the Wayland job in `ci.yml`.
 - The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
 - A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
 
