@@ -134,7 +134,6 @@ static void check_keys(void)
         {EMP_KEY_PAGE_UP, 99999 - PAGE, "Page Up moves from the last row"},
         {LV_KEY_LEFT, 99999 - PAGE, "Left has no effect"},
         {LV_KEY_ENTER, 99999 - PAGE, "Enter has no effect"},
-        {'a', 99999 - PAGE, "a character has no effect"},
         {LV_KEY_HOME, 0, "Home selects the first row"},
         {EMP_KEY_PAGE_UP, 0, "Page Up stops at the first row"},
     };
@@ -153,6 +152,9 @@ static void check_keys(void)
                   "the table calls the app one time for each new selection");
         selected = steps[i].selected;
     }
+    app.selects = 0;
+    emp_check(emp_test_text("a") == EMP_OK && app.selects == 0U && emp_table_selected(table) == 0U,
+              "a character has no effect");
     emp_check(emp_table_set_selected(table, 500) == EMP_OK && emp_table_set_selected(table, EMP_NO_INDEX) == EMP_OK &&
                   emp_test_key(LV_KEY_DOWN, 0) == EMP_OK && table_app_shows(table, 500) && app.selected == 500U - PAGE + 1U,
               "without a selection, a key does not leave the visible rows");
