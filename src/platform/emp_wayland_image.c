@@ -77,7 +77,7 @@ static const struct wl_interface *load_type(const char *name)
     const SDL_FunctionPointer address = SDL_LoadFunction(library.object, name);
     const struct wl_interface *type = NULL;
     _Static_assert(sizeof(type) == sizeof(address), "an address of data has the size of an address of a function");
-    memcpy(&type, &address, sizeof(type));
+    (void)memcpy(&type, &address, sizeof(type));
     return type;
 }
 
@@ -302,7 +302,7 @@ static struct emp_wayland_image *make_image(emp_window_t *window, int32_t width,
         return NULL;
     }
     const int file = make_file((size_t)size);
-    if (file == NO_FILE) {
+    if (file < 0) {
         emp_free(image);
         return NULL;
     }
@@ -341,7 +341,7 @@ static void update_buffer(const struct emp_wayland_image *image, shared_buffer_t
     const size_t target_row = (size_t)image->width * PIXEL_SIZE;
     const size_t length = source_row < target_row ? source_row : target_row;
     for (int32_t row = buffer->first_row; row <= buffer->last_row && row < source->height; row++) {
-        memcpy(buffer->pixels + (size_t)row * target_row, source->pixels + (size_t)row * source_row, length);
+        (void)memcpy(buffer->pixels + (size_t)row * target_row, source->pixels + (size_t)row * source_row, length);
     }
     buffer->first_row = INT32_MAX;
     buffer->last_row = -1;
