@@ -16,6 +16,11 @@ void start_test(int32_t width, int32_t height)
     set_background(emp_test_screen());
 }
 
+lv_point_precise_t point_at(int32_t x, int32_t y)
+{
+    return (lv_point_precise_t){(lv_value_precise_t)x, (lv_value_precise_t)y};
+}
+
 lv_obj_t *start_drawing(lv_event_cb_t draw, void *user_data)
 {
     lv_obj_clean(emp_test_screen());

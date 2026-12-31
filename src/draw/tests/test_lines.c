@@ -54,8 +54,8 @@ static void draw_lines(lv_event_t *event)
     lv_draw_line_dsc_init(&line);
     line.color = lv_color_hex(BLUE);
     for (size_t i = 0; i < sizeof(lines) / sizeof(lines[0]); i++) {
-        line.p1 = (lv_point_precise_t){lines[i].x1, lines[i].y1};
-        line.p2 = (lv_point_precise_t){lines[i].x2, lines[i].y2};
+        line.p1 = point_at(lines[i].x1, lines[i].y1);
+        line.p2 = point_at(lines[i].x2, lines[i].y2);
         line.width = lines[i].width;
         line.round_start = lines[i].round_start;
         line.round_end = lines[i].round_end;
@@ -108,8 +108,8 @@ static void draw_arcs(lv_event_t *event)
         arc.center = (lv_point_t){36 + i % 4 * 72, 36 + i / 4 * 72};
         arc.radius = arcs[i].radius;
         arc.width = arcs[i].width;
-        arc.start_angle = arcs[i].start;
-        arc.end_angle = arcs[i].end;
+        arc.start_angle = (lv_value_precise_t)arcs[i].start;
+        arc.end_angle = (lv_value_precise_t)arcs[i].end;
         arc.rounded = arcs[i].rounded;
         arc.opa = arcs[i].opa;
         lv_draw_arc(layer, &arc);
@@ -138,7 +138,7 @@ static void draw_triangles(lv_event_t *event)
         lv_draw_triangle_dsc_t triangle;
         lv_draw_triangle_dsc_init(&triangle);
         for (size_t j = 0; j < 3; j++) {
-            triangle.p[j] = (lv_point_precise_t){triangles[i].points[2 * j], triangles[i].points[2 * j + 1]};
+            triangle.p[j] = point_at(triangles[i].points[2 * j], triangles[i].points[2 * j + 1]);
         }
         triangle.color = lv_color_hex(DARK);
         triangle.opa = triangles[i].opa;
@@ -147,6 +147,43 @@ static void draw_triangles(lv_event_t *event)
         triangle.grad.stops[0] = (lv_grad_stop_t){.color = lv_color_hex(BLUE), .opa = LV_OPA_COVER, .frac = 0};
         triangle.grad.stops[1] = (lv_grad_stop_t){.color = lv_color_hex(PINK), .opa = LV_OPA_COVER, .frac = 255};
         lv_draw_triangle(layer, &triangle);
+    }
+}
+
+/* --- Positions between two pixels --- */
+
+/* Each column moves its shapes by one quarter of a pixel, and the end of the arc by one fifth of a degree. The software renderer rounds them. */
+static void draw_between_pixels(lv_event_t *event)
+{
+    lv_layer_t *layer = lv_event_get_layer(event);
+    for (int32_t i = 0; i < 5; i++) {
+        const float left = (float)(8 + i * 60);
+        const float part = (float)i * 0.25f;
+        lv_draw_line_dsc_t line;
+        lv_draw_line_dsc_init(&line);
+        line.color = lv_color_hex(BLUE);
+        line.width = 2;
+        line.p1 = (lv_point_precise_t){left, 10.0f + part};
+        line.p2 = (lv_point_precise_t){left + 44.0f, 14.0f + part};
+        lv_draw_line(layer, &line);
+
+        lv_draw_triangle_dsc_t triangle;
+        lv_draw_triangle_dsc_init(&triangle);
+        triangle.color = lv_color_hex(DARK);
+        triangle.p[0] = (lv_point_precise_t){left + part, 30.0f};
+        triangle.p[1] = (lv_point_precise_t){left + part + 40.0f, 50.0f};
+        triangle.p[2] = (lv_point_precise_t){left + part, 70.0f};
+        lv_draw_triangle(layer, &triangle);
+
+        lv_draw_arc_dsc_t arc;
+        lv_draw_arc_dsc_init(&arc);
+        arc.color = lv_color_hex(PINK);
+        arc.center = (lv_point_t){26 + i * 60, 130};
+        arc.radius = 24;
+        arc.width = 8;
+        arc.start_angle = 180.0f;
+        arc.end_angle = 300.0f + part * 4.0f / 5.0f;
+        lv_draw_arc(layer, &arc);
     }
 }
 
@@ -159,5 +196,7 @@ int main(void)
     emp_check_image("arcs");
     (void)start_drawing(draw_triangles, NULL);
     emp_check_image("triangles");
+    (void)start_drawing(draw_between_pixels, NULL);
+    emp_check_image("between_pixels");
     return stop_test();
 }
