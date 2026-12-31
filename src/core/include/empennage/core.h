@@ -38,7 +38,8 @@ typedef enum emp_renderer {
     EMP_RENDERER_AUTO = 0,
     EMP_RENDERER_VULKAN,   /* Vulkan with a GPU. If it is not available, emp_start returns an error. A Vulkan driver that draws
                             * with the CPU is not a GPU, thus a slow fallback is never hidden. */
-    EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL */
+    EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL, for a small app: on Windows, a window with one button uses 8 MB of
+                            * memory, and 100 MB with Vulkan. Large windows and motion need more CPU time. */
 } emp_renderer_t;
 
 /* The order of the red, green and blue parts of a pixel. Subpixel text needs it. Turned text, text in a widget with an

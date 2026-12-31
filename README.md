@@ -58,7 +58,8 @@ static emp_result_t run_app(void)
 
 int main(void)
 {
-    emp_result_t result = emp_start(NULL);
+    /* The reason for the software renderer: this window uses 8 MB of memory, and with Vulkan, the default, 100 MB. */
+    emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
     if (result == EMP_OK) {
         result = run_app();
         (void)emp_stop(); /* It can fail only before emp_start or on a different thread. */
@@ -70,6 +71,8 @@ int main(void)
     return EXIT_SUCCESS;
 }
 ```
+
+The example selects the software renderer, because it is a small app. The default is Vulkan. [A table](docs/renderers.md#which-renderer-for-which-app) helps you to choose.
 
 ## Add Empennage to an app
 
