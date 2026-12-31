@@ -12,7 +12,10 @@ typedef struct app {
     bool keep_open;
 } app_t;
 
-static const emp_dialog_button_t two_buttons[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Save", EMP_BUTTON_PRIMARY}};
+static const emp_dialog_button_t two_buttons[] = {
+    {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+    {.text = "Save", .variant = EMP_BUTTON_PRIMARY},
+};
 
 static void click_behind(lv_obj_t *button, void *user_data)
 {

@@ -20,6 +20,14 @@ typedef enum emp_dialog_variant {
 typedef struct emp_dialog_button {
     const char *text;
     emp_button_variant_t variant;
+
+    /* Enter selects this button if no other button has the focus. Only one button of a dialog can have it.
+     * - The button has the focus when the dialog opens. In a dialog with EMP_DIALOG_DANGER, no widget has the focus then,
+     *   thus Space selects nothing.
+     * - Enter also selects it while a component without an action for Enter has the focus, for example a checkbox or a text
+     *   input. If the text input has on_submit, only on_submit runs.
+     * - A select, a tab, and a plain LVGL widget without a role keep Enter for themselves. */
+    bool is_default;
 } emp_dialog_button_t;
 
 typedef struct emp_dialog_desc {

@@ -18,6 +18,7 @@ typedef struct overlay {
     bool has_reported;        /* The log has the message of watch_owner. */
     lv_group_t *group;        /* NULL: the display has no keyboard of Empennage. */
     lv_group_t *window_group; /* the group of the UI below all overlays of the window */
+    bool takes_enter;         /* See emp_overlay_take_enter. */
     void (*on_dismiss)(lv_obj_t *overlay, void *data);
     void *data;
 } overlay_t;
@@ -85,13 +86,22 @@ static void remove_from_list(const overlay_t *overlay)
     *place = overlay->older;
 }
 
+/* overlay is NULL for the UI below all overlays. */
+static emp_result_t give_keyboard(lv_display_t *display, const overlay_t *overlay, lv_group_t *group)
+{
+    lv_obj_t *widget = overlay != NULL ? overlay->widget : NULL;
+    emp_result_t result = emp_display_set_cancel_widget(display, widget);
+    if (result == EMP_OK) {
+        result = emp_display_set_enter_widget(display, overlay != NULL && overlay->takes_enter ? widget : NULL);
+    }
+    return result == EMP_OK ? emp_display_set_focus_group(display, group) : result;
+}
+
 /* Gives the keyboard to the overlay or to the UI below. */
 static emp_result_t return_keyboard(lv_display_t *display, const overlay_t *closed)
 {
     const overlay_t *next = newest_of(display);
-    const emp_result_t result = emp_display_set_cancel_widget(display, next != NULL ? next->widget : NULL);
-    return result == EMP_OK ? emp_display_set_focus_group(display, next != NULL ? next->group : closed->window_group)
-                            : result;
+    return give_keyboard(display, next, next != NULL ? next->group : closed->window_group);
 }
 
 /* --- Owner --- */
@@ -270,6 +280,15 @@ static void end_press(const lv_display_t *display)
     }
 }
 
+void emp_overlay_take_enter(lv_obj_t *overlay)
+{
+    overlay_t *taker = overlay_of(overlay);
+    emp_assert(taker != NULL, "emp_overlay_create made the widget.");
+    if (taker != NULL) {
+        taker->takes_enter = true;
+    }
+}
+
 emp_result_t emp_overlay_open(lv_obj_t *overlay, void (*on_dismiss)(lv_obj_t *overlay, void *data), void *data)
 {
     overlay_t *opened = overlay_of(overlay);
@@ -283,6 +302,5 @@ emp_result_t emp_overlay_open(lv_obj_t *overlay, void (*on_dismiss)(lv_obj_t *ov
     if (opened->group == NULL) {
         return EMP_OK;
     }
-    const emp_result_t result = emp_display_set_cancel_widget(display, overlay);
-    return result == EMP_OK ? emp_display_set_focus_group(display, opened->group) : result;
+    return give_keyboard(display, opened, opened->group);
 }
