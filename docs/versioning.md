@@ -16,6 +16,7 @@ The public API is all names in the headers `<empennage/...>` that are not in a p
 
 | Header | Content |
 | --- | --- |
+| `box.h` | Box: a container for the layout of other widgets |
 | `button.h` | Button |
 | `checkbox.h` | Checkbox |
 | `clipboard.h` | Clipboard |

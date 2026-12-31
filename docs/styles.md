@@ -16,12 +16,15 @@ static const emp_style_t card = {
     .md = {.w = 80},
 };
 
-lv_obj_t *widget = lv_obj_create(parent);
-if (emp_style_apply(widget, &card) != EMP_OK) {
+lv_obj_t *widget = emp_box_create(parent, NULL);
+if (widget == NULL || emp_style_apply(widget, &card) != EMP_OK) {
     /* The widget does not change. The log names the style and the field with the wrong value. */
+} else {
+    lv_obj_set_clickable(widget, true); /* A box has no hover state without this call. */
 }
 ```
 
+- **Box:** `emp_box_create` makes a container for a layout. [using-components.md](using-components.md#arrange-components) describes it.
 - **Blocks:** a block contains only the fields that change in a state or from a window width. "Order" describes which block is the strongest one.
 - **More than one style:** a widget can have 16 styles for each of its parts (`EMP_STYLES_MAX`). A component uses some of them. A later style is stronger. `emp_style_remove` removes a style.
 - **Parts:** `emp_style_apply_part` applies a style to one part of an LVGL widget, for example `LV_PART_KNOB`.
