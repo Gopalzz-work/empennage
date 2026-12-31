@@ -82,6 +82,7 @@ The testkit reads these environment variables:
 - **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
 - **Keyboard:** a widget receives keys only if it is in the focus group of its window and has the focus. In a new window, no widget has the focus: press Tab, click the widget, or call `lv_group_focus_obj`. A component adds itself to the group. For a plain LVGL widget, use `emp_focus_join`. To hold a key, use `emp_test_hold_text`.
+- **Shortcuts:** `emp_test_key` has the rules of a real window. Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A are commands. A window ignores each other character with Ctrl, for example Ctrl+S. The function then returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the key. To type a character, use `emp_test_text`.
 
 `docs/build.md` describes the test list.
 

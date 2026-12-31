@@ -216,6 +216,66 @@ static void turn_wheel(emp_window_t *window, const emp_input_t *input)
     }
 }
 
+/* --- Keys --- */
+
+/* The text commands. The user presses each letter with Ctrl. */
+static const struct {
+    uint32_t letter;
+    uint32_t command;
+} commands[] = {
+    {'c', EMP_KEY_COPY},
+    {'x', EMP_KEY_CUT},
+    {'v', EMP_KEY_PASTE},
+    {'a', EMP_KEY_SELECT_ALL},
+};
+
+/* Returns true for a key that has the same meaning with and without modifiers. */
+static bool is_special_key(uint32_t key)
+{
+    switch (key) {
+    case LV_KEY_UP:
+    case LV_KEY_DOWN:
+    case LV_KEY_LEFT:
+    case LV_KEY_RIGHT:
+    case LV_KEY_HOME:
+    case LV_KEY_END:
+    case LV_KEY_BACKSPACE:
+    case LV_KEY_DEL:
+    case LV_KEY_ENTER:
+    case LV_KEY_ESC:
+    case LV_KEY_NEXT:
+    case EMP_KEY_PAGE_UP:
+    case EMP_KEY_PAGE_DOWN:
+        return true;
+    default:
+        return key >= EMP_KEY_F1 && key <= EMP_KEY_F12 && (key - EMP_KEY_F1) % 0x100U == 0U;
+    }
+}
+
+bool emp_input_set_key(emp_input_t *input, uint32_t key, uint32_t modifiers)
+{
+    input->kind = EMP_INPUT_KEY;
+    input->key = key >= 'A' && key <= 'Z' ? key - 'A' + 'a' : key; /* A key has one character, also with Shift. */
+    input->modifiers = modifiers;
+    if (key == LV_KEY_PREV) {
+        input->key = LV_KEY_NEXT; /* emp_window_input handles Shift+Tab. */
+        input->modifiers |= EMP_MODIFIER_SHIFT;
+    }
+    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+        if (key == commands[i].command) {
+            input->key = commands[i].letter;
+            input->modifiers |= EMP_MODIFIER_CONTROL;
+        }
+        /* AltGr of some keyboards is Ctrl and Alt together. It makes characters and not commands. */
+        if (input->key == commands[i].letter && (input->modifiers & EMP_MODIFIER_CONTROL) != 0U &&
+            (input->modifiers & EMP_MODIFIER_ALT) == 0U) {
+            input->key = commands[i].command;
+            return true;
+        }
+    }
+    return is_special_key(input->key);
+}
+
 /* --- Keyboard --- */
 
 static void read_keyboard(lv_indev_t *device, lv_indev_data_t *data)
