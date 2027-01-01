@@ -16,7 +16,6 @@ Empennage is small, starts with less work, and is ready for coding agents. This 
 - `pipeline_cache_file` in `emp_config_t` names a file that keeps the compiled Vulkan pipelines for the next start (#73). `emp_stop` writes it. The default is no file.
 - The option `EMP_BUILD_TESTKIT` builds only `empennage::testkit`, for the tests of an app (#81).
 - `examples/app_with_test`, a small app with a test and a golden image (#81).
-- `emp_test_key('c', EMP_MODIFIER_CONTROL)` is Ctrl+C (#82). The same is true for X, V and A.
 - `emp_test_find` in `testkit.h` finds a widget by its role and its name (#83). If none or several match, the log lists the candidates.
 - `emp_box_create` (`box.h`), a container for rows, columns and grids (#84). It has no space, border or scrolling, keeps the text color of its parent, and shows the full focus ring of its children.
 - A dialog can have a default button: set `is_default` in `emp_dialog_button_t` (#85). Enter selects it if no other button has the focus.
@@ -39,7 +38,6 @@ Empennage is small, starts with less work, and is ready for coding agents. This 
 - The Vulkan renderer makes a pipeline in the first frame that needs it (#72). An app without a blur never makes the blur pipelines.
 - If the driver cannot make a pipeline, the renderer draws the frame again (#72). If all tries fail, only the items of this pipeline are missing.
 - A fallback font opens only when a text needs one of its characters (#74). `emp_font_add` still checks the file at once.
-- `emp_test_key` obeys the rules of a real window (#82). A key that a window ignores, for example Ctrl+S or a plain letter, returns `EMP_ERROR_NOT_SUPPORTED`. Use `emp_test_text` for characters.
 - A container that `create_widget` of the MCP server makes is now a box (#84). Without a size, it is as large as its content.
 - With GCC or Clang and `-Wextra`, `{"OK", EMP_BUTTON_PRIMARY}` for a dialog button can now give a warning (#85). Use field names, as `docs/versioning.md` says.
 - `docs/testing-apps.md` describes the tests of an app (#86). `docs/platforms.md` names the limits for mouse buttons, shortcuts and the name of the app in the taskbar.
@@ -82,6 +80,7 @@ CI tests Windows x64 with MSVC, and Ubuntu 24.04 with GCC on x64 and ARM64 and w
 ### Changed
 
 - `LV_USE_FLOAT` of LVGL is 1 (#110). With the Vulkan renderer, lines, triangles and arcs can have a position between two pixels, thus a slow needle moves smoothly. MSVC can give the warning C4244 for an `int32_t` coordinate. `docs/build.md` tells how to use integers.
+- `emp_test_key` of the testkit obeys the rules of a real window (#82). Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A are commands. A key that a window ignores, for example Ctrl+S or a plain letter, returns `EMP_ERROR_NOT_SUPPORTED`. Use `emp_test_text` for characters.
 - The memory rule of the spec (#1): Empennage code allocates nothing in a steady frame. LVGL can allocate short blocks in a frame that draws, but the memory in use does not grow.
 - A program with one button has 2.69 MB, not 4.47 MB (Windows, MSVC). ADR-0007 names the removed parts of SDL3 and FreeType. CI checks the size.
 - A change between the light and the dark theme needs 4 ms to 7 ms of CPU time for 1,729 widgets, not 109 ms to 126 ms. `emp_theme_set` does not refresh the widgets for a change in an `lv_style_t` of the app any more, if the new theme has only new colors.
