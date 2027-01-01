@@ -48,6 +48,11 @@ static emp_result_t use_wrong_display(void)
     return emp_display_set_cancel_widget(NULL, NULL);
 }
 
+static emp_result_t use_wrong_display_for_enter(void)
+{
+    return emp_display_set_enter_widget(NULL, NULL);
+}
+
 static emp_result_t send_no_text(void)
 {
     return emp_test_text(NULL);
@@ -92,6 +97,7 @@ static const struct {
     {"emp_renderer_info without a place for the result", ask_without_place},
     {"emp_display_set_focus_group with a wrong group", use_wrong_group},
     {"emp_display_set_cancel_widget with a wrong display", use_wrong_display},
+    {"emp_display_set_enter_widget with a wrong display", use_wrong_display_for_enter},
     {"emp_test_text without a text", send_no_text},
     {"emp_test_select_window with a closed window", select_closed_window},
     {"emp_test_resize with a wrong size", resize_to_nothing},

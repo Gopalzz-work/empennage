@@ -3,6 +3,7 @@
 #ifndef EMPENNAGE_TESTKIT_H
 #define EMPENNAGE_TESTKIT_H
 
+#include <empennage/component.h>
 #include <empennage/core.h>
 #include <empennage/key.h>
 #include <empennage/window.h>
@@ -64,6 +65,16 @@ emp_result_t emp_test_set_scale(float scale);
  * If a callback calls emp_stop, the function ends after this frame and returns EMP_OK. The next call returns
  * EMP_ERROR_NOT_STARTED. */
 emp_result_t emp_test_run(uint32_t milliseconds);
+
+/* --- Widgets --- */
+
+/* Returns the widget with this role and this name in root. root is a part of the search, and it can be emp_test_screen()
+ * or, for a dialog or an open list, lv_display_get_layer_top(lv_obj_get_display(emp_test_screen())).
+ * The name is that of emp_accessibility_name, for example the text of a label or a button. It must be equal: a part of
+ * the text does not match. A hidden widget also matches.
+ * If no widget or more than one matches, the function returns NULL, and the log lists the candidates: the widgets that
+ * match, or else the widgets with the same role or the same name. */
+lv_obj_t *emp_test_find(lv_obj_t *root, emp_role_t role, const char *name);
 
 /* --- Input. Each function handles its event before it returns. Positions are logical pixels in the window. --- */
 

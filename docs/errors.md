@@ -24,7 +24,7 @@ if (button == NULL) {
 | `EMP_ERROR_ALREADY_STARTED` | Empennage or LVGL runs already | Call `emp_start` one time, and do not call `lv_init` |
 | `EMP_ERROR_NOT_STARTED` | `emp_start` did not run or did not end yet, or the app stops | |
 | `EMP_ERROR_OUT_OF_MEMORY` | The system or the GPU has no more memory | Stop the app |
-| `EMP_ERROR_NOT_SUPPORTED` | This version or this system does not have the function | |
+| `EMP_ERROR_NOT_SUPPORTED` | This version, this build or this system does not have the function | For `emp_start`: turn on the build option that the log names |
 | `EMP_ERROR_INVALID_ARGUMENT` | A mistake in the app, for example a wrong value in a style | Read the log and correct the code |
 | `EMP_ERROR_WRONG_THREAD` | The caller is not the UI thread | Use `emp_post`. See [threads.md](threads.md). |
 | `EMP_ERROR_LIMIT_REACHED` | A value or a number of objects is above a fixed limit | `limits.h` has the limits |
@@ -60,6 +60,8 @@ static void write_log(emp_log_level_t level, const char *message, void *user_dat
 ```
 
 Call `emp_log_set(write_log, file)` before `emp_start`, because the most important messages come from the start. During `emp_start` and `emp_stop`, the log function cannot use other functions of Empennage: they return `EMP_ERROR_NOT_STARTED`. A message has 511 bytes or fewer, and it is valid only during the call.
+
+A coding agent can read the last messages while the app runs. See [mcp.md](mcp.md#the-log).
 
 ## Debug and release builds
 

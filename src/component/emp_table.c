@@ -2,6 +2,7 @@
 
 #include "table_private.h"
 
+#include <emp_internal/component_value.h>
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
 #include <empennage/key.h>
@@ -404,4 +405,12 @@ uint32_t emp_table_selected(const lv_obj_t *table)
 {
     const emp_table_t *data = emp_component_data(table, &table_type);
     return data != NULL ? data->selected : EMP_NO_INDEX;
+}
+
+/* --- For the MCP server --- */
+
+uint32_t emp_table_row_count(const lv_obj_t *table)
+{
+    const emp_table_t *data = emp_component_data(table, &table_type);
+    return data != NULL ? data->row_count : 0U;
 }

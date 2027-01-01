@@ -8,6 +8,7 @@
 #endif
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <vulkan/vulkan_core.h>
 
@@ -32,6 +33,10 @@ typedef struct vulkan_spy {
     unsigned int textures;        /* the images that a shader can read. The images of windows are not textures. */
     unsigned int buffers;         /* the calls of vkCreateBuffer */
     unsigned int open_buffers;    /* the buffers that exist now */
+    unsigned int pipelines;       /* the pipelines that vkCreateGraphicsPipelines made */
+    unsigned int pipeline_caches; /* the calls of vkCreatePipelineCache */
+    unsigned int cached_pipelines; /* the pipelines that vkCreateGraphicsPipelines made with a cache */
+    size_t pipeline_cache_size;   /* the bytes that the last vkCreatePipelineCache got from the app */
     unsigned int submissions;
     unsigned int presents;        /* the images that a window got */
     unsigned int swapchains;      /* the calls of vkCreateSwapchainKHR */
@@ -67,10 +72,14 @@ typedef struct vulkan_spy {
     bool no_devices;         /* The system has a Vulkan library, but no device. */
     bool no_graphics;        /* The devices cannot draw. */
     bool cpu_device_first;   /* The first device in the list draws with the CPU. The app must not select it. */
+    bool other_driver;       /* All devices have a different version of their driver. */
     const VkPhysicalDeviceType *device_type; /* the type of all devices. NULL: the real type */
 } vulkan_spy_t;
 
 /* The library exports this function as "emp_test_vulkan_spy". */
 typedef vulkan_spy_t *(*vulkan_spy_fn_t)(void);
+
+/* For a test, in vulkan_spy_loader.c: loads the library and selects it for the next emp_start. Returns NULL after an error. */
+vulkan_spy_t *emp_test_open_vulkan_spy(void);
 
 #endif

@@ -5,7 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
-static const emp_dialog_button_t two_buttons[] = {{"Cancel", EMP_BUTTON_OUTLINE}, {"Save", EMP_BUTTON_PRIMARY}};
+static const emp_dialog_button_t two_buttons[] = {
+    {.text = "Cancel", .variant = EMP_BUTTON_OUTLINE},
+    {.text = "Save", .variant = EMP_BUTTON_PRIMARY},
+};
 
 static char last_error[EMP_LOG_MESSAGE_MAX];
 static unsigned int warnings;
@@ -38,7 +41,7 @@ static void check_texts(void)
     char title[] = "Save the plan?";
     char text[] = "The old plan is lost.";
     char button[] = "Save";
-    const emp_dialog_button_t buttons[] = {{button, EMP_BUTTON_PRIMARY}};
+    const emp_dialog_button_t buttons[] = {{.text = button, .variant = EMP_BUTTON_PRIMARY}};
     lv_obj_t *dialog = open_dialog(&(emp_dialog_desc_t){
         .title = title, .text = text, .buttons = buttons, .button_count = 1});
     (void)memset(title, 'x', sizeof(title) - 1U);
@@ -255,7 +258,7 @@ static bool fails(lv_obj_t *parent, const emp_dialog_desc_t *desc, const char *w
 static void check_errors(void)
 {
     static const emp_style_t wrong = {.name = "wrong", .pad = -1};
-    static const emp_dialog_button_t wrong_buttons[] = {{"OK", (emp_button_variant_t)9}};
+    static const emp_dialog_button_t wrong_buttons[] = {{.text = "OK", .variant = (emp_button_variant_t)9}};
     lv_obj_t *screen = emp_test_screen();
     emp_check(fails(NULL, NULL, "parent"), "a dialog needs a parent");
     emp_check(fails(screen, &(emp_dialog_desc_t){.title = "A", .variant = (emp_dialog_variant_t)2}, "variant"),

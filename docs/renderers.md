@@ -2,6 +2,26 @@
 
 An app looks almost equal with the software renderer of LVGL and with the Vulkan renderer. This document describes which renderer an app gets, the differences that you can see, what the Vulkan renderer cannot draw, and what occurs after a reset of the GPU driver. `docs/testing.md` describes how to run a test on both renderers.
 
+## Which renderer for which app
+
+Vulkan is the default. Empennage cannot know at the start how large an app becomes, thus the developer of a small app selects the software renderer.
+
+| App | `renderer` of `emp_config_t` | Reason |
+| --- | --- | --- |
+| Small tool: a small window with some components and little motion | `EMP_RENDERER_SOFTWARE` | A window with one button uses 8 MB of private memory on Windows, and 100 MB with Vulkan. The text is grayscale. |
+| Usual app: a large window, more windows, or text that the user reads for a long time | `EMP_RENDERER_AUTO`, the default | The text can be subpixel text, and the GPU draws large areas. Without a usable GPU, the software renderer draws the UI. |
+| App with much motion or many pictures: animations, gauges, blur, images with a scale or a rotation | `EMP_RENDERER_AUTO`, the default | The software renderer uses the CPU for each changed pixel. Full frames at 62 Hz in a window of 1920 x 1080 use 374 ms of CPU time in one second. Lines and arcs move smoothly only with Vulkan. |
+
+This line selects the software renderer:
+
+<!-- code: part of examples/fetch_content/main.c -->
+```c
+    emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
+```
+
+- An app that always uses the software renderer can also leave Vulkan out of the program. See "A build with one renderer".
+- `docs/benchmark.md` has the memory after each step of the start, and the limits that CI checks. The conditions of the CPU time are below the next table of measurements.
+
 ## Selection of the renderer
 
 The app selects the renderer with `renderer` of `emp_config_t`.
@@ -16,6 +36,7 @@ The app selects the renderer with `renderer` of `emp_config_t`.
 
 - **Vulkan is not available** if the computer has no Vulkan library, no Vulkan 1.3, or no GPU with the necessary functions, or if the start of the GPU fails.
 - **First window:** Vulkan can start and then not show images in a window. With `EMP_RENDERER_AUTO`, the first `emp_window_open` stops Vulkan and starts the software renderer, and the window opens. The theme, the fonts and the settings of the app stay. Thus call `emp_renderer_info` after the first window opened. While a window is open, the renderer does not change, and `emp_window_open` returns the error.
+- **Pipelines:** a pipeline contains the compiled shaders for one kind of item. The renderer makes the pipeline of the boxes at the start, and each other one in the first frame that needs it. Thus an app without a blur never makes the pipelines of the blur. This first frame needs a little more time, and no item is missing in it. If the driver cannot make a pipeline, the renderer draws the frame again. If all tries fail, the items of this pipeline are not visible, and `emp_run` returns no error. A blur then shows the sharp pixels, and subpixel text is grayscale.
 - **More GPUs:** Empennage selects a discrete GPU, then an integrated GPU, then a virtual GPU, then a device of an unknown type.
 - **Drivers that draw with the CPU:** Empennage does not use them, because the software renderer of LVGL is faster and needs less memory. With `EMP_RENDERER_VULKAN`, `emp_start` returns `EMP_ERROR_NO_VULKAN` if the computer has only such a driver. Only the testkit accepts it, because the computers of CI have no GPU.
 
@@ -35,6 +56,37 @@ This table compares the software renderer with lavapipe, the CPU driver of Mesa.
 | The same window, one label changes in each frame | 21 ms | 301 ms |
 
 Conditions: a release build with GCC without validation layers, Mesa 26.0.8, Ubuntu in WSL 2 on an Intel Core i9-10850K with 20 threads, and X11 windows. The UI has 60 cards (12 cards in the small window), each with a border, a shadow, a label and a button.
+
+### Keep the pipelines for the next start
+
+The driver compiles each pipeline. It can give the result to the app, and the app can keep it in a file for the next start. By default, Empennage writes no file. To use one, set `pipeline_cache_file`:
+
+<!-- code: in a function -->
+```c
+(void)emp_start(&(emp_config_t){.pipeline_cache_file = "my_app_data/pipelines.bin"});
+```
+
+- **Path:** use a folder for the data of the app that only the user can write to. The folder must exist. The path is UTF-8, and Empennage copies it.
+- **Time of the write:** `emp_stop` writes the file if the app made new pipelines. An app that ends without `emp_stop` writes no file.
+- **Wrong files:** a damaged file, or a file from a different GPU or driver version, has no effect. The log contains one message of the level `EMP_LOG_INFO`, and `emp_stop` writes a new file.
+- **Crash:** the new content is first in a second file with the ending `.tmp`, which then replaces the old file in one step. Thus the file never has only a part of the content.
+- **Errors:** if the app cannot write the file, the log contains one warning, and the app works as without the file.
+- **Effect:** many drivers also keep compiled pipelines themselves. The app then does not start faster with the file.
+
+## A build with one renderer
+
+The CMake options `EMP_RENDERER_VULKAN` and `EMP_RENDERER_SOFTWARE` leave out one of the renderers. `docs/build.md` describes them and gives the sizes.
+
+| `emp_renderer_t` | Build with the software renderer only | Build with Vulkan only |
+| --- | --- | --- |
+| `EMP_RENDERER_AUTO` | The software renderer, without a warning | Vulkan on a GPU, without a fallback |
+| `EMP_RENDERER_VULKAN` | `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`. The log names `EMP_RENDERER_VULKAN`. | Vulkan on a GPU |
+| `EMP_RENDERER_SOFTWARE` | The software renderer | `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`. The log names `EMP_RENDERER_SOFTWARE`. |
+
+A build without the software renderer loses two functions:
+
+- **The fallback:** on a computer without a usable GPU, the app does not start. `emp_start` returns the error of Vulkan, for example `EMP_ERROR_NO_VULKAN`. If Vulkan cannot show images in the first window, `emp_window_open` returns the error. The log contains the reason. Use such a build only if you know the computers of your users.
+- **The drawing of a canvas of LVGL:** nobody draws into the memory of the app. After `lv_canvas_init_layer` and `lv_canvas_finish_layer`, the pixels are as before, and a debug build writes one error to the log. `lv_canvas_fill_bg`, `lv_canvas_set_px` and a canvas whose pixels the app writes itself still work.
 
 ## Differences
 
@@ -87,7 +139,7 @@ LVGL divides a frame into draw tasks. This table contains all types of version 9
 
 The styles and components of Empennage do not use the parts that are not supported.
 
-**Canvas:** the software renderer draws all that an app draws into its own memory, for example with `lv_canvas_init_layer`. The app can read these pixels immediately. The Vulkan renderer then shows the canvas as an image.
+**Canvas:** the software renderer draws all that an app draws into its own memory, for example with `lv_canvas_init_layer`. A build without this renderer cannot draw it, see "A build with one renderer". The app can read these pixels immediately. The Vulkan renderer then shows the canvas as an image.
 
 ## Images
 
@@ -109,7 +161,7 @@ The pixels in the texture stay valid until one of these events:
 | Limit | Value | Reason |
 | --- | --- | --- |
 | Images with a width and a height of 128 pixels or less | They share textures of 512 x 512 pixels. | The GPU module has 1024 textures, and one draw command uses one texture. |
-| Images | 2048 | |
+| Images | 2048 | The table of the images starts with 64 places at the first image, and it grows to this limit. If there is no memory for more places, the limit is the number of places that it has. |
 | Larger images | 512, with 256 MB together | One image above 256 MB works if it is the only one. |
 
 If a limit is reached, the image that the app did not use for the longest time loses its texture. The renderer reads it again when a frame needs it.
@@ -159,7 +211,7 @@ The Vulkan renderer keeps one image for each window and draws only the changed a
 
 Windows and Linux stop a GPU driver that does not answer, and start it again. An update of the driver or a computer that wakes from sleep can have the same effect. All objects on the GPU are then lost.
 
-The Vulkan renderer finds the reset, starts Vulkan again, makes all of its objects again and draws a full frame for each window. The app does nothing. The widgets, their text and values, the focus, open dialogs, scroll positions and transitions do not change. The log contains one warning at the start of the repair and one message at its end.
+The Vulkan renderer finds the reset, starts Vulkan again, makes the objects again that the UI needs and draws a full frame for each window. The app does nothing. The widgets, their text and values, the focus, open dialogs, scroll positions and transitions do not change. The log contains one warning at the start of the repair and one message at its end.
 
 - **Images:** the renderer reads each visible image again, from its file or from the memory of the app. This is the rule for an image that lost its texture, see "Images". The text module keeps the images of the glyphs, thus FreeType does not run again.
 - **Time:** the windows show their last image, or black, until the repair is complete. On an AMD GPU with Windows, the repair of two windows blocks the UI thread for approximately 65 ms. On a busy computer, single repairs needed more than 1 second. The time that the driver needs for its own start is not in these numbers.

@@ -1,6 +1,8 @@
 # The tests of the component module. Example:
 # emp_add_test(component_<subject> MODULE component SOURCES test_<subject>.c)
 emp_add_test(component_accessibility MODULE component SOURCES test_accessibility.c)
+emp_add_test(component_box MODULE component SOURCES test_box.c)
+emp_add_test(component_box_images MODULE component SOURCES test_box_images.c VULKAN)
 emp_add_test(component_button MODULE component SOURCES test_button.c)
 emp_add_test(component_button_click MODULE component SOURCES test_button_click.c)
 emp_add_test(component_button_images MODULE component SOURCES test_button_images.c state_table.c VULKAN)
@@ -23,9 +25,11 @@ emp_add_test(component_slider_input MODULE component SOURCES test_slider_input.c
 emp_add_test(component_table MODULE component SOURCES test_table.c table_app.c)
 emp_add_test(component_table_input MODULE component SOURCES test_table_input.c table_app.c)
 emp_add_test(component_table_images MODULE component SOURCES test_table_images.c table_app.c VULKAN)
-emp_add_test(component_table_steps MODULE component SOURCES test_table_steps.c table_app.c)
+# An LVGL display without a window. Only the software renderer draws it.
+emp_add_test(component_table_steps NEEDS_SOFTWARE MODULE component SOURCES test_table_steps.c table_app.c)
 emp_add_test(component_dialog MODULE component SOURCES test_dialog.c dialog_tools.c)
 emp_add_test(component_dialog_callbacks MODULE component SOURCES test_dialog_callbacks.c dialog_tools.c INTERNALS core)
+emp_add_test(component_dialog_default MODULE component SOURCES test_dialog_default.c dialog_tools.c INTERNALS platform)
 emp_add_test(component_dialog_images MODULE component SOURCES test_dialog_images.c dialog_tools.c VULKAN)
 emp_add_test(component_dialog_input MODULE component SOURCES test_dialog_input.c dialog_tools.c)
 emp_add_test(component_focus_join MODULE component SOURCES test_focus_join.c dialog_tools.c)

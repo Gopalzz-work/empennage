@@ -6,7 +6,7 @@ The table in the [README](../README.md#platforms) names the systems and the comp
 
 - **Vulkan on real GPUs:** CI has no GPU. It uses the software driver of Mesa on Linux. The Vulkan renderer was also tested on one Windows computer with an AMD GPU. There is no test result for a GPU of NVIDIA or Intel.
 - **A real reset of the GPU driver:** the tests return the errors of a reset from a Vulkan library for tests. [testing.md](testing.md#tests-of-errors-and-a-driver-reset) has a manual test with a real one.
-- **Wayland:** SDL3 supports it, and the build contains it, but no CI job uses it.
+- **Parts of Wayland:** CI opens windows with the software renderer in the compositor labwc, at a display scale of 1, 1.5 and 2. It does not test the Vulkan renderer on Wayland, GNOME, KDE Plasma, the clipboard with a different program, input from the compositor, or a change of the scale while a window is open.
 - **MinGW-w64:** the repo has presets for GCC and Clang on Windows, but no CI job uses them.
 - **Real devices:** the tests send the events of a mouse, a touch screen and a keyboard. They do not use the devices.
 - **Several monitors:** monitors with different scales or frequencies have a manual test in [testing.md](testing.md#test-with-two-monitors).
@@ -29,9 +29,15 @@ Nobody tested Empennage on a Raspberry Pi yet (#39). These facts come from the d
 
 **Windows**
 
+- Empennage has no function for the name or the icon of the app in the taskbar. The taskbar shows the title of the window, but the system uses the name of the program file for the app, for example `example_gallery`. Version 1.2 plans to remove this limit (#122).
 - Wayland does not let an app select or read the position of a window, or keep it above others. `emp_window_set_position` and `emp_window_position` return `EMP_ERROR_NOT_SUPPORTED`. `emp_window_open` ignores the position and `always_on_top`, and the log has a warning.
 - On X11, the window manager can ignore the position, the missing border and `always_on_top`.
 - The user cannot move a window without a border with the mouse. The app can move it with `emp_window_set_position`.
+
+**Mouse and keyboard**
+
+- A right click and a middle click have no effect. Only the left button and the wheel work. Version 1.2 plans to remove this limit (#117).
+- Shortcuts with a letter, for example Ctrl+S, do not reach the app. The exceptions are Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A. The focused widget also gets F1 to F12. `empennage/key.h` lists the keys. Version 1.2 plans to remove this limit (#119).
 
 **Text**
 

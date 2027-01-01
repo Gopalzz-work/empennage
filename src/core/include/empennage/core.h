@@ -17,7 +17,7 @@ typedef enum emp_result {
     EMP_ERROR_ALREADY_STARTED,
     EMP_ERROR_NOT_STARTED,
     EMP_ERROR_OUT_OF_MEMORY,
-    EMP_ERROR_NOT_SUPPORTED,    /* This version or this system does not have the function. */
+    EMP_ERROR_NOT_SUPPORTED,    /* This version, this build or this system does not have the function. */
     EMP_ERROR_INVALID_ARGUMENT, /* The log contains the reason. */
     EMP_ERROR_WRONG_THREAD,     /* The caller is not the UI thread. */
     EMP_ERROR_LIMIT_REACHED,    /* The value or the number of objects is above a fixed limit. See limits.h. */
@@ -30,13 +30,16 @@ typedef enum emp_result {
     EMP_ERROR_GPU_LOST          /* The GPU driver reset, and the renderer could not continue. */
 } emp_result_t;
 
+/* The CMake options EMP_RENDERER_VULKAN and EMP_RENDERER_SOFTWARE can leave out one renderer. EMP_RENDERER_AUTO is then the other
+ * one, without a fallback. If the app selects the missing one, emp_start returns EMP_ERROR_NOT_SUPPORTED. */
 typedef enum emp_renderer {
     /* Vulkan with a GPU. If it is not available, the software renderer and a warning in the log. If Vulkan starts, but it
      * cannot show images in the first window, emp_window_open changes to the software renderer. */
     EMP_RENDERER_AUTO = 0,
     EMP_RENDERER_VULKAN,   /* Vulkan with a GPU. If it is not available, emp_start returns an error. A Vulkan driver that draws
                             * with the CPU is not a GPU, thus a slow fallback is never hidden. */
-    EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL */
+    EMP_RENDERER_SOFTWARE  /* The software renderer of LVGL, for a small app: on Windows, a window with one button uses 8 MB of
+                            * memory, and 100 MB with Vulkan. Large windows and motion need more CPU time. */
 } emp_renderer_t;
 
 /* The order of the red, green and blue parts of a pixel. Subpixel text needs it. Turned text, text in a widget with an
@@ -53,6 +56,10 @@ typedef struct emp_config {
     emp_renderer_t renderer;
     emp_subpixel_t subpixel_text;
     bool vulkan_validation; /* Use the Vulkan validation layers. The log contains their messages as errors. */
+    /* A file that keeps the Vulkan pipelines for the next start. NULL: no file. The path is UTF-8, and its folder must exist.
+     * emp_stop writes the file. It also replaces a damaged file and one from a different driver. If it cannot write the
+     * file, the log has a warning. The software renderer does not use the file. See docs/renderers.md. */
+    const char *pipeline_cache_file;
 } emp_config_t;
 
 /* Starts LVGL and all modules of Empennage. Call it before each other emp_ or lv_ function, but emp_log_set can be

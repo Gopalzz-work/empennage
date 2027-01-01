@@ -12,8 +12,9 @@
    cmake -P tools/code-rules/check.cmake
    ```
 
-5. Add one line to the section "Unreleased" of `CHANGELOG.md` if an app developer can see the change.
-6. Open a pull request to `main`. All CI jobs must pass, except "Newest LVGL code".
+5. After a change of a public header or a build option, run `cmake -P tools/api-guide/update.cmake`.
+6. Add one line to `CHANGELOG.md` if an app developer can see the change. A change for version 1.1 goes to the section "1.1.0 (not released)". The section "Unreleased" is version 1.0.
+7. Open a pull request to `main`. All CI jobs must pass, except "Newest LVGL code".
 
 A new dependency needs an ADR with its size and its license. A change that makes the first example larger than its limit needs a reason in the commit. A change of the public API must obey `docs/versioning.md`.
 

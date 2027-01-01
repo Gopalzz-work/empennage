@@ -5,6 +5,8 @@
 # - Each link to a file leads to a file.
 # - THIRD_PARTY.md has one row for each dependency.
 # - docs/versioning.md has one row for each public header, and each public name starts with emp_ or EMP_.
+# - docs/api-guide.md names each public function, and a coding agent can read it at one time.
+# - AGENTS.md of the starter app is short, and it names only documents that exist.
 #   cmake -P tests/docs/check_facts.cmake
 
 cmake_minimum_required(VERSION 3.28)
@@ -115,6 +117,12 @@ endforeach()
 read_rows(rows docs/versioning.md "[a-z_]+\\.h")
 compare_rows(docs/versioning.md "${rows}" "${header_names}" 25)
 
+file(SIZE "${root}/docs/api-guide.md" guide_size)
+if(guide_size GREATER 30000)
+  report("docs/api-guide.md has ${guide_size} bytes. The limit is 30000. Make the text shorter, or a list in tools/api-guide.")
+endif()
+file(READ "${root}/docs/api-guide.md" guide)
+
 set(name_count 0)
 foreach(header IN LISTS headers)
   file(READ "${root}/${header}" text)
@@ -137,14 +145,38 @@ foreach(header IN LISTS headers)
       report("${header} has the public name ${name}. It must start with emp_ or EMP_.")
     endif()
   endforeach()
+  foreach(found IN LISTS functions)
+    string(REGEX MATCH "[A-Za-z0-9_]+\\($" name "${found}")
+    string(FIND "${guide}" "${name}" position)
+    if(position EQUAL -1)
+      report("docs/api-guide.md does not have ${name}). Run cmake -P tools/api-guide/update.cmake, or write an example.")
+    endif()
+  endforeach()
 endforeach()
 if(name_count LESS 500)
   report("The check found only ${name_count} public names. It does not understand the headers.")
 endif()
 
+# --- The starter app
+file(READ "${root}/examples/starter/AGENTS.md" agents)
+string(REGEX REPLACE "[^\n]" "" agents_lines "${agents}")
+string(LENGTH "${agents_lines}" agents_count)
+if(agents_count GREATER 60)
+  report("examples/starter/AGENTS.md has ${agents_count} lines. The limit is 60.")
+endif()
+string(REGEX MATCHALL "docs/[a-z-]+\\.md" agents_documents "${agents}")
+if(NOT "docs/api-guide.md" IN_LIST agents_documents)
+  report("examples/starter/AGENTS.md does not name docs/api-guide.md.")
+endif()
+foreach(document IN LISTS agents_documents)
+  if(NOT EXISTS "${root}/${document}")
+    report("examples/starter/AGENTS.md names ${document}, which does not exist.")
+  endif()
+endforeach()
+
 # --- Links
 file(GLOB documents RELATIVE "${root}" "${root}/docs/*.md")
-foreach(document IN LISTS documents ITEMS README.md)
+foreach(document IN LISTS documents ITEMS README.md llms.txt)
   file(STRINGS "${root}/${document}" lines REGEX "\\]\\(")
   cmake_path(GET document PARENT_PATH folder)
   foreach(line IN LISTS lines)

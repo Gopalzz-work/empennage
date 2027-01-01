@@ -144,15 +144,13 @@ static void cancel_touch(emp_pointer_t *pointer, uint64_t finger)
 
 /* --- Mouse wheel --- */
 
-/* Returns the widget that receives a click at the position of the mouse. */
-static lv_obj_t *widget_at_pointer(lv_display_t *display, const emp_pointer_t *pointer)
+lv_obj_t *emp_window_widget_at(const emp_window_t *window, lv_point_t position)
 {
     lv_obj_t *const layers[] = {
-        lv_display_get_layer_sys(display),
-        lv_display_get_layer_top(display),
-        lv_display_get_screen_active(display),
+        lv_display_get_layer_sys(window->display),
+        lv_display_get_layer_top(window->display),
+        lv_display_get_screen_active(window->display),
     };
-    lv_point_t position = pointer->position;
     for (size_t i = 0; i < sizeof(layers) / sizeof(layers[0]); i++) {
         lv_obj_t *widget = layers[i] != NULL ? lv_indev_search_obj(layers[i], &position) : NULL;
         if (widget != NULL) {
@@ -176,9 +174,9 @@ static bool can_scroll(lv_obj_t *widget, int32_t x, int32_t y)
 }
 
 /* Scrolls the first widget below the mouse that can move in this direction. If a list is at its end, its parent moves. */
-static void scroll(lv_display_t *display, const emp_pointer_t *pointer, int32_t x, int32_t y)
+static void scroll(const emp_window_t *window, int32_t x, int32_t y)
 {
-    lv_obj_t *widget = widget_at_pointer(display, pointer);
+    lv_obj_t *widget = emp_window_widget_at(window, window->pointer.position);
     if (widget != NULL) {
         lv_obj_update_layout(widget);
     }
@@ -209,10 +207,10 @@ static void turn_wheel(emp_window_t *window, const emp_input_t *input)
     const int32_t x = -wheel_pixels(input->x, scale, &pointer->wheel_rest_x);
     const int32_t y = wheel_pixels(input->y, scale, &pointer->wheel_rest_y);
     if (y != 0) {
-        scroll(window->display, pointer, 0, y);
+        scroll(window, 0, y);
     }
     if (x != 0 && !window->closing) {
-        scroll(window->display, pointer, x, 0);
+        scroll(window, x, 0);
     }
 }
 
@@ -274,6 +272,13 @@ bool emp_input_set_key(emp_input_t *input, uint32_t key, uint32_t modifiers)
         }
     }
     return is_special_key(input->key);
+}
+
+/* --- State --- */
+
+bool emp_window_is_pressed(const emp_window_t *window)
+{
+    return window->pointer.pressed || window->pointer.has_finger || window->keyboard.enter_pressed;
 }
 
 /* --- Keyboard --- */
@@ -340,6 +345,18 @@ static void release_enter(emp_keyboard_t *keyboard, bool click)
     }
 }
 
+/* The widget with the focus got Enter already. If its callback deleted it or moved the focus, the press had its effect. A
+ * callback can also close a dialog, and the next dialog must not get the same press. */
+static void send_enter_to_fallback(const emp_keyboard_t *keyboard, uint32_t changes)
+{
+    const emp_fallback_t *enter = &keyboard->enter;
+    if (enter->widget != NULL && enter->changes == changes && !current_repeated && keyboard->enter_widget != NULL &&
+        keyboard->enter_widget == focused_widget(keyboard)) {
+        uint32_t key = LV_KEY_ENTER;
+        (void)lv_obj_send_event(enter->widget, LV_EVENT_KEY, &key);
+    }
+}
+
 static void press_enter(emp_keyboard_t *keyboard)
 {
     emp_focus_before_key(keyboard->focus_group);
@@ -349,7 +366,9 @@ static void press_enter(emp_keyboard_t *keyboard)
         const bool is_watched =
             widget != NULL && lv_obj_add_event_cb(widget, forget_enter_widget, LV_EVENT_DELETE, keyboard) != NULL;
         keyboard->enter_widget = is_watched ? widget : NULL;
+        const uint32_t changes = keyboard->enter.changes;
         send_key(keyboard, LV_KEY_ENTER, true);
+        send_enter_to_fallback(keyboard, changes);
     } else if (keyboard->focus_group != NULL && focused_widget(keyboard) == keyboard->enter_widget) {
         /* The user holds the key. A text input gets more lines, but a button gets no more clicks. */
         (void)lv_group_send_data(keyboard->focus_group, LV_KEY_ENTER);
@@ -359,12 +378,12 @@ static void press_enter(emp_keyboard_t *keyboard)
 /* LVGL sends Escape only to the widget with the focus. */
 static void press_escape(emp_keyboard_t *keyboard)
 {
-    const uint32_t changes = keyboard->cancel_changes;
+    const uint32_t changes = keyboard->cancel.changes;
     send_key(keyboard, LV_KEY_ESC, true);
     send_key(keyboard, LV_KEY_ESC, false);
     /* The widget with the focus can close a dialog, and the next dialog must stay open. */
-    if (keyboard->cancel_widget != NULL && keyboard->cancel_changes == changes && !current_repeated) {
-        (void)lv_obj_send_event(keyboard->cancel_widget, LV_EVENT_CANCEL, keyboard->device);
+    if (keyboard->cancel.widget != NULL && keyboard->cancel.changes == changes && !current_repeated) {
+        (void)lv_obj_send_event(keyboard->cancel.widget, LV_EVENT_CANCEL, keyboard->device);
     }
 }
 
@@ -606,25 +625,39 @@ emp_result_t emp_display_set_focus_group(lv_display_t *display, lv_group_t *grou
     return EMP_OK;
 }
 
-/* --- Escape --- */
+/* --- Escape and Enter --- */
 
-static void forget_cancel_widget(lv_event_t *event)
+static void forget_fallback(lv_event_t *event)
 {
-    emp_keyboard_t *keyboard = lv_event_get_user_data(event);
-    keyboard->cancel_widget = NULL;
-    keyboard->cancel_changes++;
+    emp_fallback_t *fallback = lv_event_get_user_data(event);
+    fallback->widget = NULL;
+    fallback->changes++;
 }
 
-static void clear_cancel_widget(emp_keyboard_t *keyboard)
+static void clear_fallback(emp_fallback_t *fallback)
 {
-    if (keyboard->cancel_widget != NULL) {
-        (void)lv_obj_remove_event_cb(keyboard->cancel_widget, forget_cancel_widget); /* It is always there. */
-        keyboard->cancel_widget = NULL;
+    if (fallback->widget != NULL) {
+        /* The callback is always there. One widget can have it for both keys. */
+        (void)lv_obj_remove_event_cb_with_user_data(fallback->widget, forget_fallback, fallback);
+        fallback->widget = NULL;
     }
-    keyboard->cancel_changes++;
+    fallback->changes++;
 }
 
-emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget)
+static emp_result_t set_fallback(emp_fallback_t *fallback, lv_obj_t *widget)
+{
+    clear_fallback(fallback);
+    if (widget == NULL) {
+        return EMP_OK;
+    }
+    if (lv_obj_add_event_cb(widget, forget_fallback, LV_EVENT_DELETE, fallback) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    fallback->widget = widget;
+    return EMP_OK;
+}
+
+static emp_result_t set_key_widget(lv_display_t *display, lv_obj_t *widget, bool is_enter)
 {
     const emp_result_t check = emp_check_ui_call();
     if (check != EMP_OK) {
@@ -632,18 +665,20 @@ emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widg
     }
     emp_window_t *window = emp_window_of_display(display);
     if (window == NULL) {
-        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for Escape.");
+        emp_log(EMP_LOG_ERROR, "Only the display of an open window has a widget for %s.", is_enter ? "Enter" : "Escape");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
-    clear_cancel_widget(&window->keyboard);
-    if (widget == NULL) {
-        return EMP_OK;
-    }
-    if (lv_obj_add_event_cb(widget, forget_cancel_widget, LV_EVENT_DELETE, &window->keyboard) == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
-    window->keyboard.cancel_widget = widget;
-    return EMP_OK;
+    return set_fallback(is_enter ? &window->keyboard.enter : &window->keyboard.cancel, widget);
+}
+
+emp_result_t emp_display_set_cancel_widget(lv_display_t *display, lv_obj_t *widget)
+{
+    return set_key_widget(display, widget, false);
+}
+
+emp_result_t emp_display_set_enter_widget(lv_display_t *display, lv_obj_t *widget)
+{
+    return set_key_widget(display, widget, true);
 }
 
 /* --- Start and stop --- */
@@ -682,7 +717,8 @@ emp_result_t emp_window_input_start(emp_window_t *window)
 
 void emp_window_input_stop(emp_window_t *window)
 {
-    clear_cancel_widget(&window->keyboard);
+    clear_fallback(&window->keyboard.cancel);
+    clear_fallback(&window->keyboard.enter);
     /* After a swipe, LVGL has an animation for the device, and lv_indev_delete does not delete it. For NULL, lv_anim_delete
      * deletes all animations. */
     if (window->pointer.device != NULL) {

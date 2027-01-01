@@ -10,7 +10,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <stdlib.h>
 
 enum { TRIES = 40, TRY_TIME = 50 /* milliseconds */ };
 
@@ -36,21 +35,14 @@ unsigned int emp_test_log_count(emp_log_level_t level)
 
 vulkan_spy_t *emp_test_load_vulkan_spy(void)
 {
-    const char *path = getenv("EMP_TEST_VULKAN_SPY");
-    emp_check(path != NULL, "CTest gives the path of the Vulkan library for tests");
-    SDL_SharedObject *library = path != NULL ? SDL_LoadObject(path) : NULL;
-    const vulkan_spy_fn_t get_spy =
-        library != NULL ? (vulkan_spy_fn_t)SDL_LoadFunction(library, "emp_test_vulkan_spy") : NULL;
-    emp_check(get_spy != NULL, "the Vulkan library for tests loads");
-    if (get_spy == NULL) {
+    spy = emp_test_open_vulkan_spy();
+    if (spy == NULL) {
         return NULL;
     }
-    spy = get_spy();
     *spy = (vulkan_spy_t){0};
     SDL_memset(log_counts, 0, sizeof(log_counts));
     /* emp_stop also removes the hints. */
-    emp_check(SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, path) && SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0"),
-              "SDL3 accepts the hints");
+    emp_check(SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0"), "SDL3 accepts the hint");
 #if defined(__linux__)
     emp_check(SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11"), "SDL3 accepts the hint for X11");
 #endif

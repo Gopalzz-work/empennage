@@ -4,6 +4,7 @@
 
 #include <emp_internal/log.h>
 #include <emp_internal/memory.h>
+#include <emp_internal/text.h>
 
 #include <freetype/ftlcdfil.h>
 #include <freetype/ftmm.h>
@@ -64,9 +65,12 @@ emp_result_t emp_font_faces_start(void)
      * can be built without the filters. It then returns an error, and its other method needs no filter. */
     (void)FT_Library_SetLcdFilter(library, FT_LCD_FILTER_DEFAULT);
 
+    if (emp_inter_font.size == 0U) {
+        return EMP_OK; /* The first font of the app replaces Inter. */
+    }
     const font_file_t inter = {
-        .family = "Inter",
-        .content = {.data = emp_inter_font, .size = emp_inter_font_size},
+        .family = INTER_FAMILY,
+        .content = emp_inter_font,
     };
     const emp_result_t result = emp_font_files_add(&inter);
     if (result != EMP_OK) {
@@ -165,7 +169,7 @@ static bool is_usable(FT_Face face)
 
 emp_result_t emp_font_files_add(const font_file_t *file)
 {
-    if (file_count == FONT_FILES_MAX) {
+    if (file_count == (emp_inter_font.size > 0U ? FONT_FILES_MAX : EMP_FONT_FILES_MAX)) {
         return EMP_ERROR_LIMIT_REACHED;
     }
     FT_Face face = NULL;
@@ -293,6 +297,26 @@ emp_result_t emp_font_face_get(size_t file, uint32_t weight, font_face_t **face)
     face_count++;
     *face = added;
     return EMP_OK;
+}
+
+font_face_t *emp_font_face_find_similar(size_t file, uint32_t weight)
+{
+    font_face_t *best = NULL;
+    uint32_t best_difference = UINT32_MAX;
+    for (size_t i = 0; i < face_count; i++) {
+        const uint32_t difference =
+            faces[i]->weight > weight ? faces[i]->weight - weight : weight - faces[i]->weight;
+        if (faces[i]->file == file && difference < best_difference) {
+            best_difference = difference;
+            best = faces[i];
+        }
+    }
+    return best;
+}
+
+size_t emp_text_face_count(void)
+{
+    return face_count;
 }
 
 bool emp_font_face_load(font_face_t *face, int32_t size, uint32_t glyph)

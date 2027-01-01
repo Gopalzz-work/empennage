@@ -8,9 +8,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { TEXT_MAX = 4096 };
+enum {
+    TEXT_MAX = 4096,
+    WAIT_STEP = 20 /* milliseconds */
+};
 
 static emp_mcp_answer_t answer;
+static char last_tool[64];
+static char last_arguments[TEXT_MAX];
 
 static void replace_quotes(char *text)
 {
@@ -21,15 +26,24 @@ static void replace_quotes(char *text)
 
 bool agent_call(const char *tool, const char *format, ...)
 {
-    char text[TEXT_MAX];
     va_list arguments;
     va_start(arguments, format);
-    (void)vsnprintf(text, sizeof(text), format, arguments);
+    (void)vsnprintf(last_arguments, sizeof(last_arguments), format, arguments);
     va_end(arguments);
-    replace_quotes(text);
+    (void)snprintf(last_tool, sizeof(last_tool), "%s", tool);
+    replace_quotes(last_arguments);
     emp_mcp_answer_release(&answer);
-    emp_mcp_run(tool, text, strlen(text), &answer);
+    emp_mcp_run(last_tool, last_arguments, strlen(last_arguments), &answer);
     return answer.error[0] == '\0';
+}
+
+bool agent_wait(uint32_t milliseconds)
+{
+    for (uint32_t time = 0; time < milliseconds && answer.is_waiting; time += WAIT_STEP) {
+        emp_check(emp_test_run(WAIT_STEP) == EMP_OK, "the app runs");
+        emp_mcp_run(last_tool, last_arguments, strlen(last_arguments), &answer);
+    }
+    return !answer.is_waiting && answer.error[0] == '\0';
 }
 
 const emp_mcp_answer_t *agent_answer(void)
@@ -63,6 +77,17 @@ bool agent_has(const char *text)
     return has_text;
 }
 
+const char *agent_text(void)
+{
+    static char text[32768];
+    emp_json_failure_t failure = {.result = EMP_OK};
+    emp_json_t json = emp_json_open(json_text(), strlen(json_text()), 0, &failure);
+    if (!emp_json_next(&json) || json.kind != EMP_JSON_STRING || !emp_json_copy_text(&json, json.start, text, sizeof(text))) {
+        text[0] = '\0';
+    }
+    return text;
+}
+
 static uint32_t number_at(const char *place)
 {
     return (uint32_t)strtoul(place, NULL, 10);
@@ -71,7 +96,7 @@ static uint32_t number_at(const char *place)
 uint32_t agent_find(const char *text)
 {
     static const char key[] = "{\"widget\":";
-    if (!agent_call("get_widget_tree", "{}") || !agent_has(text)) {
+    if (!agent_call("get_widget_tree", "{'all':true}") || !agent_has(text)) {
         return 0;
     }
     char expected[TEXT_MAX];

@@ -3,7 +3,9 @@
  * - The thread uses no widget and writes nothing to the log. It only reads and writes messages.
  * - The UI thread never waits for the thread, except in emp_mcp_stop and emp_stop. Both first cancel all waits of the thread.
  * - If the UI thread does not answer in time, the thread leaves its call. The UI thread then releases the call and does not
- *   start the tool, because the agent already got an error. */
+ *   start the tool, because the agent already got an error.
+ * - A tool that waits returns without an answer. A timer then runs it again. The thread waits for the answer, thus the server
+ *   starts no other call until then. */
 
 #include "mcp_private.h"
 #include "message_private.h"
@@ -16,15 +18,21 @@
 #include <empennage/mcp.h>
 #include <empennage/post.h>
 #include <empennage/version.h>
+#include <lvgl.h>
 
+#include <stdio.h>
 #include <string.h>
 
-enum { CLIENT_TIME = 2000 /* milliseconds. The program sends and receives at once. */ };
+enum {
+    CLIENT_TIME = 2000, /* milliseconds. The program sends and receives at once. */
+    LOOK_TIME = 20      /* milliseconds between two looks of a tool that waits */
+};
 
 typedef struct request {
     char tool[EMP_MCP_TOOL_NAME_SIZE];
     emp_mcp_item_t arguments;
     char *text; /* the message that contains the arguments */
+    uint64_t wait_end; /* A tool must not wait after this time. The time before the first run on the UI thread counts also. */
     emp_mcp_answer_t answer;
     bool is_done; /* The monitor protects this value and the next one. */
     bool is_left; /* The thread does not wait any more. The UI thread releases the request. */
@@ -36,6 +44,8 @@ typedef struct server {
     emp_thread_t *thread;   /* NULL: the server does not run. */
     emp_monitor_t *monitor; /* It exists until emp_stop, because a request that the thread left can use it. */
     bool stops;             /* The monitor protects this value. */
+    lv_timer_t *timer;      /* It has the request of a tool that waits. NULL: no tool waits. Only the UI thread uses it. */
+    bool allows_input;      /* Only the UI thread uses it. */
 } server_t;
 
 static server_t server;
@@ -49,23 +59,65 @@ static void release_request(request_t *request)
     emp_free(request);
 }
 
+/* The thread left the request of a tool that waits. */
+static void release_waiting_request(void)
+{
+    if (server.timer != NULL) {
+        release_request(lv_timer_get_user_data(server.timer));
+        lv_timer_delete(server.timer);
+        server.timer = NULL;
+    }
+}
+
+static void run_again(lv_timer_t *timer);
+
+/* Returns false if there is no memory. */
+static bool run_later(request_t *request)
+{
+    release_waiting_request(); /* The thread has only one call, thus it left an older one. */
+    server.timer = lv_timer_create(run_again, LOOK_TIME, request);
+    if (server.timer == NULL) {
+        return false;
+    }
+    lv_timer_set_repeat_count(server.timer, 1); /* LVGL deletes the timer after its function. */
+    return true;
+}
+
+static bool is_request_left(const request_t *request)
+{
+    emp_monitor_lock(server.monitor);
+    const bool is_left = request->is_left;
+    emp_monitor_unlock(server.monitor);
+    return is_left;
+}
+
 static void run_request(void *data)
 {
     request_t *request = data;
-    emp_monitor_lock(server.monitor);
-    bool is_left = request->is_left;
-    emp_monitor_unlock(server.monitor);
-    if (!is_left) {
+    if (!is_request_left(request)) {
+        request->answer.must_end = emp_time_now() >= request->wait_end;
         emp_mcp_run(request->tool, request->arguments.text, request->arguments.length, &request->answer);
     }
+    if (request->answer.is_waiting && !is_request_left(request)) {
+        if (run_later(request)) {
+            return;
+        }
+        (void)snprintf(request->answer.error, sizeof(request->answer.error), "The app has no memory for the wait.");
+    }
     emp_monitor_lock(server.monitor);
-    is_left = request->is_left;
+    const bool is_left = request->is_left;
     request->is_done = true;
     emp_monitor_signal(server.monitor);
     emp_monitor_unlock(server.monitor);
     if (is_left) { /* Otherwise the thread owns the request now. */
         release_request(request);
     }
+}
+
+static void run_again(lv_timer_t *timer)
+{
+    server.timer = NULL;
+    run_request(lv_timer_get_user_data(timer));
 }
 
 /* --- The thread --- */
@@ -124,6 +176,7 @@ static void answer_message(char *text, size_t length, emp_json_writer_t *json)
         return;
     }
     request->text = text;
+    request->wait_end = emp_time_now() + EMP_MCP_WAIT_TIME_MAX;
     if (!emp_mcp_is_object(text, length) ||
         !emp_mcp_find_text(text, length, "tool", request->tool, sizeof(request->tool)) ||
         !emp_mcp_find_item(text, length, "arguments", &request->arguments)) {
@@ -209,6 +262,7 @@ static void serve(void *data)
 
 static void stop_server(void)
 {
+    server.allows_input = false;
     if (server.thread == NULL) {
         return;
     }
@@ -220,6 +274,8 @@ static void stop_server(void)
     emp_thread_join(server.thread);
     server.thread = NULL;
     emp_local_server_close(&server.sockets);
+    release_waiting_request();
+    emp_mcp_log_stop();
 }
 
 /* emp_stop handled all messages, thus no request exists any more. */
@@ -267,14 +323,33 @@ static emp_result_t start_thread(void)
     return EMP_OK;
 }
 
-emp_result_t emp_mcp_start(const char *name)
+bool emp_mcp_allows_input(void)
+{
+    return server.allows_input;
+}
+
+static void log_start(void)
+{
+    const unsigned int process = (unsigned int)emp_process_number();
+    emp_log(EMP_LOG_INFO, "The MCP server runs. A coding agent of this user can see and change the app \"%s\" (process %u).",
+            server.name, process);
+    if (server.allows_input) {
+        /* The default log shows only warnings and errors. */
+        emp_log(EMP_LOG_WARNING,
+                "A coding agent of this user can click and type in the app \"%s\" (process %u). A click starts the real action.",
+                server.name, process);
+    }
+}
+
+emp_result_t emp_mcp_start_with(const emp_mcp_desc_t *desc)
 {
     const emp_result_t check = emp_check_ui_call();
     if (check != EMP_OK) {
         return check;
     }
+    const char *name = desc != NULL ? desc->name : NULL;
     if (!is_correct_name(name)) {
-        emp_log(EMP_LOG_ERROR, "emp_mcp_start needs a name with 1 to 63 bytes of UTF-8 text.");
+        emp_log(EMP_LOG_ERROR, "The MCP server needs a name with 1 to 63 bytes of UTF-8 text.");
         return EMP_ERROR_INVALID_ARGUMENT;
     }
     if (server.thread != NULL) {
@@ -286,15 +361,21 @@ emp_result_t emp_mcp_start(const char *name)
         return EMP_ERROR_NOT_STARTED;
     }
     (void)memcpy(server.name, name, strlen(name) + 1U);
-    const emp_result_t result = start_thread();
+    const emp_result_t result = emp_mcp_log_start() ? start_thread() : EMP_ERROR_OUT_OF_MEMORY;
     if (result == EMP_OK) {
-        emp_log(EMP_LOG_INFO, "The MCP server runs. A coding agent of this user can see and change the app \"%s\" (process %u).",
-                name, (unsigned int)emp_process_number());
+        server.allows_input = desc->allow_input;
+        log_start();
     } else {
         emp_log(EMP_LOG_ERROR, "The MCP server did not start: %s. It needs a folder for its socket with a short path.",
                 emp_result_text(result));
+        emp_mcp_log_stop();
     }
     return result;
+}
+
+emp_result_t emp_mcp_start(const char *name)
+{
+    return emp_mcp_start_with(&(emp_mcp_desc_t){.name = name});
 }
 
 emp_result_t emp_mcp_stop(void)

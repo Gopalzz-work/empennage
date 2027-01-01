@@ -4,6 +4,8 @@
  *   program  {"tool": "get_theme", "arguments": {}}
  *   app      {"result": {...}, "png": "<base64>"} or {"error": "A sentence."}
  *
+ * If "result" is a string, the agent gets its text. It gets each other value as JSON.
+ *
  * Each connection has one call. Thus an app that starts again needs no new connection of the coding agent. */
 
 #ifndef EMP_MCP_MESSAGE_PRIVATE_H
@@ -18,7 +20,8 @@ enum {
     EMP_MCP_TOOL_NAME_SIZE = 64,
     EMP_MCP_REQUEST_MAX = 256 * 1024,      /* bytes */
     EMP_MCP_ANSWER_MAX = 32 * 1024 * 1024, /* An image of 1,600 x 1,600 pixels in base64 needs 14 MB or less. */
-    EMP_MCP_ANSWER_TIME = 10000            /* milliseconds. The UI thread must complete a call in this time. */
+    EMP_MCP_ANSWER_TIME = 10000,           /* milliseconds. The UI thread must complete a call in this time. */
+    EMP_MCP_WAIT_TIME_MAX = 8000           /* milliseconds. A tool that waits ends before EMP_MCP_ANSWER_TIME. */
 };
 
 /* A value in a JSON text */

@@ -56,17 +56,34 @@ cmake -P tools/shaders/compile.cmake
 - A new shader needs no entry in a list. `box.vert` gives the file `box_vert.h` with the array `box_vert`.
 - A shader that only a test uses is in `src/<module>/tests/shaders`.
 
+## Change a public header or a build option
+
+`docs/api-guide.md` has lists of the public functions, fields and values, and of the build options for an app. After a change in a public header or an option, run this command and commit the page together with the change:
+
+```sh
+cmake -P tools/api-guide/update.cmake
+```
+
+- It needs only CMake. It changes only the lists, which are between the comments `<!-- list: ... -->` and `<!-- end -->`. Do not edit them.
+- The test `docs_api_guide` fails if a list is old. `-D CHECK=ON` before `-P` does the same check without a build.
+- A new header gets a list at the end of the page. Move the list to its subject, and write a short example for a new component.
+- The page must have 30,000 bytes or less, because a coding agent reads it at one time. The test `docs_facts` checks this.
+- After a merge conflict in a list, keep one of the two sides and run the command again.
+
 ## Build options
 
 | Option | Meaning |
 | --- | --- |
-| `EMP_BUILD_TESTS` | Build the testkit and the tests |
+| `EMP_BUILD_TESTS` | Build the testkit and the tests of Empennage |
 | `EMP_BUILD_EXAMPLES` | Build the examples |
 | `EMP_BUILD_BENCHMARKS` | Build the benchmark. See `docs/benchmark.md`. |
 | `EMP_BUILD_DEVTOOLS` | Build the devtools module |
 | `EMP_BUILD_MCP` | Build the MCP server for coding agents and its program `empennage_mcp`. It needs `EMP_BUILD_DEVTOOLS`. See `docs/mcp.md`. |
 | `EMP_WARNINGS_AS_ERRORS` | Stop at a warning in Empennage code |
-| `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off. `docs/testing.md` describes what the computer needs. |
+| `EMP_BUILD_TESTKIT` | Build only the testkit, for the tests of an app. The default is off, and `EMP_BUILD_TESTS` turns it on. See `docs/testing-apps.md`. |
+| `EMP_RENDERER_VULKAN`, `EMP_RENDERER_SOFTWARE` | Build the Vulkan renderer and the software renderer. The default of both is on, also in an app. See "Build with one renderer". |
+| `EMP_FONT` | The font in the library: `full` (the default), `latin` or `none`. See "Select the font". |
+| `EMP_TEST_VULKAN` | Also run the tests on the Vulkan renderer. The default is off, but a build without the software renderer always has it. `docs/testing.md` describes what the computer needs. |
 | `EMP_BUILD_FUZZERS` | Build the fuzz tests. It needs Clang and `EMP_SANITIZE`. The default is off. |
 | `EMP_SANITIZE` | Sanitizers for GCC and Clang on Linux, for example `address,undefined` |
 | `EMP_DEPS_DIR` | Folder with local copies of the dependencies |
@@ -75,9 +92,45 @@ The first six options are on in this repo and off when an app adds Empennage.
 
 The dependencies get the address sanitizer and the thread sanitizer, but not the undefined behavior sanitizer. In an address sanitizer build, mimalloc reports its blocks to the sanitizer. The leak check does not see mimalloc blocks.
 
+### Build with one renderer
+
+An app that uses only one renderer can leave out the other one. Set the option before you add Empennage:
+
+```cmake
+set(EMP_RENDERER_VULKAN OFF)
+```
+
+The size of the program of `examples/fetch_content` in a release build, in MB (1,000,000 bytes). The Linux program has no symbols.
+
+| Build | Windows, MSVC 19.52 | Linux, GCC 13.3 |
+| --- | --- | --- |
+| Both renderers | 2.69 | 3.37 |
+| Software renderer only | 2.57 | 3.23 |
+| Vulkan only | 2.48 | 2.94 |
+
+- With both options off, CMake stops with an error.
+- `EMP_RENDERER_AUTO` uses the renderer of the build. If the app selects the other one, `emp_start` returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the option. Thus `examples/fetch_content`, which selects the software renderer, does not start in a build with Vulkan only. `docs/renderers.md` describes what a build with Vulkan only loses.
+- Without the Vulkan renderer, CMake does not download the Vulkan headers.
+- Without the software renderer, Empennage sets `LV_USE_DRAW_SW` of LVGL to 0. If your app supplies its own LVGL, set this value in your `lv_conf.h`. If you do not set it, LVGL keeps its software renderer, and the program is larger.
+- The benchmark needs both renderers. A build with one renderer does not have it.
+
+`docs/testing.md` describes the tests of these builds.
+
+### Select the font
+
+`EMP_FONT` selects the font in the library. `docs/fonts.md` describes the three values and what an app without Inter must do. The size of the same program with the software renderer only, in MB:
+
+| `EMP_FONT` | Windows, MSVC 19.52 | Linux, GCC 13.3 |
+| --- | --- | --- |
+| `full` | 2.57 | 3.23 |
+| `latin` | 1.93 | 2.59 |
+| `none` | 1.69 | 2.35 |
+
+`none` needs `EMP_BUILD_TESTS=OFF`, and it has no benchmark.
+
 ## The size of a program
 
-CI builds `examples/fetch_content` and compares its size with `tools/size/limits.cmake`. To do the same on Windows:
+CI builds `examples/fetch_content` three times, with both renderers, with the software renderer only, and with the software renderer only and no font. It compares each size with `tools/size/limits.cmake`. To do the same on Windows:
 
 ```sh
 cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
@@ -85,6 +138,7 @@ cmake --build build/hello --config Release
 cmake -D NAME=windows-msvc -D PROGRAM=build/hello/Release/hello.exe -P tools/size/check.cmake
 ```
 
+- For the software renderer only, add `-D EMP_RENDERER_VULKAN=OFF` to the first command and use `NAME=windows-msvc-software`. To leave out the font too, also add `-D EMP_FONT=none` and use `NAME=windows-msvc-software-no-font`. The limit of this program on Windows is 1.8 MB, as the spec of version 1.1 says.
 - If the program is too large, find the cause first. With MSVC, add `-D CMAKE_EXE_LINKER_FLAGS_RELEASE=/MAP` to the first command. The file `hello.map` then names each function.
 - Increase a limit only for a feature that each app needs, and give the reason in the commit. Decrease it after a change that makes the program smaller.
 - ADR-0007 names the parts of the dependencies that Empennage removes.
@@ -122,13 +176,13 @@ set_target_properties(counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(counter PRIVATE empennage::empennage)
 ```
 
-The folders `examples/fetch_content` and `examples/subdirectory` are projects of their own and not a part of this build. To build the first one with your local copy, run this command in the root folder of the repo:
+The folders `examples/starter`, `examples/fetch_content`, `examples/subdirectory` and `examples/app_with_test` are projects of their own and not a part of this build. To build `examples/fetch_content` with your local copy, run this command in the root folder of the repo:
 
 ```sh
 cmake -S examples/fetch_content -B build/hello -D FETCHCONTENT_SOURCE_DIR_EMPENNAGE=.
 ```
 
-The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTS`.
+The libraries `empennage::devtools` and `empennage::testkit` are separate. An app gets them with `EMP_BUILD_DEVTOOLS` and `EMP_BUILD_TESTKIT`. `examples/app_with_test` is an app with a test.
 
 ### Integer or float coordinates
 
@@ -164,6 +218,7 @@ Without the build option `FT_CONFIG_OPTION_SUBPIXEL_RENDERING`, your FreeType ma
 Your LVGL must obey these rules:
 
 - It is version 9.6.1 or later.
+- Its `lv_conf.h` sets `LV_USE_DRAW_SW` to 0 only if the option `EMP_RENDERER_SOFTWARE` is off.
 - It is a static library.
 - Its `lv_conf.h` sets `LV_USE_STDLIB_MALLOC` to `LV_STDLIB_CUSTOM`. Empennage then supplies the memory functions. `config/lv_conf.h` is the configuration that Empennage uses.
 - Its `lv_conf.h` sets `LV_USE_SDL` and `LV_USE_DRAW_SDL` to 0, or does not set them. The build stops if one of them is on, because this code of LVGL needs SDL2.
@@ -228,11 +283,11 @@ For an `#error` in a source file of a module, use `DEFINITIONS` and `TEXT` and n
 
 Tests of the build are in `tests/`, examples are in `examples/`, and the benchmark is in `benchmarks/`. `tests/headers` compiles each public and internal header alone, as a part of each build.
 
-`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector.
+`examples/gallery` is an app that shows each component. Its program is `example_gallery`. With the devtools, F12 opens the inspector. With the MCP server, a coding agent can see it, change it, click and type in it.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window.
+`.github/workflows/ci.yml` runs on pushes to `main` and `ticket/**`, and on pull requests to `main`. It uses the presets above. One job checks the code rules on both systems. One job runs the tests with the label `vulkan` on the software Vulkan driver of Mesa, with the validation layers. It fails if there is no such test. Two jobs build and test Empennage with only one of the two renderers. One job compares the shaders with their C data. The job for the newest LVGL code can fail without a failure of the workflow. A job with a failed test uploads the images of the test. The Linux jobs run the tests with `xvfb-run`, because some tests open a window. One job runs these tests on Wayland with `.github/run-wayland.sh`. `docs/testing.md` describes what each job proves. The `Example` jobs build each example as an app does, on a computer without shader tools. They start the app and close its window. The jobs of `examples/app_with_test` and `examples/starter` also run the test of the app, and `ctest` must list only this test. The job of `examples/starter` first copies the folder out of the repo, and it uses the debug build, which has the MCP server.
 
 The first job, `Plan`, decides what must run. `.github/plan.sh` describes the rules:
 

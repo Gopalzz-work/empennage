@@ -10,11 +10,12 @@ Read `empennage/component.h` first: it has the rules that each app sees. `src/co
 | --- | --- |
 | `emp_component.c` | Checks the parent and the enums of the descriptor, sets `emp_last_error`, makes and deletes the widget and its data, adds callbacks, and prepares a widget that is a part of the component |
 | `emp_component_text.c` | Copies texts, shows the visible text, and adds labels for other texts |
-| `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app |
+| `emp_component_style.c` | Applies the focus ring, the styles of the component and the style of the app. It also shows the focus ring of a child at the edge of a part. |
 | `emp_component_focus.c` | Puts the widget into the focus group of its window or its dialog |
 | `emp_overlay.c`, `overlay_private.h` | A layer above the UI, for example for a dialog or an open list |
 | `emp_component_click.c` | Mouse, touch, Enter and Space |
 | `emp_accessibility.c` | Role and name |
+| `emp_internal/component_value.h` | The facts that only the MCP server needs |
 | `emp_toggle.c`, `toggle_private.h` | Only for a component with the values on and off, which has an indicator and a text: checkbox and switch. Enter has no effect. |
 | `emp_table.c`, `emp_table_rows.c`, `emp_table_text.c`, `table_private.h` | Only for the table. See "The table". |
 | `emp_select.c`, `emp_select_list.c`, `emp_select_search.c`, `select_private.h` | Only for the select. See "The select". |
@@ -181,6 +182,8 @@ Space is a character without a release (`empennage/key.h`). SDL3 repeats a key w
 | Arrow keys, Page Up, Page Down, Home, End | Use each repeat. | Slider, list of a select, table |
 | Backspace, Delete, characters | Use each repeat. | Text input |
 
+In a dialog, Enter also selects the default button if the widget with the focus does not use Enter. If your component does not use Enter, add its role to `uses_enter` in `emp_dialog.c`.
+
 `emp_component_on_click` also accepts Enter. If a component must not react to Enter, write its own function for `LV_EVENT_KEY` and `LV_EVENT_CLICKED`, or ignore the events of the keypad device as `emp_toggle.c` does.
 
 The place of a component in the widget tree selects its Tab order. A component in a dialog joins the Tab order of the dialog, and all others join the Tab order of the window, also while a dialog is open. A widget that is not a component, for example an LVGL button, joins it with `emp_focus_join` of `component.h`. If `lv_obj_set_parent` moves a widget to a different window or dialog, it stays in the old Tab order. This is not supported.
@@ -191,8 +194,9 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 
 1. `emp_overlay_create(owner)` makes the overlay in the window of the owner. It is not open yet. Apply a style with `.w = EMP_FULL, .h = EMP_FULL`, and add the content as children. A component in the overlay joins its Tab order.
 2. `emp_overlay_open` is the last step: the overlay gets the keyboard. Before this step, the app sees no change if there is an error.
-3. The callback `on_dismiss` runs for Escape and for a click beside the content. The overlay does not close itself: the callback closes it.
-4. To close the overlay, call `lv_obj_delete`. The focus returns to the widget that had it.
+3. If the overlay needs Enter also while a different widget or no widget has the focus, call `emp_overlay_take_enter` before `emp_overlay_open`. The overlay then gets `LV_EVENT_KEY`. The widget with the focus gets the key first, thus the overlay must find out if that widget uses Enter. `select_default` in `emp_dialog.c` shows how.
+4. The callback `on_dismiss` runs for Escape and for a click beside the content. The overlay does not close itself: the callback closes it.
+5. To close the overlay, call `lv_obj_delete`. The focus returns to the widget that had it.
 
 - **Order:** the newest overlay of a window is above all others, and only it gets input. The app can delete the overlays in each order.
 - **Owner:** LVGL deletes the overlay together with its owner. If your component keeps a pointer to the overlay, set it to NULL in an `LV_EVENT_DELETE` callback of the overlay.
@@ -200,10 +204,10 @@ A dialog and an open list use an **overlay** (`overlay_private.h`). It is a widg
 - **New callback in an event:** LVGL 9.6.1 reads released memory if a widget gets a new callback and is deleted in the same event of this widget. If your component adds a callback to a widget of the app, do it when no widget handles an event. `end_callbacks` in `emp_overlay.c` shows how.
 - **Tab:** LVGL sends no `LV_EVENT_KEY` for Tab. To close an overlay with Tab, put the overlay itself into its Tab order and close it in `LV_EVENT_FOCUSED`. `emp_select_list.c` shows how.
 - **Text:** a widget in the top layer does not inherit the text of the screen. Set `.font`, `.text_size`, `.weight` and `.text_color` in the style of the content.
-- **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a container without padding, a part of its ring is missing. `add_ring_space` in `emp_dialog.c` shows how to add the space.
+- **Focus ring:** LVGL cuts a child at the edge of its parent. If a component is at the edge of a part without padding, a part of its ring is missing. Call `emp_component_show_child_rings` for this part, as `emp_dialog.c` and `emp_box.c` do. In a gallery page or an app, use a box.
 - The inspector uses the system layer of LVGL, thus it is above all overlays. Do not use this layer.
 
-A component does not handle the start of the focus. In a new window or a new dialog, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
+A component does not handle the start of the focus. In a new window, or in a new dialog without a default button, no widget has the focus, and Enter and Space do nothing. A test must thus first give the focus to the component: with `emp_test_key(LV_KEY_NEXT, 0)`, with a click, or with `lv_group_focus_obj`. `docs/modules.md` describes all rules.
 
 ## 6. Write the set and get functions
 
@@ -218,6 +222,8 @@ emp_result_t emp_chip_set_text(lv_obj_t *chip, const char *text)
 - A get function returns 0 if `emp_component_data` returns NULL. If the value is an index, it returns `EMP_NO_INDEX`, because 0 is the first item.
 - An array in the descriptor has a limit in `limits.h`. `emp_component_check_limit` checks it before a loop uses the number.
 - A text of the app can be a part of the old text of the component, for example `emp_text_input_text(input) + 1`. Copy it before you release or change the old text. `emp_component_set_text` and `emp_accessibility_set` do this. `lv_label_set_text` does not.
+- If the component has a value, add it to `emp_mcp_value_of` and to `test_tree.c` of the module `mcp`. A coding agent then sees it in the widget tree. If the public header has no get function for a part of the value, add an internal one to `component_value.h`.
+- An input for a password must not show its content to a coding agent. `emp_mcp_value_of` must hide the content, because all tools of the MCP server get it there. With `"all": true`, the tree also has the text of each inner label, thus this label must not contain the password. Add a test for both to `test_tree.c`, and then change the warning in `docs/mcp.md`.
 
 ## 7. Write the tests
 

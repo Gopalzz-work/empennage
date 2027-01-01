@@ -12,7 +12,6 @@
 
 #include <SDL3/SDL.h>
 
-#include <stdlib.h>
 
 typedef struct messages {
     unsigned int errors;
@@ -161,13 +160,8 @@ int main(void)
     emp_check(SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, "a_library_that_does_not_exist"), "SDL3 accepts the hint");
     check_no_vulkan(NULL, "no GPU with Vulkan 1.3", "the system has no Vulkan library");
 
-    const char *path = getenv("EMP_TEST_VULKAN_SPY");
-    SDL_SharedObject *library = path != NULL ? SDL_LoadObject(path) : NULL;
-    const vulkan_spy_fn_t get_spy =
-        library != NULL ? (vulkan_spy_fn_t)SDL_LoadFunction(library, "emp_test_vulkan_spy") : NULL;
-    emp_check(get_spy != NULL && SDL_SetHint(SDL_HINT_VULKAN_LIBRARY, path), "the Vulkan library for tests loads");
-    if (get_spy != NULL) {
-        vulkan_spy_t *spy = get_spy();
+    vulkan_spy_t *spy = emp_test_open_vulkan_spy();
+    if (spy != NULL) {
         check_failed_functions(spy);
         check_devices(spy);
         check_device_types(spy);

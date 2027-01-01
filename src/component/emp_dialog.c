@@ -2,19 +2,22 @@
 
 #include "component_private.h"
 #include "overlay_private.h"
+#include "text_input_private.h"
 
 #include <empennage/dialog.h>
 #include <empennage/display.h>
 #include <empennage/key.h>
 #include <empennage/limits.h>
 
+#include <emp_internal/input.h>
 #include <emp_internal/log.h>
 
 #include <math.h>
 
 typedef struct dialog {
     emp_component_t component;
-    lv_obj_t *content; /* NULL: the app deleted it. */
+    lv_obj_t *content;        /* NULL: the app deleted it. */
+    lv_obj_t *default_button; /* NULL: the dialog has none, or the app deleted it. */
     bool (*on_select)(lv_obj_t *dialog, uint32_t index, void *user_data);
 } dialog_t;
 
@@ -121,6 +124,42 @@ static void dismiss(lv_obj_t *dialog, void *data)
     select_index(dialog, EMP_NO_INDEX);
 }
 
+/* --- Default button --- */
+
+/* Returns true if Enter has an effect on the widget with the focus. A widget without a role is a widget of LVGL or of the
+ * app, and the dialog does not know its keys. */
+static bool uses_enter(const lv_obj_t *dialog, const lv_obj_t *focused)
+{
+    if (focused == NULL || emp_overlay_find(focused) != dialog || lv_obj_get_parent(focused) == dialog) {
+        return false; /* No widget has the focus, or the panel has it to scroll. */
+    }
+    switch (emp_accessibility_role(focused)) {
+    case EMP_ROLE_CHECKBOX:
+    case EMP_ROLE_SWITCH:
+    case EMP_ROLE_SLIDER:
+    case EMP_ROLE_TABLE:
+        return false;
+    case EMP_ROLE_TEXT_INPUT:
+        return emp_text_input_uses_enter(focused);
+    default:
+        return true;
+    }
+}
+
+/* The user pressed Enter, and the widget with the focus got the key already. */
+static void select_default(lv_event_t *event)
+{
+    const dialog_t *dialog = lv_event_get_user_data(event);
+    const lv_obj_t *widget = lv_event_get_current_target_obj(event);
+    lv_obj_t *button = dialog->default_button;
+    if (lv_event_get_key(event) != LV_KEY_ENTER || button == NULL || lv_obj_has_state(button, LV_STATE_DISABLED) ||
+        lv_obj_is_hidden(button) ||
+        uses_enter(widget, lv_group_get_focused(emp_display_focus_group(lv_obj_get_display(widget))))) {
+        return;
+    }
+    (void)lv_obj_send_event(button, LV_EVENT_CLICKED, NULL); /* The last step: it can delete the dialog. */
+}
+
 /* --- Scroll --- */
 
 /* The user scrolls the panel with the keyboard while the panel has the focus. LVGL skips a disabled widget when it moves
@@ -185,30 +224,26 @@ static void show_content(lv_event_t *event)
     lv_obj_set_hidden(content, lv_obj_get_child_count(content) == 0U);
 }
 
-static void forget_content(lv_event_t *event)
+/* The user data is the pointer to the part in the data of the dialog. */
+static void forget_part(lv_event_t *event)
 {
-    dialog_t *dialog = lv_event_get_user_data(event);
-    dialog->content = NULL;
+    lv_obj_t **part = lv_event_get_user_data(event);
+    *part = NULL;
 }
 
 static void release(void *data)
 {
     const dialog_t *dialog = data;
+    /* LVGL deletes the parts after the data. The callback is always there. */
     if (dialog->content != NULL) {
-        /* LVGL deletes the content after the data. The callback is always there. */
-        (void)lv_obj_remove_event_cb(dialog->content, forget_content);
+        (void)lv_obj_remove_event_cb(dialog->content, forget_part);
+    }
+    if (dialog->default_button != NULL) {
+        (void)lv_obj_remove_event_cb(dialog->default_button, forget_part);
     }
 }
 
 /* --- Create --- */
-
-/* LVGL cuts the children at the edge of the part. A widget at the edge needs space for its focus ring: 2 logical pixels
- * and a distance of 2. */
-static void add_ring_space(lv_event_t *event)
-{
-    const lv_display_t *display = lv_obj_get_display(lv_event_get_current_target_obj(event));
-    lv_event_set_ext_draw_size(event, (int32_t)ceilf(4.0f * emp_display_scale(display)));
-}
 
 /* Makes a part of the panel. A click on it goes to the panel. */
 static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_t **part)
@@ -218,12 +253,8 @@ static emp_result_t add_part(lv_obj_t *parent, const emp_style_t *style, lv_obj_
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     emp_component_make_part(*part);
-    lv_obj_set_overflow_visible(*part, true);
-    if (lv_obj_add_event_cb(*part, add_ring_space, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL) == NULL) {
-        return EMP_ERROR_OUT_OF_MEMORY;
-    }
-    lv_obj_refresh_ext_draw_size(*part);
-    return emp_style_apply(*part, style);
+    const emp_result_t result = emp_component_show_child_rings(*part);
+    return result == EMP_OK ? emp_style_apply(*part, style) : result;
 }
 
 static emp_result_t add_label(lv_obj_t *parent, const char *text, const emp_style_t *style)
@@ -253,14 +284,25 @@ static emp_result_t add_content(lv_obj_t *panel, dialog_t *dialog)
     }
     lv_obj_set_hidden(content, true);
     if (lv_obj_add_event_cb(content, show_content, LV_EVENT_CHILD_CHANGED, NULL) == NULL ||
-        lv_obj_add_event_cb(content, forget_content, LV_EVENT_DELETE, dialog) == NULL) {
+        lv_obj_add_event_cb(content, forget_part, LV_EVENT_DELETE, &dialog->content) == NULL) {
         return EMP_ERROR_OUT_OF_MEMORY;
     }
     dialog->content = content;
     return EMP_OK;
 }
 
-static emp_result_t add_buttons(lv_obj_t *panel, const emp_dialog_desc_t *desc)
+static emp_result_t set_default(lv_obj_t *widget, dialog_t *dialog, lv_obj_t *button)
+{
+    if (lv_obj_add_event_cb(widget, select_default, LV_EVENT_KEY, dialog) == NULL ||
+        lv_obj_add_event_cb(button, forget_part, LV_EVENT_DELETE, &dialog->default_button) == NULL) {
+        return EMP_ERROR_OUT_OF_MEMORY;
+    }
+    dialog->default_button = button;
+    emp_overlay_take_enter(widget);
+    return EMP_OK;
+}
+
+static emp_result_t add_buttons(lv_obj_t *panel, dialog_t *dialog, const emp_dialog_desc_t *desc)
 {
     if (desc->button_count == 0U) {
         return EMP_OK;
@@ -268,13 +310,16 @@ static emp_result_t add_buttons(lv_obj_t *panel, const emp_dialog_desc_t *desc)
     lv_obj_t *row = NULL;
     emp_result_t result = add_part(panel, &buttons_style, &row);
     for (uint32_t i = 0; i < desc->button_count && result == EMP_OK; i++) {
-        const lv_obj_t *button = emp_button_create(row, &(emp_button_desc_t){
+        lv_obj_t *button = emp_button_create(row, &(emp_button_desc_t){
                                                             .text = desc->buttons[i].text,
                                                             .variant = desc->buttons[i].variant,
                                                             .on_click = click_button,
                                                             .user_data = (void *)(uintptr_t)i,
                                                         });
         result = button != NULL ? EMP_OK : emp_last_error();
+        if (result == EMP_OK && desc->buttons[i].is_default) {
+            result = set_default(lv_obj_get_parent(panel), dialog, button);
+        }
     }
     return result;
 }
@@ -298,6 +343,23 @@ static emp_result_t add_panel(lv_obj_t *widget, const emp_dialog_desc_t *desc, l
     return result == EMP_OK ? add_scroll_keys(*panel) : result;
 }
 
+static emp_result_t check_buttons(const emp_dialog_desc_t *desc)
+{
+    if (desc->button_count > 0U && desc->buttons == NULL) {
+        emp_log(EMP_LOG_ERROR, "The descriptor of a dialog has a button_count, but no buttons.");
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    uint32_t defaults = 0;
+    for (uint32_t i = 0; i < desc->button_count; i++) {
+        defaults += desc->buttons[i].is_default ? 1U : 0U;
+    }
+    if (defaults > 1U) {
+        emp_log(EMP_LOG_ERROR, "A dialog has %u buttons with is_default. Only one is possible.", (unsigned int)defaults);
+        return EMP_ERROR_INVALID_ARGUMENT;
+    }
+    return EMP_OK;
+}
+
 static emp_result_t check(const lv_obj_t *parent, const emp_dialog_desc_t *desc)
 {
     emp_result_t result = emp_component_check(&dialog_type, parent);
@@ -310,11 +372,7 @@ static emp_result_t check(const lv_obj_t *parent, const emp_dialog_desc_t *desc)
     if (result == EMP_OK) {
         result = emp_component_check_limit(&dialog_type, "button_count", desc->button_count, EMP_DIALOG_BUTTONS_MAX);
     }
-    if (result == EMP_OK && desc->button_count > 0U && desc->buttons == NULL) {
-        emp_log(EMP_LOG_ERROR, "The descriptor of a dialog has a button_count, but no buttons.");
-        result = EMP_ERROR_INVALID_ARGUMENT;
-    }
-    return result;
+    return result == EMP_OK ? check_buttons(desc) : result;
 }
 
 static emp_result_t set_up(lv_obj_t *widget, const emp_dialog_desc_t *desc)
@@ -336,7 +394,23 @@ static emp_result_t set_up(lv_obj_t *widget, const emp_dialog_desc_t *desc)
     if (result == EMP_OK) {
         result = add_content(panel, dialog);
     }
-    return result == EMP_OK ? add_buttons(panel, desc) : result;
+    return result == EMP_OK ? add_buttons(panel, dialog, desc) : result;
+}
+
+/* The dialog gets the keyboard, and then its default button gets the focus. */
+static emp_result_t open(lv_obj_t *widget, const emp_dialog_desc_t *desc)
+{
+    const dialog_t *dialog = emp_component_data(widget, &dialog_type);
+    lv_obj_t *button = desc->variant != EMP_DIALOG_DANGER ? dialog->default_button : NULL;
+    const lv_display_t *display = lv_obj_get_display(widget);
+    const lv_group_t *group = emp_overlay_focus_group(widget);
+    const emp_result_t result = emp_overlay_open(widget, desc->dismissible ? dismiss : NULL, NULL);
+    /* The widget behind the dialog lost the focus. A callback of the app for this can delete the dialog, and a different
+     * group is then active. */
+    if (result == EMP_OK && button != NULL && group != NULL && emp_display_focus_group(display) == group) {
+        lv_group_focus_obj(button);
+    }
+    return result;
 }
 
 lv_obj_t *emp_dialog_create(lv_obj_t *parent, const emp_dialog_desc_t *desc)
@@ -358,7 +432,7 @@ lv_obj_t *emp_dialog_create(lv_obj_t *parent, const emp_dialog_desc_t *desc)
     if (emp_component_finish(widget, &common, set_up(widget, &used)) == NULL) {
         return NULL;
     }
-    result = emp_overlay_open(widget, used.dismissible ? dismiss : NULL, NULL);
+    result = open(widget, &used);
     if (result != EMP_OK) {
         lv_obj_delete(widget);
         return emp_component_fail(result);

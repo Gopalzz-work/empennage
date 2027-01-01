@@ -349,6 +349,7 @@ static void close_window(emp_window_t *window)
 {
     SDL_DestroyWindow(window->system_window);
     window->system_window = NULL;
+    emp_wayland_delete_image(window); /* The window showed the image until now. */
 }
 
 static bool set_up_window(emp_window_t *window)
@@ -476,29 +477,40 @@ static emp_result_t get_position(const emp_window_t *window, int32_t *x, int32_t
     return SDL_GetWindowPosition(window->system_window, x, y) ? EMP_OK : system_error("read the position of a window");
 }
 
-void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row)
+/* On Windows and X11, SDL3 shares the image with the system. */
+static emp_show_result_t show_with_sdl(const emp_window_t *window, const emp_software_image_t *image, int32_t first_row,
+                                       int32_t last_row)
 {
     SDL_Surface *surface = SDL_GetWindowSurface(window->system_window);
-    bool shown = surface != NULL;
-    if (shown) {
-        /* The window can have a new size that the display does not have yet. */
-        const int columns = width < surface->w ? width : surface->w;
-        const int rows = (last_row < surface->h ? last_row + 1 : surface->h) - first_row;
-        if (rows <= 0) {
-            return;
-        }
-        const size_t row_size = (size_t)width * 4U;
-        const uint8_t *source = pixels + (size_t)first_row * row_size;
-        uint8_t *target = (uint8_t *)surface->pixels + (size_t)first_row * (size_t)surface->pitch;
-        const SDL_Rect area = {.x = 0, .y = first_row, .w = columns, .h = rows};
-        shown = SDL_ConvertPixels(columns, rows, SDL_PIXELFORMAT_XRGB8888, source, (int)row_size, surface->format,
-                                  target, surface->pitch) &&
-                SDL_UpdateWindowSurfaceRects(window->system_window, &area, 1);
+    if (surface == NULL) {
+        return EMP_SHOW_FAILED;
     }
-    if (!shown && !window->show_failed) { /* One message is sufficient, because each frame can fail. */
+    /* The window can have a new size that the display does not have yet. */
+    const int columns = image->width < surface->w ? image->width : surface->w;
+    const int rows = (last_row < surface->h ? last_row + 1 : surface->h) - first_row;
+    if (rows <= 0) {
+        return EMP_SHOW_DONE;
+    }
+    const size_t row_size = (size_t)image->width * 4U;
+    const uint8_t *source = image->pixels + (size_t)first_row * row_size;
+    uint8_t *target = (uint8_t *)surface->pixels + (size_t)first_row * (size_t)surface->pitch;
+    const SDL_Rect area = {.x = 0, .y = first_row, .w = columns, .h = rows};
+    const bool shown = SDL_ConvertPixels(columns, rows, SDL_PIXELFORMAT_XRGB8888, source, (int)row_size, surface->format,
+                                         target, surface->pitch) &&
+                       SDL_UpdateWindowSurfaceRects(window->system_window, &area, 1);
+    return shown ? EMP_SHOW_DONE : EMP_SHOW_FAILED;
+}
+
+bool emp_sdl_show_rows(emp_window_t *window, const emp_software_image_t *image, int32_t first_row, int32_t last_row)
+{
+    const emp_show_result_t result = is_wayland() && emp_wayland_start()
+                                         ? emp_wayland_show_rows(window, image, first_row, last_row)
+                                         : show_with_sdl(window, image, first_row, last_row);
+    if (result == EMP_SHOW_FAILED && !window->show_failed) { /* One message is sufficient, because each frame can fail. */
         (void)system_error("show the image of a window");
     }
-    window->show_failed = !shown;
+    window->show_failed = result == EMP_SHOW_FAILED;
+    return result != EMP_SHOW_WAITS;
 }
 
 /* --- Start and stop --- */
@@ -528,6 +540,7 @@ static void stop(void)
 {
     SDL_RemoveEventWatch(draw_live_size, NULL);
     lv_tick_set_cb(NULL);
+    emp_wayland_stop();
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     if (SDL_WasInit(0) == 0U) { /* The app can use SDL3 itself, for example for sound. */
         SDL_Quit();

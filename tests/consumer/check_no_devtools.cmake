@@ -12,7 +12,7 @@ function(check_text file regex is_expected)
 endfunction()
 
 check_text("${LIBRARY}" "emp_theme_set" TRUE)
-check_text("${LIBRARY}" "emp_theme_watch|emp_inspector|emp_mcp|emp_style_describe|emp_style_read_field|emp_png_encode|emp_style_names|emp_file_state|emp_file_read" FALSE)
+check_text("${LIBRARY}" "emp_theme_watch|emp_inspector|emp_mcp|emp_style_describe|emp_style_read_field|emp_png_encode|emp_style_names" FALSE)
 
 # The reader of theme files is a part of the library, but the linker adds it only to an app that calls it.
 check_text("${LIBRARY}" "The file ends too early" TRUE)

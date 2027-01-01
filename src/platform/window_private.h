@@ -3,6 +3,7 @@
 #ifndef EMP_WINDOW_PRIVATE_H
 #define EMP_WINDOW_PRIVATE_H
 
+#include <emp_internal/input.h>
 #include <emp_internal/utf8.h>
 #include <empennage/display.h>
 #include <empennage/window.h>
@@ -26,6 +27,12 @@ typedef struct emp_pointer {
     float wheel_rest_y;
 } emp_pointer_t;
 
+/* A widget that gets a key after the widget with the focus */
+typedef struct emp_fallback {
+    lv_obj_t *widget; /* NULL: none. */
+    uint32_t changes; /* counts the changes of widget */
+} emp_fallback_t;
+
 typedef struct emp_keyboard {
     lv_indev_t *device;
     lv_group_t *own_group;   /* The window makes it and deletes it. */
@@ -34,11 +41,12 @@ typedef struct emp_keyboard {
     bool pressed;
     bool enter_pressed;
     lv_obj_t *enter_widget; /* The widget that received the Enter key. NULL after LVGL deleted it. */
-    lv_obj_t *cancel_widget; /* receives LV_EVENT_CANCEL after Escape, or NULL */
-    uint32_t cancel_changes; /* counts the changes of cancel_widget */
+    emp_fallback_t cancel; /* receives LV_EVENT_CANCEL after Escape */
+    emp_fallback_t enter;  /* receives LV_EVENT_KEY after Enter */
 } emp_keyboard_t;
 
 struct SDL_Window;
+struct emp_wayland_image;
 
 /* The last size of a window that was not maximized, in logical pixels. A window of the system keeps it when the scale
  * changes. */
@@ -51,6 +59,7 @@ typedef struct emp_floating_size {
 struct emp_window {
     lv_display_t *display; /* NULL: this place is free. */
     struct SDL_Window *system_window; /* NULL in windowless mode */
+    struct emp_wayland_image *wayland_image; /* The shared memory of the last image. NULL: SDL3 shows the images. */
     int32_t windowless_x; /* the position in windowless mode, because no system keeps it */
     int32_t windowless_y;
     bool key_repeats;                 /* The last event of the system was a key that the user holds. Its text is next. */
@@ -121,9 +130,58 @@ extern const emp_window_system_t emp_windowless_system;
 /* The windows of the operating system, in emp_sdl_window.c */
 extern const emp_window_system_t emp_sdl_window_system;
 
-/* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. pixels is the start
- * of the full image in LV_COLOR_FORMAT_XRGB8888, without padding between the rows. The log contains an error. */
-void emp_sdl_show_rows(emp_window_t *window, const uint8_t *pixels, int32_t width, int32_t first_row, int32_t last_row);
+/* The full image of a display in LV_COLOR_FORMAT_XRGB8888, without padding between the rows */
+typedef struct emp_software_image {
+    const uint8_t *pixels;
+    int32_t width;
+    int32_t height;
+} emp_software_image_t;
+
+typedef enum emp_show_result {
+    EMP_SHOW_DONE,
+    EMP_SHOW_WAITS, /* The system still reads the older images. The window calls emp_software_show_again later. */
+    EMP_SHOW_FAILED /* SDL_GetError has the reason. */
+} emp_show_result_t;
+
+/* The rows of an image that wait for something. If there are none, first > last. */
+typedef struct emp_rows {
+    int32_t first;
+    int32_t last;
+} emp_rows_t;
+
+static inline void emp_rows_clear(emp_rows_t *rows)
+{
+    *rows = (emp_rows_t){.first = INT32_MAX, .last = -1};
+}
+
+/* Adds all rows from first to last, and the rows between them and the other ones. */
+static inline void emp_rows_add(emp_rows_t *rows, int32_t first, int32_t last)
+{
+    rows->first = first < rows->first ? first : rows->first;
+    rows->last = last > rows->last ? last : rows->last;
+}
+
+/* Shows a part of an image in a window of the operating system: all rows from first_row to last_row. Returns false if the
+ * rows must wait for emp_software_show_again. The log contains an error, and the rows then do not wait. */
+bool emp_sdl_show_rows(emp_window_t *window, const emp_software_image_t *image, int32_t first_row, int32_t last_row);
+
+/* Shows the rows that wait, in emp_software_driver.c. Without such rows it does nothing. */
+void emp_software_show_again(const emp_window_t *window);
+
+/* The images of a Wayland window in shared memory, in emp_wayland_image.c.
+ * The first emp_wayland_start after a start of SDL3 asks the compositor. It returns false if SDL3 must show the images. The
+ * log then has one warning. */
+bool emp_wayland_start(void);
+
+/* Call it before SDL3 stops. No image exists. */
+void emp_wayland_stop(void);
+
+/* As emp_sdl_show_rows. It allocates memory only for the first image and for a new size. */
+emp_show_result_t emp_wayland_show_rows(emp_window_t *window, const emp_software_image_t *source, int32_t first_row,
+                                        int32_t last_row);
+
+/* Deletes the shared memory of a window. Without an image it does nothing. */
+void emp_wayland_delete_image(emp_window_t *window);
 
 /* The monitor of a window, in emp_sdl_monitor.c.
  * emp_sdl_valid_scale returns the scale, or 1 if the system does not know it. */
@@ -169,9 +227,6 @@ bool emp_window_is_open(const emp_window_t *window);
 
 /* Returns true if a minimum of one window is open. */
 bool emp_windows_any_open(void);
-
-/* Returns the open window of a display, or NULL. */
-emp_window_t *emp_window_of_display(const lv_display_t *display);
 
 /* Changes a length in logical pixels to display pixels. The result is a minimum of 1. */
 int32_t emp_to_display_pixels(int32_t length, float scale);

@@ -11,7 +11,7 @@ static const emp_style_t samples_style = {
     .flow = EMP_ROW_WRAP, .gap_x = 4, .gap_y = 3, .w = EMP_FULL, .h = EMP_FIT,
 };
 
-/* A focus ring needs 4 logical pixels around its widget, and LVGL cuts it at the edge of the parent. */
+/* A focus ring needs 4 logical pixels around its widget. The space keeps it inside of the cell. */
 static const emp_style_t cell_style = {
     .name = "gallery cell",
     .flow = EMP_COLUMN, .gap = 2, .pad = 1, .w = EMP_FIT, .h = EMP_FIT,
@@ -51,15 +51,7 @@ static lv_obj_t *check_created(lv_obj_t *widget)
 
 lv_obj_t *gallery_add_box(lv_obj_t *parent, const emp_style_t *style)
 {
-    lv_obj_t *box = parent != NULL ? lv_obj_create(parent) : NULL;
-    if (box == NULL) {
-        (void)gallery_check(EMP_ERROR_OUT_OF_MEMORY); /* If the parent is NULL, there is an error already. */
-        return NULL;
-    }
-    lv_obj_remove_style_all(box);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_clickable(box, false);
-    return gallery_check(emp_style_apply(box, style)) ? box : NULL;
+    return check_created(emp_box_create(parent, &(emp_box_desc_t){.style = style}));
 }
 
 lv_obj_t *gallery_add_section(lv_obj_t *page, const char *title)

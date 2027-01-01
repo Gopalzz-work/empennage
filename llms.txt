@@ -1,0 +1,32 @@
+# Empennage
+
+> A C11 UI framework for desktop apps on LVGL and Vulkan, with styles like those of Tailwind CSS, themes and components.
+
+Read the pages in this order. The first page is sufficient for most apps. Read the other pages only when you need them.
+
+## Write an app
+
+For a new app, copy the folder `examples/starter` and follow its `AGENTS.md`.
+
+- [API guide](docs/api-guide.md): each public function, field and value, one example for each component, and the usual wrong guesses
+- [README](README.md): the full first program and the build file
+- [Tests of an app](docs/testing-apps.md): a test without a window, and golden images
+- [From LVGL to Empennage](docs/from-lvgl.md): only if the app has LVGL code or plain LVGL widgets
+
+## Details
+
+- [Components](docs/using-components.md): layout with a box, the keyboard, and the look of a component
+- [Styles](docs/styles.md): the order of the blocks, and the differences from Tailwind CSS
+- [Tailwind utilities](docs/tailwind.md): the style field for each utility
+- [Themes](docs/themes.md): the color tokens and your own theme
+- [Threads](docs/threads.md): send a result to the UI, and stop the app
+- [Errors and the log](docs/errors.md): each error code, and what an app can do
+- [Known limits](docs/platforms.md): what does not work yet, for each system
+
+## Optional
+
+- [Display scale](docs/display-scale.md): plain LVGL widgets on a monitor with small pixels
+- [Fonts](docs/fonts.md): add a font to the app
+- [Renderers](docs/renderers.md): Vulkan or software
+- [MCP server](docs/mcp.md): an agent sees the running app, and uses it if the app allows this
+- [Build](docs/build.md): the build options, and an app with its own LVGL or SDL3

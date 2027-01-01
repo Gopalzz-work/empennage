@@ -12,6 +12,9 @@
 /* Calls a tool. The arguments have the format of printf, with ' in place of ". Returns true if the tool succeeded. */
 bool agent_call(const char *tool, const char *format, ...) EMP_PRINTF_ARGUMENTS;
 
+/* If the last call waits, runs the app for this time or until the call has its answer. Returns true if the tool succeeded. */
+bool agent_wait(uint32_t milliseconds);
+
 /* The last answer. It is valid until the next call. */
 const emp_mcp_answer_t *agent_answer(void);
 
@@ -21,7 +24,11 @@ bool agent_has_error(const char *text);
 /* Returns true if the JSON of the last answer contains this text, with ' in place of ". Otherwise it prints the answer. */
 bool agent_has(const char *text);
 
-/* Returns the number of the widget in the tree that comes directly before this text, for example "'text':'Save'". Returns 0
+/* If the last answer is a JSON string, returns its text, for example the short widget tree. Otherwise it returns an empty text.
+ * It is valid until the next call of this function. */
+const char *agent_text(void);
+
+/* Returns the number of the widget in the full tree that comes directly before this text, for example "'text':'Save'". Returns 0
  * if there is none. */
 uint32_t agent_find(const char *text);
 

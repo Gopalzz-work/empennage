@@ -14,6 +14,7 @@ A program with Empennage contains the code of these projects. Your app must obey
 | [Montserrat](https://github.com/JulietaUla/Montserrat) | in LVGL `v9.6.1` | OFL-1.1 | As for Inter. [License text](https://github.com/lvgl/lvgl/blob/v9.6.1/scripts/generators/built_in_font/font_license/Montserrat/OFL.txt) |
 | [Font Awesome 5 Free](https://fontawesome.com) | in LVGL `v9.6.1` | OFL-1.1 | As for Inter. [License text](https://github.com/lvgl/lvgl/blob/v9.6.1/scripts/generators/built_in_font/font_license/FontAwesome5/LICENSE.txt) |
 
+- With the CMake option `EMP_FONT=none`, an app does not contain Inter, and its license text is not necessary.
 - The default font of LVGL, `lv_font_montserrat_14`, is in each app. LVGL made it from Montserrat and from the symbols of Font Awesome. Empennage uses it for the `LV_SYMBOL` characters.
 - FreeType has two licenses, and you select one. This table uses the FreeType License (FTL). The other one is GPL-2.0-or-later.
 - If your app supplies its own copy of a project, use the license of that copy.

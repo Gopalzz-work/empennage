@@ -2,6 +2,7 @@
  * mouse of the user, and the window does not take the keyboard focus. */
 
 #include "real_window.h"
+#include "window_image.h"
 
 #include <empennage/display.h>
 #include <empennage/empennage.h>
@@ -46,14 +47,9 @@ static void push_window_event(SDL_EventType type, int data)
 
 /* --- Drawing and size --- */
 
-static bool shows_color(int x, int y, uint32_t color)
+static bool shows_color(const app_t *app, int x, int y, uint32_t color)
 {
-    SDL_Surface *surface = SDL_GetWindowSurface(emp_test_system_window());
-    Uint8 red = 0;
-    Uint8 green = 0;
-    Uint8 blue = 0;
-    const bool valid = SDL_ReadSurfacePixel(surface, x, y, &red, &green, &blue, NULL);
-    return valid && ((uint32_t)red << 16U | (uint32_t)green << 8U | blue) == color;
+    return emp_test_window_shows(app->window, emp_test_system_window(), x, y, color);
 }
 
 static bool has_size(const lv_display_t *display, int width, int height)
@@ -75,16 +71,16 @@ static void check_drawing(const app_t *app)
     lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(box, lv_color_hex(0x00FF00), 0);
     emp_test_run_window(100);
-    emp_check(shows_color(39, 39, 0x00FF00) && shows_color(40, 40, 0x2040C0), "the window shows the widgets");
+    emp_check(shows_color(app, 39, 39, 0x00FF00) && shows_color(app, 40, 40, 0x2040C0), "the window shows the widgets");
 
     lv_obj_set_pos(box, 20, 20);
     emp_test_run_window(100);
-    emp_check(shows_color(19, 19, 0x2040C0) && shows_color(59, 59, 0x00FF00), "the window shows a change");
+    emp_check(shows_color(app, 19, 19, 0x2040C0) && shows_color(app, 59, 59, 0x00FF00), "the window shows a change");
 
-    emp_check(SDL_FillSurfaceRect(SDL_GetWindowSurface(emp_test_system_window()), NULL, 0), "the image is damaged");
+    emp_test_damage_window(app->window, emp_test_system_window());
     push_window_event(SDL_EVENT_WINDOW_EXPOSED, 0);
     emp_test_run_window(100);
-    emp_check(shows_color(59, 59, 0x00FF00) && shows_color(60, 60, 0x2040C0),
+    emp_check(shows_color(app, 59, 59, 0x00FF00) && shows_color(app, 60, 60, 0x2040C0),
               "the window draws all again if the system asks for it");
 }
 
@@ -93,6 +89,9 @@ static void check_size(const app_t *app)
     const lv_display_t *display = lv_obj_get_display(emp_window_screen(app->window));
     const float scale = emp_display_scale(display);
     emp_check(scale == SDL_GetWindowDisplayScale(emp_test_system_window()), "the display has the scale of the monitor");
+    const char *expected_scale = SDL_getenv("EMP_TEST_SCALE"); /* .github/run-wayland.sh sets it. */
+    emp_check(expected_scale == NULL || SDL_fabs((double)scale - SDL_atof(expected_scale)) < 0.01,
+              "the monitor has the scale that the caller of the test selected");
     emp_check(has_size(display, (int)SDL_roundf(320 * scale), (int)SDL_roundf(240 * scale)),
               "the window has the size of the description");
 
@@ -104,7 +103,7 @@ static void check_size(const app_t *app)
     }
     emp_check(has_size(display, width, height), "the display gets the new size");
     emp_test_run_window(100);
-    emp_check(shows_color(width - 1, height - 1, 0x2040C0), "the UI fills the new size");
+    emp_check(shows_color(app, width - 1, height - 1, 0x2040C0), "the UI fills the new size");
 }
 
 /* Waits for the system, but does not run the event loop of the app. On X11 and Wayland, the window gets its size later.
@@ -135,7 +134,7 @@ static void check_live_size(const app_t *app)
               "the user changes the size");
     push_window_event(SDL_EVENT_WINDOW_EXPOSED, 1);
     emp_check(has_size(display, width, height), "the display gets the size without the event loop");
-    emp_check(shows_color(width - 1, height - 1, 0x2040C0), "the UI fills the size without the event loop");
+    emp_check(shows_color(app, width - 1, height - 1, 0x2040C0), "the UI fills the size without the event loop");
 }
 
 /* --- Open and close --- */

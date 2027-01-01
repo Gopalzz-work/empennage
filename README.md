@@ -4,12 +4,16 @@ Empennage is a UI framework for desktop apps in C11. It adds these parts to [LVG
 
 - **Styles** with the names and the scales of Tailwind CSS, as C structs. The compiler finds a wrong field name.
 - **Themes** that an app can change while it runs, with a light and a dark theme.
-- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table.
+- **Components:** button, label, checkbox, switch, slider, select, tabs, text input, dialog and table, and a box for the layout.
 - **A Vulkan renderer**, and the software renderer of LVGL for a computer without a usable GPU.
 
 An app can use the functions of LVGL and Empennage together.
 
 ![A page of the gallery app with an open dialog](examples/gallery/tests/golden/software/dialog_open_light.png)
+
+## Start here
+
+Copy the folder [examples/starter](examples/starter) out of this repo. It is a small app with a form, a test and a golden image, and CMake downloads Empennage. The first lines of its `CMakeLists.txt` have the commands. For a coding agent, it has `AGENTS.md` with the rules and `.mcp.json` for the running app.
 
 ## A window with a styled button
 
@@ -54,7 +58,8 @@ static emp_result_t run_app(void)
 
 int main(void)
 {
-    emp_result_t result = emp_start(NULL);
+    /* The reason for the software renderer: this window uses 8 MB of memory, and with Vulkan, the default, 100 MB. */
+    emp_result_t result = emp_start(&(emp_config_t){.renderer = EMP_RENDERER_SOFTWARE});
     if (result == EMP_OK) {
         result = run_app();
         (void)emp_stop(); /* It can fail only before emp_start or on a different thread. */
@@ -66,6 +71,8 @@ int main(void)
     return EXIT_SUCCESS;
 }
 ```
+
+The example selects the software renderer, because it is a small app. The default is Vulkan. [A table](docs/renderers.md#which-renderer-for-which-app) helps you to choose.
 
 ## Add Empennage to an app
 
@@ -89,7 +96,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 
 **With a copy of the source code**, for example a git submodule: use `add_subdirectory`. CMake downloads the dependencies.
 
-[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are full projects. Copy one of them to start. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
+[examples/fetch_content](examples/fetch_content) and [examples/subdirectory](examples/subdirectory) are the smallest full projects for the two ways. [examples/app_with_test](examples/app_with_test) is an app with a test, and [docs/testing-apps.md](docs/testing-apps.md) describes it. [docs/build.md](docs/build.md) describes the build options, a build without a download, and an app with its own LVGL or SDL3.
 
 ## Platforms
 
@@ -99,7 +106,7 @@ target_link_libraries(hello PRIVATE empennage::empennage)
 | Ubuntu 24.04 with X11, x64 | GCC 13.3, Clang 18.1 | CI runs the tests with the software renderer. |
 | Ubuntu 26.04 with X11, x64 | GCC 15.2 | CI runs the Vulkan tests with the software Vulkan driver of Mesa. |
 | Ubuntu 24.04 with X11, ARM64 | GCC 13.3 | CI runs the tests with the software renderer. Nobody tested a real device, for example a Raspberry Pi. |
-| Linux with Wayland | | Not tested in CI |
+| Ubuntu 24.04 with Wayland, x64 | GCC 13.3 | CI runs the tests with a window and the gallery in the compositor labwc, with the software renderer. The Vulkan renderer is not tested there. |
 | Windows with MinGW-w64 | GCC, Clang | Not tested in CI |
 | macOS and others | | Not supported |
 
@@ -121,6 +128,8 @@ CMake downloads these versions, and CI tests only these:
 
 | Subject | Page |
 | --- | --- |
+| All functions, fields and values on one page | [docs/api-guide.md](docs/api-guide.md) |
+| For a developer who knows LVGL | [docs/from-lvgl.md](docs/from-lvgl.md) |
 | Styles, states, layout and transitions | [docs/styles.md](docs/styles.md) |
 | Each Tailwind utility and its style field | [docs/tailwind.md](docs/tailwind.md) |
 | Themes, and themes from a file | [docs/themes.md](docs/themes.md), [docs/theme-files.md](docs/theme-files.md) |
@@ -131,9 +140,11 @@ CMake downloads these versions, and CI tests only these:
 | Fonts | [docs/fonts.md](docs/fonts.md) |
 | Inspector | [docs/inspector.md](docs/inspector.md) |
 | MCP server for coding agents | [docs/mcp.md](docs/mcp.md) |
-| Tests of an app | [docs/testing.md](docs/testing.md) |
+| Tests of an app | [docs/testing-apps.md](docs/testing-apps.md) |
 | Versions and the public API | [docs/versioning.md](docs/versioning.md) |
 | Plan for the next versions | [docs/roadmap.md](docs/roadmap.md) |
+
+A coding agent starts with [llms.txt](llms.txt).
 
 To change Empennage itself, start with [docs/build.md](docs/build.md) and [docs/modules.md](docs/modules.md). [GLOSSARY.md](GLOSSARY.md) defines the terms.
 

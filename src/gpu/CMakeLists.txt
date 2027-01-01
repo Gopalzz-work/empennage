@@ -9,6 +9,7 @@ emp_add_module(gpu
     emp_gpu_memory_type.c
     emp_gpu_messages.c
     emp_gpu_pipeline.c
+    emp_gpu_pipeline_cache.c
     emp_gpu_queue.c
     emp_gpu_texture.c
     emp_gpu_upload.c

@@ -1,6 +1,8 @@
-# Tests
+# Tests of Empennage
 
-A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract. An app can use the testkit for its own tests.
+This page is for a developer of Empennage. [testing-apps.md](testing-apps.md) is for the developer of an app. Read it first: its rules for time, input, geometry and the keyboard also apply here.
+
+A test is a program with a windowless app. It creates widgets with the public API, sends input, runs frames with a fake clock, and checks the result. `empennage/testkit.h` has all functions, and its comments are the contract.
 
 ## Write a test
 
@@ -21,12 +23,7 @@ A test is a program with a windowless app. It creates widgets with the public AP
     return emp_check_exit_code();
 ```
 
-- **Time** moves only in `emp_test_run`. Each frame is 10 ms or less, and each frame draws the changes.
-- **Input** functions run the callbacks before they return. Positions are logical pixels, but the `lv_obj_get` functions return display pixels.
-- **Geometry:** LVGL calculates the layout when it draws a frame. Call `emp_test_run(0)` before you read the size or the position of a new widget.
 - **Allocations:** compare two values of `emp_test_allocation_count`. The software renderer of LVGL allocates memory for each widget that it draws. Thus the value also grows in a frame that only draws a change. An idle frame allocates nothing. For a frame that draws, use `emp_test_own_allocation_count`. It counts only the allocations of Empennage code, and a steady frame has none.
-- **Keyboard:** a widget receives keys only if it is in the focus group of its window and has the focus. In a new window, no widget has the focus: press Tab, click the widget, or call `lv_group_focus_obj`. A component adds itself to the group. For a plain LVGL widget, use `emp_focus_join`. To hold a key, use `emp_test_hold_text`.
-- **Shortcuts:** `emp_test_key` has the rules of a real window. Ctrl+C, Ctrl+X, Ctrl+V and Ctrl+A are commands. A window ignores each other character with Ctrl, for example Ctrl+S. The function then returns `EMP_ERROR_NOT_SUPPORTED`, and the log names the key. To type a character, use `emp_test_text`.
 
 `docs/build.md` describes the test list.
 
@@ -64,7 +61,27 @@ The validation layers are on in each test, and each of their messages is a faile
 ctest --preset linux-gcc-debug -R gpu_device_report -V
 ```
 
-A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`.
+A test that is only for one renderer can also set `config.renderer` in `emp_test_desc_t`. Add the word `NEEDS_SOFTWARE` to its `emp_add_test` entry if this is the software renderer. A test that calls `emp_start` without a Vulkan driver, or that has golden images only for the software renderer, needs this word too.
+
+### Tests of a build with one renderer
+
+```sh
+cmake --preset linux-gcc-debug -B build/software-only -D EMP_RENDERER_VULKAN=OFF
+cmake --preset linux-gcc-debug -B build/vulkan-only -D EMP_RENDERER_SOFTWARE=OFF
+```
+
+- **Software only:** the tests of the Vulkan code, and the tests that read counters of the GPU module, do not exist.
+- **Vulkan only:** the testkit selects the software renderer if nobody selects one, and `emp_test_start` then returns `EMP_ERROR_NOT_SUPPORTED`. Thus the test list sets `EMP_TEST_RENDERER=vulkan` for each test. The tests of an app with such a build need the same variable. `EMP_TEST_VULKAN` is on, and the computer needs what "Renderers" describes. CTest shows a test with `NEEDS_SOFTWARE` as disabled.
+- `start_config` tests the result of `emp_start` in each build. `no_renderer` proves that CMake stops if both options are off. `draw_canvas_without_software` exists only in a build with Vulkan only.
+
+### Tests of the font options
+
+One build tests all three values of `EMP_FONT`. The program of a test can contain its own font data, and the linker then does not use the data of the library.
+
+- `text_latin` compares each character of `InterLatin.ttf` with full Inter. `text_latin_kerning` and the other tests with this start use `InterLatin.ttf` and the golden images of full Inter.
+- `text_no_font` tests a library without a font: an app that adds its own font, and an app without one.
+- `wrong_font` proves that CMake stops at a wrong value.
+- A build with `EMP_FONT=latin` passes all tests. A build with `none` cannot have the tests, because their golden images show Inter.
 
 ### Tests of errors and a driver reset
 
@@ -74,6 +91,8 @@ A test that is only for one renderer can also set `config.renderer` in `emp_test
 | `draw_reset` | `emp_test_reset_gpu` changes no pixel and no value of an app with two windows. Many resets do not increase the memory that Empennage uses. The test does not see the memory of the driver. |
 | `draw_memory_growth` | The memory of LVGL and Empennage does not grow in 1500 frames of a steady UI, a UI that scrolls, and a UI that changes its states, with both renderers. |
 | `draw_full_memory` | The memory for the objects of a frame is full. The frame is then drawn again. |
+| `draw_first_use` | A frame makes each Vulkan pipeline that it needs for the first time, and no item is missing in this frame. An app without a blur does not make the pipelines of the blur, and a reset makes only the pipelines again that the UI needs. After an error, the frame is drawn again. |
+| `gpu_pipeline_cache` | The driver gets the data of the pipeline cache at the second start. A damaged file, a file of a different driver, and an error of the driver or of the file system have no effect except a new file or one warning. Without a path, Vulkan has no pipeline cache. |
 | `draw_changing_canvas` | A canvas that changes in each frame makes no new Vulkan buffer. |
 | `draw_failures` | A Vulkan function returns an error in a frame. The number of tries has a limit, and `emp_run` then returns the error. |
 | `draw_failed_restarts` | After a reset, each Vulkan function returns an error, one after the other. The next try repairs the renderer. |
@@ -101,6 +120,7 @@ A test preset runs 4 tests at the same time. A test that measures time or CPU ti
 | `devtools_theme_watch_idle` | An idle app with a theme watch obeys the limits of `platform_event_loop`. |
 | `mcp_idle` | An idle app with an MCP server obeys the same limits. |
 | `platform_pixel_order` | The app reads the pixel order from the font settings of the user, and an app can select a different one. Only the test process sees the settings of the test. |
+| `platform_wayland_image` | Wayland only. The process loads no OpenGL library. A steady frame allocates nothing, and each window has one block of shared memory. The test stops the compositor for a short time: the app continues, and the last image appears later. A window closes while LVGL draws it. |
 | `platform_x11_window` | Linux only. A second X11 program moves the mouse, presses keys, changes the size and the scale, and closes the window. It reads the image from the X server. |
 | `platform_vulkan_window_vulkan` | The window shows the Vulkan image, only the changed areas are copied, and an idle or minimized window submits no frame. The size changes in each present mode. |
 | `platform_vulkan_window_errors_vulkan` | The app continues if the swapchain is out of date or suboptimal, if a window is hidden, and if a submission fails. A GPU without a necessary function gives a clear error. |
@@ -117,17 +137,35 @@ What each system proves:
 
 | System | Proves | Does not prove |
 | --- | --- | --- |
-| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | Wayland, a window manager, monitors with different scales |
+| Linux CI jobs | All tests with the X11 driver of SDL3. `xvfb-run` supplies an X server without a monitor. The `vulkan` job runs the tests for Vulkan windows with the software driver of Mesa and the validation layers. | A window manager, monitors with different scales |
+| The CI job "Windows on Wayland" | The tests with a window and the first page of the gallery work with the Wayland driver of SDL3 and the software renderer. The compositor is labwc without a monitor. The tests run at a display scale of 1, 1.5 and 2. | The Vulkan renderer, other compositors, the clipboard, input from the compositor, a change of the scale while a window is open |
 | Windows CI jobs | All tests except `platform_x11_window` and the tests for Vulkan windows, with the Windows driver of SDL3 | Input from a real mouse, touch screen and keyboard, a drag of the edge with the mouse, a change of the scale or the monitor |
 | The job for an app with its own SDL3 | Start and stop without a window | A window |
 
-- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback`, `draw_failures` and `draw_failed_restarts` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
+- **Vulkan windows:** the tests with `vulkan` in their names need `EMP_TEST_VULKAN`. They load `vulkan_spy`, a Vulkan library for tests that gives all calls to the library of the system. It counts the submissions, the pipelines, the images and the copied pixels. It can also return errors that a computer in CI does not have, and act as a slow or hidden window, as an old Vulkan library or as a computer without a GPU. `vulkan_faults.c` returns an error from each other function. The tests `start_fallback`, `draw_failures`, `draw_failed_restarts`, `draw_first_use` and `gpu_pipeline_cache` use the library without a window. `emp_use_vulkan_spy` in the test list gives it to a test. The tests read the image of the window from the X server or from Windows, not from Vulkan.
 - **Other programs:** programs that record or draw over other windows, for example OBS Studio, add their own Vulkan code to each app. The validation layers also report the errors of this code. For this reason, the tests for Vulkan windows set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - Without an X11 or Wayland display, these tests are skipped. In CI they fail instead. To run them without a monitor, use `xvfb-run --auto-servernum ctest --preset <preset>`.
 - `platform_x11_window` needs an X server that moves the mouse for a different program. A Wayland desktop does not do this, and the test is then skipped.
 - `platform_real_clipboard` does not touch the clipboard of the user. On Windows it makes a new window station, which has its own clipboard. On X11 this is not possible, thus the test runs only in CI or with the environment variable `EMP_TEST_CLIPBOARD=1`. Set it only for an X server without a user, for example `xvfb-run`.
-- To test Wayland, use `cmake -E env SDL_VIDEO_DRIVER=wayland ctest --preset <preset> -R platform_real` on a Wayland desktop. CI does not do this.
-- The address sanitizer finds memory that libX11 and Mesa do not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
+- `platform_wayland_image` needs the process number of the compositor, thus it runs only with `.github/run-wayland.sh`. Without it, the test is skipped.
+- On Wayland, `SDL_GetWindowSurface` does not have the image of the software renderer. A test reads the image with `window_image.h`.
+- To test Wayland as CI does, install `labwc` and `wlr-randr`, then run this command. The number is the display scale. `ci.yml` has the list of the tests.
+
+  ```sh
+  bash .github/run-wayland.sh 1.5 ctest --preset linux-gcc-asan -R 'platform_real_window|platform_event_loop'
+  ```
+
+- These tests with a window are not in the Wayland job:
+
+  | Test | Reason |
+  | --- | --- |
+  | `platform_x11_window` | A second X11 program moves the mouse and presses keys. A Wayland compositor does not permit this. |
+  | `platform_real_clipboard` | The other program is an X11 program. |
+  | `platform_vulkan_...` | They read the image of the window from the X server. |
+  | `platform_drag` | It is only for Windows. |
+
+- A new test with a window that does not need X11 must be in the `TESTS` value of the Wayland job in `ci.yml`.
+- The address sanitizer finds memory that libX11 does not release. `src/platform/tests/system_leaks.supp` lists the SDL3 functions that call them, and the tests ignore only these leaks.
 - A test that opens a window has the word `WINDOW` in its `emp_add_test` entry. All other tests get the dummy video driver of SDL3, thus they can call `emp_start` without a monitor. The dummy driver looks for events each millisecond, thus an idle test cannot use it.
 
 ### Test with two monitors
@@ -150,7 +188,7 @@ The CI job `linux-clang-tsan` runs these tests with the thread sanitizer. To run
 ```sh
 cmake --preset linux-clang-tsan
 cmake --build --preset linux-clang-tsan
-ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle'
+ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wrong_thread|platform_event_loop|platform_file|platform_local_socket|core_ui_thread|theme_file_threads|devtools_theme_watch$|mcp_server|mcp_idle'
 ```
 
 | Test | What it proves |
@@ -159,8 +197,9 @@ ctest --preset linux-clang-tsan -R 'platform_messages|platform_stop|platform_wro
 | `core_ui_thread` | Each thread sees that it is not the UI thread. |
 | `platform_event_loop` | A message of a different thread wakes the event loop. See the table above. |
 | `devtools_theme_watch` | The watch of a theme file refuses a different thread. |
+| `platform_file` | A thread reads a file while the UI thread replaces it. Each read gives the full old content or the full new content. |
 | `platform_local_socket` | Two threads exchange lines of up to 3 MB. A cancel ends the wait of a different thread and each later wait. |
-| `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs. |
+| `mcp_server` | A client calls tools while the UI thread runs or is blocked, and while `emp_mcp_stop` or `emp_stop` runs, also if a click of the agent starts the stop. It does the same while the tool `wait_for` waits. |
 | `platform_messages_window` | The wake of the event loop. See the table above. |
 | `platform_stop_in_callback`, `platform_stop_window` | A callback calls `emp_stop`. The first test also sends a message from a different thread before the stop starts. |
 | `platform_wrong_thread` | A public function refuses a call from a different thread. In a debug build it is an assertion. Add a line to its table for each new public function that calls `emp_check_ui_call`. |
@@ -251,13 +290,4 @@ A build with tests compiles each block of C code in the README and in `docs/*.md
 | `<!-- code: with` and more lines before `-->` | The lines are C code that the block needs, but the reader does not see. |
 | `<!-- code: part of <file> -->` | The block is equal to a part of this file. This is also possible for other languages. |
 
-The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links.
-
-## Use the testkit in an app
-
-Link `empennage::testkit`. The testkit reads two more environment variables. CTest sets them for the tests of this repo:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `EMP_TEST_GOLDEN_DIR` | The folder that contains `<renderer>/<name>.png` | `golden` in the working folder |
-| `EMP_TEST_OUTPUT_DIR` | The folder for the images of a failed check | `test-images` in the working folder |
+The test `docs_facts` compares the tables with the headers: the fields of a style, the error codes, the versions of the dependencies and the links. The test `docs_api_guide` fails if a list in `docs/api-guide.md` is old. `docs/build.md` has the command that updates the lists.

@@ -10,21 +10,22 @@ This document describes the interfaces between the modules and the reasons for t
 | platform | core | `window.h`, `post.h`, `clipboard.h`, `key.h`, `renderer.h` | `platform.h`, `input.h`, `render_driver.h`, `vulkan_surface.h`, `png_file.h`, `file.h`, `utf8.h`, `local_socket.h`, `thread.h` |
 | gpu | core, platform | none | `gpu.h`, `gpu_heap.h`, `gpu_memory.h` |
 | text | core | `font.h` | `text.h` |
-| draw | core, platform, gpu, text | none | `vulkan_driver.h`, `widget_use.h` |
+| draw | core, platform, text, and gpu for the Vulkan renderer | none | `vulkan_driver.h`, `widget_use.h` |
 | style | core, text | `style.h`, `tokens.h`, `palette.h`, `motion.h` | `style.h` |
 | theme | core, style | `theme.h`, `theme_file.h` | `theme.h` |
-| component | core, platform, style | `component.h` and one header for each component | none |
+| component | core, platform, style | `component.h` and one header for each component | `component_value.h` |
 | start | all modules above | `empennage.h` | none |
 | devtools | core, platform, style, theme | `devtools.h` | `inspector.h` |
 | mcp | core, platform, style, theme, component, devtools | `mcp.h` | `mcp_call.h` |
-| testkit | core, platform | `testkit.h` | none |
+| testkit | core, platform, component | `testkit.h` | none |
 
-Four points are different from the table in the spec:
+Five points are different from the table in the spec:
 
 - **start** is a new folder. It contains only `emp_start`, `emp_stop` and `empennage.h`.
 - **style uses text**, because a style selects a font by family, weight and size.
 - **component uses platform**, because the text input needs the clipboard and the Shift key, and a component must add its widget to the focus group of its window. It includes `clipboard.h`, `key.h`, `input.h` and `utf8.h`.
 - **devtools uses platform** for the key codes, the files and the input.
+- **testkit uses component** for the roles and the names of the widgets.
 
 ## Start and stop
 
@@ -32,8 +33,8 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 1. core: LVGL. The calling thread becomes the UI thread.
 2. platform: SDL3 and the clock.
-3. text: FreeType and the Inter font.
-4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module.
+3. text: FreeType and the Inter font. With the CMake option `EMP_FONT=none`, `emp_no_font.c` replaces the font, and the app adds one after `emp_start`.
+4. renderer: the Vulkan driver, or the software driver. The table entry applies the rule of `emp_config_t`, which `docs/renderers.md` describes. With `EMP_RENDERER_AUTO`, it also gives the function `replace_vulkan` to the platform module with `emp_platform_set_renderer_fallback`. `emp_window_open` calls it if Vulkan cannot show images in the first window. The platform module cannot start a renderer itself, because it does not know the draw module. A build can leave out one of the two drivers, and its pointer in `emp_start.c` is then `NULL`.
 5. style: the shared style cache.
 6. theme: gives the values of `emp_theme_light` to the style module.
 
@@ -46,7 +47,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 ## How the modules work together
 
-**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_log_watch` sends each message also to the testkit. A message of the Vulkan validation layers starts with `EMP_VALIDATION_PREFIX`, and a message about a draw task that Vulkan cannot draw starts with `EMP_UNSUPPORTED_PREFIX`. The testkit makes both a failed check. `emp_assert` is only for invariants of Empennage.
+**Errors.** A public function that uses the UI calls `emp_check_ui_call` first. A create function of a component returns an LVGL object, thus it reports its error through `emp_error_set`, and the app reads `emp_last_error`. An error of the app gives an error code and a log message. `emp_log_watch` sends each message also to the testkit and, while the MCP server runs, to `emp_mcp_log.c`, which keeps the last messages for the tool `get_log`. A message must not contain a text that the user typed, because a coding agent can read it. A message of the Vulkan validation layers starts with `EMP_VALIDATION_PREFIX`, and a message about a draw task that Vulkan cannot draw starts with `EMP_UNSUPPORTED_PREFIX`. The testkit makes both a failed check. `emp_assert` is only for invariants of Empennage.
 
 **Renderers.** `render_driver.h` is the interface that a renderer supplies. It has two implementations: `emp_software_driver` and `emp_vulkan_driver`. The platform connects each new display to the selected driver. The testkit gets the driver from `emp_platform_renderer` and reads the frames through the same interface. Thus a test does not know its renderer.
 
@@ -56,9 +57,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 **Drag of a window.** While the user moves a window or its edge on Windows, Windows runs its own event loop, and SDL3 does not return to `emp_platform_step`. SDL3 then sends `SDL_EVENT_WINDOW_EXPOSED` with `data1 == 1` from a timer, each 10 ms or more. The event watch `draw_live_size` handles the messages and the timers and draws the windows. It runs inside the window function of SDL3, thus it must not close a window or stop SDL3. It calls `emp_windows_leave_callbacks`, which leaves this work for the end of the step. If a callback closes a window, stops the app or calls `emp_quit`, `emp_sdl_end_drag` sends `WM_CANCELMODE`. The loop of Windows then ends, and the step continues.
 
-**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTS` or `EMP_BUILD_MCP` is on.
+**PNG files.** The testkit reads and writes golden images through `png_file.h` of the platform module, because only the platform module calls SDL3. The code is in the library only if `EMP_BUILD_TESTKIT` or `EMP_BUILD_MCP` is on.
 
-**Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` is on.
+**Theme files.** `docs/theme-files.md` describes the format, the limits and the watch. `emp_theme_parse` of the theme module reads a text and uses no system function. The watch in the devtools module looks at the file through `file.h` of the platform module, whose code is in the library only if `EMP_BUILD_DEVTOOLS` or `EMP_RENDERER_VULKAN` is on.
 
 **Inspector.** `docs/inspector.md` describes what a developer sees.
 
@@ -73,8 +74,13 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - **Thread:** a thread in `emp_mcp_server.c` waits for the program and gives each call to the UI thread with `emp_post`. After 10 seconds it leaves the call, and the UI thread then releases it.
 - **Stop:** `emp_stop` does not know this library, thus `emp_platform_on_stop` keeps a function that ends the thread. It runs after the last message, because no call exists then, and before the windows close. A socket pair cancels the wait of the thread. A signal or a closed socket does not do this on both systems.
 - **A call:** `emp_mcp_run` checks the arguments against the table in `emp_mcp_tools.c` and runs the tool on the UI thread. A call must not run in an event of a widget, because a tool can delete widgets.
+- **A tool that waits:** a tool must not block the UI thread. It sets `is_waiting` of its answer and returns. A timer in `emp_mcp_server.c` then calls `emp_mcp_run` again with the same arguments every 20 ms, until the tool has an answer. The tool keeps no widget, no text and no other state between two calls, thus the app can delete each widget. `must_end` is true 8 seconds after the thread received the call, thus the answer comes before the thread leaves the call. `emp_mcp_stop` and `emp_stop` release the call.
 - **Numbers:** `emp_mcp_widgets.c` gives each widget a number and adds a callback for its deletion. A new widget can have the address of a deleted one, thus the address is not sufficient.
 - **Values:** `describe_widget` returns the text of the inspector panel. Thus the developer and the agent see the same values.
+- **Short tree:** the result of `get_widget_tree` is one JSON string with one line for each widget. `empennage_mcp` gives the agent the text of the string. A name is in JSON form, thus a line end in it does not start a new line.
+- **Search:** `emp_mcp_find_widget` in `emp_mcp_search.c` returns the next widget with a role and a name, in all windows or in one widget. Each tool that looks for a widget must use it. `emp_mcp_read_search` reads the arguments `role` and `name`. A label of LVGL has the role `label`, and its text is its name. It is an inner part, and the search ignores it, if it repeats the name of the component around it, or if it is in a component other than tabs or a dialog.
+- **Values of components:** `emp_mcp_value_of` in `emp_mcp_value.c` returns the value of a widget, and `emp_mcp_write_value` writes it. Each tool must use them. The value depends on the component and not on `emp_accessibility_role`, because an app can give a role to its own widgets. `component_value.h` of the component module has the facts that no public header has, for example the number of rows of a table.
+- **Input:** `emp_mcp_input.c` sends events with `emp_window_input`, as SDL3 and the testkit do. ADR-0012 has the rules. `emp_mcp_run` refuses each tool of the table `input_tools` if the app does not allow input, thus a new input tool belongs in this table. The platform module tells which window a display has, which widget gets a click at a position, and if the user holds a button now. `emp_component_overlay` tells which dialog or list is in front.
 - **Preview:** each widget has one preview style or none. `emp_style_remove` compares only the values of a style, thus it would also remove an equal style of the app. The preview uses `emp_style_remove_named`, which also compares the name.
 - **Deleted widgets:** a callback of the app can delete a widget when its style or its layout changes. After each such call, a tool gets the widget again from its number.
 - **Parents:** a component reads its own widgets at their places. Thus `create_widget` refuses a parent inside a component, except a button, the panel of a tab and the content of a dialog.
@@ -93,7 +99,7 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 
 | Case | Result |
 | --- | --- |
-| New window or new dialog | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
+| New window, or new dialog without a default button | No widget has the focus. The first Tab goes to the first widget, and the first Shift+Tab to the last one. |
 | A click, or `lv_group_focus_obj` | The widget has the focus, and Tab continues from there. |
 | The widget with the focus is deleted or hidden, or a parent is hidden, or a different screen is active | No widget has the focus, and no widget gets a key. Tab continues from the old place. |
 | The widget with the focus is disabled | It keeps the focus and gets no key. Tab continues from there. |
@@ -105,9 +111,9 @@ Core cannot start the other modules, because it does not know them. Thus `src/st
 - If the app removes the focused widget from its group with `lv_group_remove_obj`, LVGL gives the focus to the previous widget.
 - `emp_focus_group_delete` can run in a callback for the focus. LVGL still reads the group after such a callback, thus the platform module releases the group after the current event.
 
-**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. `docs/components.md` describes the steps for a component.
+**Overlays.** `emp_overlay.c` in the component module puts a dialog or an open list into the top layer of LVGL for one window. It has the list of all overlays, because LVGL can delete them in each order. Each overlay has its own focus group, and `emp_display_set_focus_group` gives it the keyboard. LVGL sends Escape only to the widget with the focus. Thus the platform sends `LV_EVENT_CANCEL` after Escape to the widget of `emp_display_set_cancel_widget`, also if no widget has the focus. For a dialog with a default button, `emp_display_set_enter_widget` does the same for Enter: the dialog gets `LV_EVENT_KEY` after the widget with the focus. `uses_enter` in `emp_dialog.c` then finds out if that widget uses Enter itself. `docs/components.md` describes the steps for a component.
 
-**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
+**Fonts.** `docs/fonts.md` describes the fonts, the cache of glyph images and all limits. LVGL keeps pointers to fonts, thus the text module cannot remove one, and each display scale adds new sizes. If 1024 different fonts or 256 faces exist, `emp_text_font` writes a warning and returns the most similar font. Thus an app that moves between monitors never loses its text. A new font opens only the face of its family and the face of Inter, which has the replacement character. `open_slot` in `emp_text.c` opens the face of a fallback font at the first character that needs it. When an app adds a font file later, the text module changes the existing fonts and calls `lv_obj_report_style_change`. The pointers and the glyph numbers stay valid.
 
 **Driver reset.** `docs/renderers.md` describes the behavior for the user.
 
@@ -183,6 +189,8 @@ After a state change, LVGL refreshes only the draw size of a widget that has a s
 
 **Memory types.** `gpu_memory.h` has one rule for each kind of memory: images, buffers that the CPU writes, and buffers that the CPU reads. A GPU that shares its memory with the CPU uses the same rules. It also uses a staging buffer for a texture. A direct write of the CPU into the image is a second code path. Add it only if a measurement shows that the copy is too slow.
 
+**Pipeline cache.** `emp_gpu_pipeline_cache.c` reads the file of `pipeline_cache_file` when the device starts, and writes it when the device stops. Most pipelines do not exist earlier, and a write while the app runs would delay a frame. The file has a header with the driver and a hash of the data, because a driver can crash with damaged data. If you change the header, change the last character of its name. `emp_file_replace` of the platform module writes a second file and renames it. A lost device writes no file, because its pipelines can be the reason of the loss. An error of the cache never stops a start or a frame, thus this file does not use `emp_gpu_check`.
+
 **Order of the work.** The GPU does the work in the order of the calls. `emp_gpu_upload.c` records the work for textures into the active frame. Without an active frame, it uses its own commands, and the GPU gets them before the next frame. For this reason only one frame is active at a time.
 
 **Textures.** Between two functions, a texture with content is always ready for a fragment shader. A pass cannot change the state of a texture, thus `emp_gpu_bind` needs this. Each texture has its own descriptor set from the time of its creation, and a steady frame allocates none. A destroyed texture stays in a list until the GPU completed the last submission that can use it. `emp_gpu_frame_begin`, `emp_gpu_texture_create` and `emp_gpu_texture_destroy` look at this list. An app without a new frame thus keeps this memory until its next frame.
@@ -212,12 +220,13 @@ The first comment of each file describes its purpose. A change to a declaration 
 | Themes | `theme/emp_theme.c`, `emp_theme_values.c`, `emp_theme_light.c`, `emp_theme_dark.c`, and `emp_style_set_tokens` in `style/emp_style_tokens.c` |
 | Transitions | `style/emp_motion.c`, `emp_transition.c`, and `platform/emp_motion_setting.c` |
 | Components | `component/emp_<component>*.c` and one header for each component. `emp_component*.c` and `emp_accessibility.c` are the shared parts of all components, `emp_toggle.c` is the shared part of the checkbox and the switch, and `emp_overlay.c` is that of the dialog and the select. `docs/components.md` shows how to add a component. |
-| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c` |
+| First window | `platform`: `emp_sdl_window.c`, `emp_platform.c`, `emp_software_driver.c`, and `emp_wayland_image.c` for Wayland |
 | More windows | `platform/emp_clipboard.c`, `emp_sdl_clipboard.c`, `emp_sdl_monitor.c`, `emp_window.c`, `emp_input.c` |
 | Messages | `platform/emp_post.c`, `post_private.h` |
 | Keyboard focus | `platform/emp_focus.c`, `focus_private.h`, `emp_input.c` |
 | Stop in a callback | `platform/emp_sdl_drag.c`, `emp_window.c`, `emp_platform.c`, `start/emp_start.c` |
 | First Vulkan image | `gpu`, `draw/emp_vulkan_driver.c`, `emp_vulkan_load` in `platform/emp_vulkan_surface.c` |
+| Pipeline cache | `gpu/emp_gpu_pipeline_cache.c`, `platform/emp_file.c` |
 | GPU memory | `gpu/emp_gpu_heap.c`, `emp_gpu_memory.c`, `emp_gpu_memory_type.c`, `emp_gpu_image.c`, `emp_gpu_texture.c`, `emp_gpu_upload.c`, and the texture in `emp_gpu_pass_begin`, `emp_gpu_bind` and `emp_gpu_copy` |
 | Boxes | `draw/emp_draw_unit.c`, `emp_draw_batch.c`, `emp_draw_box.c`, `draw/shaders` |
 | Images, lines and layers | `draw/emp_draw_image*.c`, `emp_draw_line.c`, `emp_draw_layer.c`, `emp_draw_blur.c`, `emp_draw_texture_pool.c` |
@@ -241,13 +250,15 @@ The first comment of each file describes its purpose. A change to a declaration 
 - **Text input:** its base is a plain widget and not `lv_textarea`. `emp_text_input_content.c` has the text, the cursor and the selection, and it knows no widget. `emp_text_input_view.c` draws them in one child. A callback of the app holds the block of its text, thus the text stays valid if the callback changes the content or deletes the text input. A timer and not an animation makes the cursor blink, thus an idle window draws two frames in one second while a text input has the focus.
 - **First letters:** a select finds an item by the first letters that the user types. `emp_select_search.c` decodes the UTF-8 bytes of the key with `emp_internal/utf8.h`. It has its own table for upper and lower case, only for Latin letters.
 - **Window system:** `platform/window_private.h` has `emp_window_system_t`, the part of a window that depends on the system. It has two implementations: `emp_windowless.c` and `emp_sdl_window.c`. `emp_platform_start` selects one. `emp_window.c` and `emp_input.c` work for both.
+- **Images on Wayland:** `emp_wayland_image.c` shows the image of the software renderer through shared memory (ADR-0014). `emp_sdl_show_rows` returns false while the compositor reads all buffers. `emp_software_driver.c` then keeps the rows, and the compositor starts `emp_software_show_again` when it releases a buffer. This runs while SDL3 handles its events, thus it must not call a callback of the app.
 - **Display scale:** `emp_sdl_monitor.c` follows the monitor of a window. When the scale changes, the display gets `EMP_INPUT_SCALE` first and the new size after it. Thus the app gets `LV_EVENT_RESOLUTION_CHANGED` two times. On Windows, the scale comes from `GetDpiForWindow`, because SDL3 reports a new scale later than Windows changes the size.
 - **Touch:** the first finger is the pointer, and the other fingers have no effect. SDL3 sends additional mouse events for a finger and additional touch events for a pen. `emp_sdl_window.c` ignores them.
 - **Clipboard:** a paste gets only valid UTF-8 text with line feeds. It can contain more than one line and tabs. The text input makes a space from each of them.
 - **Closed windows:** a window closes at the end of the current callback. Until then, its place is not free, and `emp_window_open` can return `EMP_ERROR_LIMIT_REACHED`.
 - **Vulkan window:** `emp_start` with the Vulkan renderer returns `EMP_ERROR_NO_VULKAN` if the window system cannot show Vulkan images, for example with the dummy video driver of SDL3. If only one window cannot show them, `emp_window_open` returns `EMP_ERROR_NOT_SUPPORTED`. With `EMP_RENDERER_AUTO`, both cases give the software renderer.
 - **Frame rate:** the refresh timer of LVGL draws a window. Its period comes from the frequency of the monitor: 16 ms for 60 Hz, and 4 ms to 33 ms for all others. LVGL has one timer for all animations, and it uses the shortest period of the open windows. The transitions read the same period with `emp_system_frame_period`. An animation that never ends, for example the cursor of a text area, thus wakes the app for each frame. The testkit keeps the 33 ms of LVGL for animations.
-- **Objects of the GPU:** each object that a new file in `draw` makes must have a stop function that also works after a failed start, because each step of a restart can fail. Add it to `start_objects` and `stop_objects` in `emp_vulkan_driver.c`. Keep no Vulkan handle and no `emp_gpu_texture_t` pointer in a widget or in a different module. `draw_reset` compares the images before and after a reset, and `draw_failed_restarts` returns an error from each Vulkan function: add a new function to `src/platform/tests/vulkan_faults.c` and to the list in the test.
+- **Objects of the GPU:** each object that a new file in `draw` makes must have a stop function that also works after a failed start, because each step of a restart can fail. Add it to `start_objects` and `stop_objects` in `emp_vulkan_driver.c`. A pipeline is different, see "Pipelines". Keep no Vulkan handle and no `emp_gpu_texture_t` pointer in a widget or in a different module. `draw_reset` compares the images before and after a reset, and `draw_failed_restarts` returns an error from each Vulkan function: add a new function to `src/platform/tests/vulkan_faults.c` and to the list in the test.
+- **Pipelines:** a file in `draw` describes each pipeline in a static `emp_draw_pipeline_t`, and `emp_draw_add` makes it at the first item that needs it, also after a reset. Only its stop function is necessary, in `stop_objects`. The pipeline of the boxes is an exception. `start_objects` makes it, because each app needs it and because `EMP_RENDERER_AUTO` can select the software renderer only before the first window is open. After an error, `emp_draw_pipeline_make` does not try again in the same frame, and the renderer draws the frame again. If an item needs more than one step or has a different way to draw, call `emp_draw_pipeline_make` before the first step, as `emp_draw_blur.c` and `emp_draw_text.c` do. `draw_first_use` counts the pipelines.
 - **GPU memory:** see "Inside the gpu module".
 - **Private parts of LVGL:** only `emp_draw_unit.c`, `emp_draw_image_source.c` and `emp_widget_use.c` depend on parts of LVGL that are private, or that LVGL changed after version 9.6.1. The CI job for the newest LVGL code cannot compile the first two files. LVGL also changed public parts later, for example `LV_EVENT_LAYOUT_CHANGED`, `LV_EVENT_DRAW_TASK_ADDED` and the parameter of `lv_obj_invalidate`. Thus an update of LVGL (examined at its commit `2ab46dd`) also needs changes in `emp_dialog.c`, `emp_slider.c`, `emp_tabs.c`, `emp_backdrop.c`, the gallery and some tests.
 - **Draw unit:** `emp_draw_unit.c` only selects the function for a draw task, and changes each letter of a text into an `emp_draw_glyph_t`. It must stay small, because it includes private headers of the LVGL draw units: after version 9.6.1, LVGL removed the draw tasks (LVGL commit 5954240fe4). `emp_draw_image_source.c` uses the private header of the image decoders, and `LV_IMAGE_FLAGS_MODIFIABLE`, which LVGL 10 removed. A new shape gets a function with the arguments of `emp_draw_fill` in `draw_private.h`: the frame, the descriptor, the area and the clip area. The function returns false for a value that the renderer does not support.

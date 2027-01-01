@@ -2,6 +2,7 @@
  * until it gets a size that fits. */
 
 #include <emp_internal/memory.h>
+#include <emp_internal/platform.h>
 #include <emp_internal/render_driver.h>
 #include <empennage/empennage.h>
 #include <empennage/testkit.h>
@@ -18,7 +19,8 @@ static bool shows_color(uint32_t width, uint32_t height, uint32_t color)
 {
     static uint8_t pixels[WIDTH * HEIGHT * 4];
     const size_t size = (size_t)width * height * 4U;
-    if (size > sizeof(pixels) || emp_software_driver.read_frame(lv_obj_get_display(emp_test_screen()), pixels, size) != EMP_OK) {
+    lv_display_t *display = lv_obj_get_display(emp_test_screen());
+    if (size > sizeof(pixels) || emp_platform_renderer()->read_frame(display, pixels, size) != EMP_OK) {
         return false;
     }
     for (size_t i = 0; i < size; i += 4U) {

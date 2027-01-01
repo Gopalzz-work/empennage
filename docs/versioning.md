@@ -16,6 +16,7 @@ The public API is all names in the headers `<empennage/...>` that are not in a p
 
 | Header | Content |
 | --- | --- |
+| `box.h` | Box: a container for the layout of other widgets |
 | `button.h` | Button |
 | `checkbox.h` | Checkbox |
 | `clipboard.h` | Clipboard |
@@ -87,7 +88,7 @@ An app must obey two rules:
 
 ## Make a release
 
-1. Change the three numbers in `version.h`, and give the section "Unreleased" of `CHANGELOG.md` the version and the date. For the first release, also change each text that says "No release exists yet": `CHANGELOG.md`, `README.md`, `SECURITY.md` and `examples/fetch_content/CMakeLists.txt`. The example then uses the tag in `GIT_TAG`.
+1. Change the three numbers in `version.h`, and give the section of this version in `CHANGELOG.md` a title with the version and the date, for example `## 1.1.0 (2027-01-31)`. The section "Unreleased" is version 1.0.0, and "1.1.0 (not released)" is version 1.1.0. The workflow `release.yml` finds the section by the start of its title, `## <version>`. For the first release, also change each text that says "No release exists yet": `CHANGELOG.md`, `README.md`, `SECURITY.md`, `examples/fetch_content/CMakeLists.txt` and `examples/starter/CMakeLists.txt`. The examples then use the tag in `GIT_TAG`. Also change `main` in the address in `examples/starter/AGENTS.md` to the tag.
 2. Merge the change, and wait until all jobs on `main` pass.
 3. Make the tag `v<version>` on this commit and push it. The workflow `release.yml` makes a draft of the release with the source code, the SBOM, the checksums and the signed build provenance.
 4. Read the draft and publish it.
